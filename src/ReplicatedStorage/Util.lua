@@ -1,0 +1,118 @@
+-- Util: shared math for odds, income, money formatting and map geometry.
+local Config = require(script.Parent.Config)
+local Util = {}
+
+local byName = {}
+for _, b in ipairs(Config.Brainrots) do byName[b.Name] = b end
+local rarityRank = {}
+for i, r in ipairs(Config.RarityOrder) do rarityRank[r] = i end
+local mutationTier = {}
+for i, m in ipairs(Config.Mutations) do mutationTier[m.Name] = i end
+
+function Util.Brainrot(name) return byName[name] end
+function Util.RarityRank(rarity) return rarityRank[rarity] end
+function Util.MutationTier(name) return name and mutationTier[name] or 0 end
+function Util.Mutation(name) return name and Config.Mutations[mutationTier[name]] end
+
+-- $/s of one owned brainrot entry {Name, Mutation}
+function Util.Income(entry)
+	local def = byName[entry.Name]
+	if not def then return 0 end
+	local m = Util.Mutation(entry.Mutation)
+	return Config.Rarities[def.Rarity].Income * (m and m.Multiplier or 1)
+end
+
+function Util.TotalIncome(brainrots)
+	local total = 0
+	for _, e in ipairs(brainrots) do total += Util.Income(e) end
+	return total
+end
+
+function Util.SlotPrice(slots)
+	return math.floor(Config.Slots.BasePrice * Config.Slots.PriceGrowth ^ (slots - Config.Slots.Start))
+end
+
+function Util.WalkSpeed(speed)
+	local mv = Config.Movement
+	return math.min(mv.MaxWalkSpeed, mv.BaseWalkSpeed + speed * mv.WalkSpeedPerSpeed)
+end
+
+local suffixes = { "", "K", "M", "B", "T", "Qa", "Qi" }
+function Util.Format(n)
+	n = math.floor(n)
+	local i = 1
+	local v = n
+	while math.abs(v) >= 1000 and i < #suffixes do v /= 1000; i += 1 end
+	if i == 1 then return tostring(n) end
+	return (v >= 100 and "%.0f%s" or v >= 10 and "%.1f%s" or "%.2f%s"):format(v, suffixes[i])
+end
+function Util.Money(n) return "$" .. Util.Format(n) end
+
+-- Pick a rarity from a world's odds. luck (0.25 = +25%) multiplies each rarity's weight by
+-- (1 + luck) ^ step, where step 0 = that egg's most common rarity, so odds shift toward rarer ones.
+function Util.PickRarity(odds, luck, rng)
+	local list = {}
+	for rarity, pct in pairs(odds) do table.insert(list, { r = rarity, w = pct }) end
+	table.sort(list, function(a, b) return rarityRank[a.r] < rarityRank[b.r] end)
+	local total = 0
+	for step, e in ipairs(list) do
+		e.w *= (1 + (luck or 0)) ^ (step - 1)
+		total += e.w
+	end
+	local roll = (rng and rng:NextNumber() or math.random()) * total
+	for _, e in ipairs(list) do
+		roll -= e.w
+		if roll <= 0 then return e.r end
+	end
+	return list[#list].r
+end
+
+function Util.PickBrainrot(rarity, rng)
+	local pool = {}
+	for _, b in ipairs(Config.Brainrots) do
+		if b.Rarity == rarity then table.insert(pool, b) end
+	end
+	return pool[rng and rng:NextInteger(1, #pool) or math.random(1, #pool)]
+end
+
+-- Roll a mutation. minTier > 1 restricts to that tier or better (pity), renormalising the odds.
+function Util.RollMutation(minTier, rng)
+	minTier = minTier or 1
+	local total = 0
+	for i, m in ipairs(Config.Mutations) do
+		if i >= minTier then total += m.Chance end
+	end
+	local roll = (rng and rng:NextNumber() or math.random()) * total
+	for i, m in ipairs(Config.Mutations) do
+		if i >= minTier then
+			roll -= m.Chance
+			if roll <= 0 then return m.Name end
+		end
+	end
+	return Config.Mutations[#Config.Mutations].Name
+end
+
+---------------------------------------------------------------- MAP GEOMETRY
+local M = Config.Map
+local NW = #Config.Worlds
+Util.TopZ = M.FootZ - NW * (M.SlopeLength + M.PlateauDepth)
+Util.TopY = NW * M.WorldHeight
+Util.TrackAngle = math.atan2(Util.TopY, M.FootZ - Util.TopZ)
+
+-- z of the middle of world k's plateau (k = 0 means the finish line)
+function Util.PlateauCenterZ(k)
+	if k == 0 then return M.FinishZ end
+	return M.FootZ - k * M.SlopeLength - (k - 0.5) * M.PlateauDepth
+end
+
+-- height of the track floor surface at z
+function Util.TrackY(z)
+	return Util.TopY * math.clamp((M.FootZ - z) / (M.FootZ - Util.TopZ), 0, 1)
+end
+
+-- CFrame on the track floor surface: X across the track, Y = surface normal, Z = downhill
+function Util.TrackFrame(x, z)
+	return CFrame.new(x, Util.TrackY(z), z) * CFrame.Angles(Util.TrackAngle, 0, 0)
+end
+
+return Util

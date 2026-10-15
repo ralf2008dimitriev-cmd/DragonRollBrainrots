@@ -1,0 +1,51 @@
+-- Main: starts every server system. Game logic lives in the modules under ServerScriptService.Game.
+local Players = game:GetService("Players")
+local G = script.Parent:WaitForChild("Game")
+local Data = require(G.Data)
+local Plots = require(G.Plots)
+local Economy = require(G.Economy)
+local Mutations = require(G.Mutations)
+local Rolling = require(G.Rolling)
+local Obstacles = require(G.Obstacles)
+
+Data.Loaded.Event:Connect(function(player)
+	if Plots.Assign(player) then
+		Plots.Refresh(player)
+		-- first spawn happened before the plot existed; move the player home
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then root.CFrame = Plots.Get(player).Spawn.CFrame + Vector3.new(0, 4, 0) end
+	end
+end)
+Players.PlayerRemoving:Connect(Plots.Release)
+
+Data.Start()
+Economy.Start()
+Mutations.Start()
+Rolling.Start()
+Obstacles.Start()
+
+-- Studio-only test hook (ServerStorage.DevHook) so playtests can be driven from the command bar. Never exists live.
+if game:GetService("RunService"):IsStudio() then
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "DevHook"
+	hook.OnInvoke = function(cmd, player, ...)
+		local data = Data.Get(player)
+		if cmd == "give" then
+			local money, speed = ...
+			data.Money += money or 0; data.Speed += speed or 0
+			Data.Sync(player)
+		elseif cmd == "pickup" then Rolling.Pickup(player, ...)
+		elseif cmd == "roll" then Rolling.StartRoll(player, ...)
+		elseif cmd == "state" then
+			local s = Rolling.State(player)
+			return s and { hp = s.hp, active = s.active, pos = s.ball and s.ball.Position, vel = s.ball and s.ball.AssemblyLinearVelocity }, data
+		end
+		return data
+	end
+	hook.Parent = game:GetService("ServerStorage")
+	-- client warnings/errors show up in the server log during Studio tests
+	require(game:GetService("ReplicatedStorage").Net).Event("DevLog").OnServerEvent:Connect(function(player, msg)
+		warn("[client " .. player.Name .. "] " .. tostring(msg))
+	end)
+end

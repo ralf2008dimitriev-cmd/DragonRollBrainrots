@@ -1,0 +1,187 @@
+-- BrainrotVisuals: clone a brainrot model from ReplicatedStorage.Brainrots and dress it in its mutation.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Config = require(script.Parent.Config)
+local Util = require(script.Parent.Util)
+local folder = ReplicatedStorage:WaitForChild("Brainrots")
+
+local Visuals = {}
+
+local TEX = {
+	sparkle = "rbxasset://textures/particles/sparkles_main.dds",
+	fire = "rbxasset://textures/particles/fire_main.dds",
+	smoke = "rbxasset://textures/particles/smoke_main.dds",
+	glow = "rbxasset://textures/particles/forcefield_glow_main.dds",
+}
+Visuals.Textures = TEX
+
+local function emitter(parent, props)
+	local e = Instance.new("ParticleEmitter")
+	e.LightEmission = 1
+	e.Lifetime = NumberRange.new(1, 2)
+	e.Speed = NumberRange.new(1, 3)
+	e.SpreadAngle = Vector2.new(180, 180)
+	for k, v in pairs(props) do e[k] = v end
+	e.Parent = parent
+	return e
+end
+
+local function bodyParts(model)
+	local parts = {}
+	for _, p in ipairs(model:GetDescendants()) do
+		-- eyes keep their colour so the face still reads; twist props are tagged Prop
+		if p:IsA("BasePart") and p.Transparency < 1 and not p.Name:match("^Eye") and not p:GetAttribute("Prop") then
+			table.insert(parts, p)
+		end
+	end
+	return parts
+end
+
+local function tint(model, color, alpha, material, reflectance)
+	for _, p in ipairs(bodyParts(model)) do
+		p.Color = p.Color:Lerp(color, alpha)
+		if material then p.Material = material end
+		if reflectance then p.Reflectance = reflectance end
+	end
+end
+
+local function size(model)
+	local _, s = model:GetBoundingBox()
+	return s
+end
+
+local styles = {}
+
+function styles.Gold(model, root)
+	tint(model, Color3.fromRGB(255, 205, 50), 0.75, Enum.Material.Foil, 0.25)
+	emitter(root, { Texture = TEX.sparkle, Color = ColorSequence.new(Color3.fromRGB(255, 230, 120)), Rate = 4,
+		Size = NumberSequence.new(0.6, 0), Speed = NumberRange.new(0.5, 1.5) })
+end
+
+function styles.Frozen(model, root)
+	tint(model, Color3.fromRGB(150, 215, 255), 0.7, Enum.Material.Ice)
+	local s = size(model)
+	emitter(root, { Texture = TEX.sparkle, Color = ColorSequence.new(Color3.new(1, 1, 1)), Rate = 10,
+		Size = NumberSequence.new(0.35), Speed = NumberRange.new(1, 2), Acceleration = Vector3.new(0, -3, 0),
+		EmissionDirection = Enum.NormalId.Top, Lifetime = NumberRange.new(2, 3) })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 220, 255); light.Range = s.Magnitude * 0.6; light.Brightness = 1
+	light.Parent = root
+end
+
+function styles.Lava(model, root)
+	local parts = bodyParts(model)
+	for i, p in ipairs(parts) do
+		if i % 4 == 0 then -- every 4th block becomes a glowing crack
+			p.Color = Color3.fromRGB(255, 120, 20); p.Material = Enum.Material.Neon
+		else
+			p.Color = p.Color:Lerp(Color3.fromRGB(45, 30, 28), 0.8); p.Material = Enum.Material.Basalt
+		end
+	end
+	emitter(root, { Texture = TEX.fire, Color = ColorSequence.new(Color3.fromRGB(255, 140, 30), Color3.fromRGB(255, 40, 0)),
+		Rate = 14, Size = NumberSequence.new(1.2, 0), Speed = NumberRange.new(2, 4), EmissionDirection = Enum.NormalId.Top,
+		SpreadAngle = Vector2.new(30, 30), Lifetime = NumberRange.new(0.6, 1) })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 120, 30); light.Range = size(model).Magnitude * 0.7; light.Brightness = 2
+	light.Parent = root
+end
+
+function styles.Diamond(model, root)
+	for _, p in ipairs(bodyParts(model)) do
+		p.Color = p.Color:Lerp(Color3.fromRGB(210, 250, 255), 0.8)
+		p.Material = Enum.Material.Glass; p.Transparency = math.max(p.Transparency, 0.15); p.Reflectance = 0.4
+	end
+	emitter(root, { Texture = TEX.sparkle, Color = ColorSequence.new(Color3.fromRGB(200, 255, 255)), Rate = 12,
+		Size = NumberSequence.new(0.8, 0), Speed = NumberRange.new(0, 1), Lifetime = NumberRange.new(0.5, 1) })
+end
+
+function styles.Rainbow(model, root)
+	-- colours are cycled on the client (BrainrotIdle) via this attribute
+	model:SetAttribute("Rainbow", true)
+	for _, p in ipairs(bodyParts(model)) do p.Material = Enum.Material.SmoothPlastic end
+	emitter(root, { Texture = TEX.sparkle, Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)), ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+		ColorSequenceKeypoint.new(0.66, Color3.fromRGB(0, 0, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 255)) }),
+		Rate = 10, Size = NumberSequence.new(0.7, 0) })
+end
+
+function styles.Galaxy(model, root)
+	local parts = bodyParts(model)
+	for i, p in ipairs(parts) do
+		p.Color = (i % 6 == 0) and Color3.fromRGB(190, 120, 255) or Color3.fromRGB(35, 15, 70)
+		p.Material = (i % 6 == 0) and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
+	local s = size(model)
+	local stars = emitter(root, { Texture = TEX.sparkle, Color = ColorSequence.new(Color3.new(1, 1, 1)), Rate = 25,
+		Size = NumberSequence.new(0.25), Speed = NumberRange.new(0.3, 0.8), Lifetime = NumberRange.new(2, 4) })
+	stars.Shape = Enum.ParticleEmitterShape.Box
+	local box = Instance.new("Part") -- emitter volume around the body
+	box.Name = "StarField"; box.Transparency = 1; box.CanCollide = false; box.CanQuery = false; box.CanTouch = false
+	box.Massless = true; box.Size = s; box.CFrame = model:GetBoundingBox()
+	box:SetAttribute("Prop", true)
+	local w = Instance.new("WeldConstraint"); w.Part0 = root; w.Part1 = box; w.Parent = box
+	box.Parent = model
+	stars.Parent = box
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(150, 80, 255); light.Range = s.Magnitude * 0.7; light.Brightness = 2
+	light.Parent = root
+end
+
+function styles.Celestial(model, root)
+	local parts = bodyParts(model)
+	for i, p in ipairs(parts) do
+		p.Color = (i % 5 == 0) and Color3.fromRGB(255, 215, 90) or Color3.fromRGB(255, 252, 240)
+		p.Material = (i % 5 == 0) and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
+	local cf, s = model:GetBoundingBox()
+	-- halo: ring of neon blocks above the body
+	local haloCenter = cf.Position + Vector3.new(0, s.Y * 0.65, 0)
+	local r = math.max(s.X, s.Z) * 0.25
+	for i = 1, 14 do
+		local a = i / 14 * math.pi * 2
+		local p = Instance.new("Part")
+		p.Name = "Halo"; p.Anchored = false; p.CanCollide = false; p.CanQuery = false; p.CanTouch = false; p.Massless = true
+		p.Material = Enum.Material.Neon; p.Color = Color3.fromRGB(255, 220, 100)
+		p.Size = Vector3.new(r * 0.5, r * 0.08, r * 0.15)
+		p.CFrame = CFrame.new(haloCenter + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)) * CFrame.Angles(0, -a + math.pi / 2, 0)
+		p:SetAttribute("Prop", true)
+		local w = Instance.new("WeldConstraint"); w.Part0 = root; w.Part1 = p; w.Parent = p
+		p.Parent = model
+	end
+	-- light beams shooting up
+	local a0 = Instance.new("Attachment"); a0.Parent = root
+	local a1 = Instance.new("Attachment"); a1.Position = Vector3.new(0, s.Y * 3, 0); a1.Parent = root
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a0; beam.Attachment1 = a1; beam.Width0 = s.X * 0.6; beam.Width1 = s.X * 0.1
+	beam.Color = ColorSequence.new(Color3.fromRGB(255, 245, 200)); beam.LightEmission = 1; beam.FaceCamera = true
+	beam.Transparency = NumberSequence.new(0.4, 1); beam.Texture = TEX.glow
+	beam.Parent = root
+	emitter(root, { Texture = TEX.sparkle, Color = ColorSequence.new(Color3.fromRGB(255, 235, 150)), Rate = 15,
+		Size = NumberSequence.new(0.8, 0), EmissionDirection = Enum.NormalId.Top, SpreadAngle = Vector2.new(25, 25),
+		Speed = NumberRange.new(3, 6) })
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(255, 240, 200); light.Range = s.Magnitude; light.Brightness = 3
+	light.Parent = root
+end
+
+function Visuals.ApplyMutation(model, mutation)
+	local style = mutation and styles[mutation]
+	if style then style(model, model.PrimaryPart) end
+	model:SetAttribute("Mutation", mutation or "")
+end
+
+-- Returns a fresh model (root anchored, everything else welded to it) or nil if the name is unknown.
+function Visuals.Create(name, mutation)
+	local template = folder:FindFirstChild(name)
+	if not template then return nil end
+	local model = template:Clone()
+	Visuals.ApplyMutation(model, mutation)
+	local def = Util.Brainrot(name)
+	model:SetAttribute("Rarity", def and def.Rarity or "Common")
+	return model
+end
+
+function Visuals.RarityColor(rarity)
+	return (Config.Rarities[rarity] or Config.Rarities.Common).Color
+end
+
+return Visuals
