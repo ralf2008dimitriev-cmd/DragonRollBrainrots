@@ -36,5 +36,33 @@ if stadium then
 	end
 end
 
+-- obstacles: natural kinds only, nothing spinning or swinging, and every rock row leaves room for a Large egg
+local allowed = {}
+for _, kind in ipairs(Config.ObstacleKinds) do allowed[kind] = true end
+local rows = {}
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	local kind = o:GetAttribute("Kind")
+	check("obstacle kind", allowed[kind], kind)
+	if kind == "RockRow" then
+		local row = o:GetAttribute("Row")
+		check("rock row id", row ~= nil, o:GetFullName())
+		rows[row or 0] = rows[row or 0] or {}
+		table.insert(rows[row or 0], o)
+	end
+end
+check("spinners", #CS:GetTagged("Spinner") == 0, #CS:GetTagged("Spinner"))
+check("swingers", #CS:GetTagged("Swinger") == 0, #CS:GetTagged("Swinger"))
+local M = Config.Map
+for row, rocks in pairs(rows) do
+	table.sort(rocks, function(a, b) return a.Position.X < b.Position.X end)
+	local edge, widest = M.TrackX - M.TrackWidth / 2, 0
+	for _, r in ipairs(rocks) do
+		widest = math.max(widest, r.Position.X - r.Size.X / 2 - edge)
+		edge = math.max(edge, r.Position.X + r.Size.X / 2)
+	end
+	widest = math.max(widest, M.TrackX + M.TrackWidth / 2 - edge)
+	check("rock row gap", widest >= 16, ("row %s widest clear span %.1f"):format(tostring(row), widest))
+end
+
 local _ = Util -- later checks use Util
 return failure or "PASS"

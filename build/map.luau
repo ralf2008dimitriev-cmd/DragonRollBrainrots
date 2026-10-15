@@ -542,73 +542,55 @@ local function obstacleTags(p, kind, moving)
 	if moving then p:SetAttribute("Moving", true) end
 end
 local builders = {}
+-- cartoon rocks and trees; layout randomness stays on rng (obstacle layout), colours only vary between greys
+local ROCK = { C(150, 145, 140), C(132, 128, 126), C(165, 155, 145) }
+local function rockColor() return ROCK[rng:NextInteger(1, #ROCK)] end
+local function stone(name, size, cf)
+	return part({ Name = name, Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = cf, Color = rockColor(), Material = Enum.Material.SmoothPlastic, Parent = obstacles })
+end
 function builders.Rock(z)
-	local x = rng:NextNumber(-hw + 5, hw - 5)
 	local s = rng:NextNumber(5, 8)
-	local p = part({ Name = "Rock", Size = Vector3.new(s, s * 0.8, s), CFrame = Util.TrackFrame(M.TrackX + x, z) * CFrame.new(0, s * 0.3, 0) * A(rad(rng:NextNumber(0, 40)), rad(rng:NextNumber(0, 90)), rad(rng:NextNumber(0, 40))),
-		Color = C(110, 105, 100), Material = Enum.Material.Slate, Parent = obstacles })
+	local p = stone("Rock", s, Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z) * CFrame.new(0, s * 0.35, 0))
 	obstacleTags(p, "Rock")
 end
 function builders.Log(z)
 	local len = M.TrackWidth * 0.55
 	local side = rng:NextNumber() < 0.5 and -1 or 1
 	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.2, 3.2), CFrame = Util.TrackFrame(M.TrackX + side * (hw - len / 2), z) * CFrame.new(0, 1.6, 0),
-		Color = C(120, 80, 45), Material = Enum.Material.Wood, Parent = obstacles })
+		Color = C(150, 95, 55), Material = Enum.Material.SmoothPlastic, Parent = obstacles })
 	obstacleTags(p, "Log")
 end
-function builders.SpinningBar(z)
-	local base = Util.TrackFrame(M.TrackX, z)
-	local post = part({ Name = "SpinPost", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 2.5, 2.5), CFrame = base * CFrame.new(0, 2.5, 0) * A(0, 0, rad(90)),
-		Color = C(60, 60, 60), Material = Enum.Material.Metal, Parent = obstacles })
-	obstacleTags(post, "SpinningBar")
-	local barCF = base * CFrame.new(0, 2.6, 0)
-	local bar = part({ Name = "SpinBar", Size = Vector3.new(M.TrackWidth * 0.85, 1.6, 1.6), CFrame = barCF,
-		Color = C(230, 50, 50), Material = Enum.Material.SmoothPlastic, Parent = obstacles, Tags = { "Spinner" },
-		Attrs = { BaseCF = barCF, SpinSpeed = rng:NextNumber(1.2, 2.2) * (rng:NextNumber() < 0.5 and -1 or 1) } })
-	obstacleTags(bar, "SpinningBar", true)
-end
-function builders.SwingingAxe(z)
-	local base = Util.TrackFrame(M.TrackX, z)
-	for _, x in ipairs({ -hw + 1, hw - 1 }) do
-		part({ Name = "AxePost", Size = Vector3.new(1.5, 22, 1.5), CFrame = base * CFrame.new(x, 11, 0), Color = C(70, 50, 35), Material = Enum.Material.Wood, Parent = obstacles })
+-- only the trunk is an obstacle; the canopy is decoration (no collide/touch/query) tinted like the world's grass
+function builders.Tree(z, k)
+	local base = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 4, hw - 4), z).Position
+	local trunk = part({ Name = "TreeTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)),
+		Color = C(130, 85, 50), Material = Enum.Material.SmoothPlastic, Parent = obstacles })
+	obstacleTags(trunk, "Tree")
+	local leaf = Config.Themes[k].Grass:Lerp(C(0, 0, 0), 0.15)
+	for i, off in ipairs({ Vector3.new(0, 11.5, 0), Vector3.new(2.4, 9.8, 1), Vector3.new(-2.2, 10, -1.2) }) do
+		local ball = part({ Name = "TreeCanopy", Shape = Enum.PartType.Ball, Size = Vector3.one * (i == 1 and 7.5 or 5.5), CFrame = CFrame.new(base + off),
+			Color = leaf, Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = obstacles })
+		ball.CanTouch = false; ball.CanQuery = false
 	end
-	part({ Name = "AxeBeam", Size = Vector3.new(M.TrackWidth, 1.5, 1.5), CFrame = base * CFrame.new(0, 22, 0), Color = C(70, 50, 35), Material = Enum.Material.Wood, Parent = obstacles })
-	local hinge = base * CFrame.new(0, 21, 0)
-	local model = Instance.new("Model"); model.Name = "SwingingAxe"
-	local arm = part({ Name = "AxeArm", Size = Vector3.new(0.8, 15, 0.8), CFrame = hinge * CFrame.new(0, -7.5, 0), Color = C(60, 60, 60), Material = Enum.Material.Metal, Parent = model })
-	local blade = part({ Name = "AxeBlade", Size = Vector3.new(7, 5, 0.8), CFrame = hinge * CFrame.new(0, -16, 0), Color = C(200, 200, 210), Material = Enum.Material.Metal, Reflectance = 0.3, Parent = model })
-	obstacleTags(arm, "SwingingAxe", true); obstacleTags(blade, "SwingingAxe", true)
-	model.WorldPivot = hinge
-	model:SetAttribute("BaseCF", hinge); model:SetAttribute("Amp", rad(rng:NextNumber(50, 70)))
-	model:SetAttribute("Freq", rng:NextNumber(1.4, 2.2)); model:SetAttribute("Phase", rng:NextNumber(0, 6.28))
-	CS:AddTag(model, "Swinger")
-	model.Parent = obstacles
 end
-function builders.IceSpikes(z)
-	local gapCenter = rng:NextNumber(-hw + 7, hw - 7)
+-- a line of round rocks with one gap; skipping every rock within 11 studs of the gap centre leaves >= 16 studs clear
+local rowId = 0
+function builders.RockRow(z)
+	rowId += 1
+	local gapCenter = rng:NextNumber(-hw + 9, hw - 9)
 	for x = -hw + 2.5, hw - 2.5, 5 do
-		if math.abs(x - gapCenter) < 7 then continue end
-		local base = Util.TrackFrame(M.TrackX + x, z + rng:NextNumber(-2, 2))
-		for i = 0, 2 do
-			local s = 3 - i * 0.9
-			local p = part({ Name = "IceSpike", Size = Vector3.new(s, 2.2, s), CFrame = base * CFrame.new(0, 1.1 + i * 2, 0) * A(0, rad(45), 0),
-				Color = C(170, 225, 255), Material = Enum.Material.Ice, Transparency = 0.1, Parent = obstacles })
-			obstacleTags(p, "IceSpikes")
-		end
+		if math.abs(x - gapCenter) < 11 then continue end
+		local s = rng:NextNumber(4.5, 5.5)
+		local p = stone("RowRock", s, Util.TrackFrame(M.TrackX + x, z) * CFrame.new(0, s * 0.35, 0))
+		obstacleTags(p, "RockRow")
+		p:SetAttribute("Row", rowId)
 	end
-end
-function builders.LavaPit(z)
-	local side = rng:NextNumber() < 0.5 and -1 or 1
-	local w = M.TrackWidth * 0.55
-	local p = part({ Name = "LavaPit", Size = Vector3.new(w, 0.4, 12), CFrame = Util.TrackFrame(M.TrackX + side * (hw - w / 2), z) * CFrame.new(0, 0.15, 0),
-		Color = C(255, 90, 10), Material = Enum.Material.Neon, CanCollide = false, Parent = obstacles })
-	obstacleTags(p, "Lava")
-	local f = Instance.new("Fire"); f.Size = 7; f.Heat = 6; f.Parent = p
 end
 function builders.RollingBoulder(z)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 4.5, 0)
-	local p = part({ Name = "Boulder", Shape = Enum.PartType.Ball, Size = Vector3.one * 9, CFrame = cf, Color = C(90, 80, 75), Material = Enum.Material.Slate,
-		Parent = obstacles, Tags = { "Slider" }, Attrs = { BaseCF = cf, Range = hw - 5, Freq = rng:NextNumber(0.8, 1.4), Phase = rng:NextNumber(0, 6.28) } })
+	local p = stone("Boulder", 9, cf)
+	p:SetAttribute("BaseCF", cf); p:SetAttribute("Range", hw - 5); p:SetAttribute("Freq", rng:NextNumber(0.8, 1.4)); p:SetAttribute("Phase", rng:NextNumber(0, 6.28))
+	CS:AddTag(p, "Slider")
 	obstacleTags(p, "RollingBoulder", true)
 end
 
@@ -619,7 +601,7 @@ for k, world in ipairs(Config.Worlds) do
 	count[k] = 0
 	while z < stop do
 		local kind = world.Obstacles[rng:NextInteger(1, #world.Obstacles)]
-		builders[kind](z)
+		builders[kind](z, k)
 		count[k] += 1
 		z += world.Spacing * rng:NextNumber(0.85, 1.15)
 	end
