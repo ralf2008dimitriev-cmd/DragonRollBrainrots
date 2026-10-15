@@ -64,5 +64,41 @@ for row, rocks in pairs(rows) do
 	check("rock row gap", widest >= 16, ("row %s widest clear span %.1f"):format(tostring(row), widest))
 end
 
+-- cartoon look: smooth materials only (brainrot models on showcase pads are character art and keep theirs)
+local smooth = { [Enum.Material.SmoothPlastic] = true, [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true }
+local brainrotNames = {}
+for _, b in ipairs(Config.Brainrots) do brainrotNames[b.Name] = true end
+local function isBrainrotArt(d)
+	local m = d:FindFirstAncestorWhichIsA("Model")
+	while m do
+		if brainrotNames[m.Name] then return true end
+		m = m.Parent and m.Parent:FindFirstAncestorWhichIsA("Model")
+	end
+	return false
+end
+for _, d in ipairs(map:GetDescendants()) do
+	if d:IsA("BasePart") and not smooth[d.Material] and not isBrainrotArt(d) then
+		check("material", false, d:GetFullName() .. " is " .. d.Material.Name)
+	end
+end
+-- grandstands, crowd and floodlight towers are gone
+for _, d in ipairs(map:GetDescendants()) do
+	if d:IsA("BasePart") and ({ StandRow = true, StandBase = true, StandBack = true, Fan = true, LightPole = true, Floodlight = true })[d.Name] then
+		check("stands gone", false, d:GetFullName())
+	end
+end
+-- the mountain is biome soil with grass on every walkable top
+for k = 1, #Config.Worlds do
+	local wf = map.Mountain:FindFirstChild("World" .. k)
+	local theme = Config.Themes[k]
+	for _, d in ipairs(wf and wf:GetChildren() or {}) do
+		if d.Name == "Slope" or d.Name == "Plateau" then
+			check("grass " .. k, d.Color == theme.Grass, d:GetFullName())
+		elseif d.Name == "Base" or d.Name == "Fill" or d.Name == "PlateauBody" then
+			check("soil " .. k, d.Color == theme.Soil, d:GetFullName())
+		end
+	end
+end
+
 local _ = Util -- later checks use Util
 return failure or "PASS"

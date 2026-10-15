@@ -30,6 +30,7 @@ local function part(props)
 	local p = Instance.new(props.Class or "Part")
 	props.Class = nil
 	p.Anchored = true
+	p.Material = Enum.Material.SmoothPlastic -- cartoon default; props can override
 	p.TopSurface = Enum.SurfaceType.Smooth; p.BottomSurface = Enum.SurfaceType.Smooth
 	local parent = props.Parent; props.Parent = nil
 	local tags = props.Tags; props.Tags = nil
@@ -81,12 +82,12 @@ local wedgeRot = wedgeHighAtPlusZ and A(0, math.pi, 0) or CFrame.identity
 ---------------------------------------------------------------- MOUNTAIN
 local W = M.PlateauMaxX - M.PlateauMinX
 local midX = (M.PlateauMaxX + M.PlateauMinX) / 2
-local rock = C(115, 105, 95)
 local function zFront(k) return M.FootZ - k * M.SlopeLength - (k - 1) * M.PlateauDepth end
 local function zBack(k) return zFront(k) - M.PlateauDepth end
 
 for k, world in ipairs(Config.Worlds) do
 	local wf = folder("World" .. k, mountain)
+	local theme = Config.Themes[k]
 	local y0, y1 = (k - 1) * M.WorldHeight, k * M.WorldHeight
 	local zs = k == 1 and M.FootZ or zBack(k - 1)
 	local ze = zFront(k)
@@ -97,18 +98,18 @@ for k, world in ipairs(Config.Worlds) do
 	local slopeCF = CFrame.new(midTop) * A(phi, 0, 0)
 	-- walking ramp
 	part({ Name = "Slope", Size = Vector3.new(W, 2, slopeLen), CFrame = slopeCF * CFrame.new(0, -1, 0),
-		Color = world.Ground, Material = world.Material, Parent = wf })
+		Color = theme.Grass, Parent = wf })
 	-- dirt path down the middle of the ramp
 	part({ Name = "Path", Size = Vector3.new(22, 0.2, slopeLen), CFrame = slopeCF * CFrame.new(-10, 0.05, 0),
-		Color = C(150, 115, 80), Material = Enum.Material.Ground, CanCollide = false, Parent = wf })
+		Color = theme.Soil:Lerp(C(255, 255, 255), 0.25), CanCollide = false, Parent = wf })
 	-- fill under the ramp
 	if y0 > 0 then
 		part({ Name = "Base", Size = Vector3.new(W, y0, L), CFrame = CFrame.new(midX, y0 / 2, (zs + ze) / 2),
-			Color = rock, Material = Enum.Material.Rock, Parent = wf })
+			Color = theme.Soil, Parent = wf })
 	end
 	part({ Class = "WedgePart", Name = "Fill", Size = Vector3.new(W, M.WorldHeight - 2.2, L),
 		CFrame = CFrame.new(midX, y0 + (M.WorldHeight - 2.2) / 2, (zs + ze) / 2) * wedgeRot,
-		Color = rock, Material = Enum.Material.Rock, Parent = wf })
+		Color = theme.Soil, Parent = wf })
 	-- stairs on the left side of the ramp
 	local steps = math.floor(L / 5)
 	local rise = M.WorldHeight / steps
@@ -116,19 +117,19 @@ for k, world in ipairs(Config.Worlds) do
 		local top = y0 + i * rise
 		local z = zs - (i - 0.5) * (L / steps)
 		part({ Name = "Step", Size = Vector3.new(16, rise + 2, L / steps), CFrame = CFrame.new(M.PlateauMinX + 8, top - (rise + 2) / 2, z),
-			Color = C(170, 160, 150), Material = Enum.Material.Cobblestone, Parent = wf })
+			Color = theme.Soil:Lerp(C(255, 255, 255), 0.15), Parent = wf })
 	end
 	-- plateau
 	part({ Name = "PlateauBody", Size = Vector3.new(W, y1 - 2, M.PlateauDepth), CFrame = CFrame.new(midX, (y1 - 2) / 2, ze - M.PlateauDepth / 2),
-		Color = rock, Material = Enum.Material.Rock, Parent = wf })
+		Color = theme.Soil, Parent = wf })
 	local top = part({ Name = "Plateau", Size = Vector3.new(W, 2, M.PlateauDepth), CFrame = CFrame.new(midX, y1 - 1, ze - M.PlateauDepth / 2),
-		Color = world.Ground, Material = world.Material, Parent = wf })
+		Color = theme.Grass, Parent = wf })
 	top:SetAttribute("World", k)
 	local zc = Util.PlateauCenterZ(k)
 
 	-- egg pedestal
 	part({ Name = "PedestalBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 8, 8), CFrame = CFrame.new(-45, y1 + 1.5, zc) * A(0, 0, rad(90)),
-		Color = C(240, 240, 240), Material = Enum.Material.Marble, Parent = wf })
+		Color = C(240, 240, 240), Parent = wf })
 	local egg = part({ Name = "PedestalEgg", Shape = Enum.PartType.Ball, Size = Vector3.one * 4.5, CFrame = CFrame.new(-45, y1 + 6, zc),
 		Color = world.EggColor, Material = Enum.Material.SmoothPlastic, Parent = wf, Tags = { "EggPedestal" }, Attrs = { World = k } })
 	local mesh = Instance.new("SpecialMesh"); mesh.MeshType = Enum.MeshType.Sphere; mesh.Scale = Vector3.new(1, 1.3, 1); mesh.Parent = egg
@@ -174,30 +175,30 @@ for k, world in ipairs(Config.Worlds) do
 		if math.abs(x - 18) < 10 and math.abs(z - zc) < 10 then continue end
 		local base = Vector3.new(x, y1, z)
 		if k == 1 then
-			part({ Name = "Bush", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(3, 5), CFrame = CFrame.new(base + Vector3.new(0, 1.2, 0)), Color = C(70, 150, 60), Material = Enum.Material.Grass, Parent = decor })
+			part({ Name = "Bush", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(3, 5), CFrame = CFrame.new(base + Vector3.new(0, 1.2, 0)), Color = C(80, 185, 70), Parent = decor })
 			part({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = CFrame.new(base + Vector3.new(1.5, 0.5, 1)), Color = ({ C(255, 90, 120), C(255, 230, 80), C(150, 120, 255) })[i % 3 + 1], Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = decor })
 		elseif k == 2 then
 			local h = rng:NextNumber(10, 16)
-			part({ Name = "Trunk", Size = Vector3.new(1.5, h * 0.4, 1.5), CFrame = CFrame.new(base + Vector3.new(0, h * 0.2, 0)), Color = C(100, 70, 45), Material = Enum.Material.Wood, Parent = decor })
+			part({ Name = "Trunk", Size = Vector3.new(1.5, h * 0.4, 1.5), CFrame = CFrame.new(base + Vector3.new(0, h * 0.2, 0)), Color = C(130, 85, 50), Parent = decor })
 			for j = 0, 2 do
 				local s = (3 - j) * h * 0.18
-				part({ Name = "Pine", Size = Vector3.new(s, h * 0.25, s), CFrame = CFrame.new(base + Vector3.new(0, h * (0.4 + j * 0.2), 0)) * A(0, rad(45 * j), 0), Color = C(35, 95, 50), Material = Enum.Material.LeafyGrass, Parent = decor })
+				part({ Name = "Pine", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(base + Vector3.new(0, h * (0.45 + j * 0.2), 0)), Color = C(60, 165, 80), Parent = decor })
 			end
 		elseif k == 3 then
 			local h = rng:NextNumber(5, 11)
-			part({ Name = "Crystal", Size = Vector3.new(2, h, 2), CFrame = CFrame.new(base + Vector3.new(0, h / 2 - 0.5, 0)) * A(rad(rng:NextNumber(-15, 15)), rad(45), rad(rng:NextNumber(-15, 15))), Color = C(150, 210, 255), Material = Enum.Material.Ice, Transparency = 0.2, Parent = decor })
-			part({ Name = "Snow", Shape = Enum.PartType.Ball, Size = Vector3.one * 4, CFrame = CFrame.new(base + Vector3.new(2, -0.8, 1)), Color = C(250, 250, 255), Material = Enum.Material.Snow, Parent = decor })
+			part({ Name = "Crystal", Size = Vector3.new(2, h, 2), CFrame = CFrame.new(base + Vector3.new(0, h / 2 - 0.5, 0)) * A(rad(rng:NextNumber(-15, 15)), rad(45), rad(rng:NextNumber(-15, 15))), Color = C(150, 210, 255), Material = Enum.Material.Glass, Transparency = 0.2, Parent = decor })
+			part({ Name = "Snow", Shape = Enum.PartType.Ball, Size = Vector3.one * 4, CFrame = CFrame.new(base + Vector3.new(2, -0.8, 1)), Color = C(250, 250, 255), Parent = decor })
 		elseif k == 4 then
 			local pool = part({ Name = "LavaPool", Size = Vector3.new(rng:NextNumber(4, 8), 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.new(base + Vector3.new(0, 0.1, 0)), Color = C(255, 100, 20), Material = Enum.Material.Neon, CanCollide = false, Parent = decor })
 			if i % 3 == 0 then
 				local f = Instance.new("Fire"); f.Size = 6; f.Heat = 8; f.Parent = pool
 			end
-			part({ Name = "VolcanicRock", Size = Vector3.new(3, 3, 3), CFrame = CFrame.new(base + Vector3.new(4, 1, 2)) * A(rad(20), rad(30), 0), Color = C(40, 30, 30), Material = Enum.Material.Basalt, Parent = decor })
+			part({ Name = "VolcanicRock", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.2, CFrame = CFrame.new(base + Vector3.new(4, 1, 2)), Color = C(75, 58, 58), Parent = decor })
 		else
 			for j = 1, 4 do
 				part({ Name = "Cloud", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(4, 7), CFrame = CFrame.new(base + Vector3.new(j * 3 - 6, 14 + rng:NextNumber(0, 2), rng:NextNumber(-2, 2))), Color = C(255, 255, 255), Material = Enum.Material.SmoothPlastic, CanCollide = false, Transparency = 0.1, Parent = decor })
 			end
-			part({ Name = "GoldPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 2, 2), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)), Color = C(255, 210, 80), Material = Enum.Material.Foil, Parent = decor })
+			part({ Name = "GoldPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 2, 2), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)), Color = C(255, 210, 80), Parent = decor })
 		end
 	end
 end
@@ -208,8 +209,6 @@ end
 -- CanCollide, CanTouch and CanQuery off, so walking, gates and egg physics behave exactly as before.
 local stadium = folder("Stadium")
 local drng = Random.new(11) -- decoration only: obstacles are laid out from rng, so never draw from rng here
-local CROWD = { C(235, 60, 60), C(60, 120, 235), C(250, 210, 50), C(70, 200, 90), C(255, 140, 40), C(160, 90, 230), C(255, 120, 190), C(245, 245, 245), C(60, 210, 220) }
-local LEN = 70 -- grandstand length along a plateau
 local PARTICLES = {
 	Pollen    = { Rate = 6,  Life = NumberRange.new(6, 10), Speed = NumberRange.new(0.4, 1.2), Size = 0.35, Height = 6,  Dir = Enum.NormalId.Top,    Accel = Vector3.new(0, 0.15, 0), Light = 0.6, Colors = { C(150, 210, 255), C(255, 170, 220) } },
 	Fireflies = { Rate = 10, Life = NumberRange.new(4, 7),  Speed = NumberRange.new(0.3, 1),   Size = 0.3,  Height = 6,  Dir = Enum.NormalId.Top,    Accel = Vector3.zero,            Light = 1,   Colors = { C(230, 255, 120), C(255, 220, 90) } },
@@ -246,7 +245,7 @@ end
 
 -- Arch across the plateau front edge.
 local function buildArch(sf, theme, z, y1)
-	local look = { Name = "Arch", Color = theme.ArchColor, Material = theme.ArchMaterial, Transparency = theme.ArchMaterial == Enum.Material.Ice and 0.15 or 0, Parent = sf }
+	local look = { Name = "Arch", Color = theme.ArchColor, Material = theme.ArchMaterial, Transparency = theme.ArchMaterial == Enum.Material.Glass and 0.15 or 0, Parent = sf }
 	local glow = { Name = "ArchGlow", Color = theme.Neon, Material = Enum.Material.Neon, CastShadow = false, Parent = sf }
 	if theme.Arch == "Ring" then
 		local center, n = Vector3.new(midX, y1, z), 16
@@ -310,50 +309,6 @@ local function buildBanner(sf, k, world, theme, z, y1)
 	bannerFace(panel, Enum.NormalId.Front, "LEVEL " .. k, title, theme)
 end
 
--- Grandstands: one outside the plateau's open (left) side, one beyond the track's far wall.
--- Nothing goes between a plateau and the track. Returns the x of the left stand's inner edge.
-local function buildStands(sf, theme, y1, zF)
-	local zMid = zF - M.PlateauDepth / 2 - 1
-	local x0 = M.PlateauMinX - 0.5
-	local function fan(pos)
-		local h = drng:NextNumber(2.4, 3.1)
-		deco({ Name = "Fan", Size = Vector3.new(1.8, h, 1.8), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)), Color = CROWD[drng:NextInteger(1, #CROWD)],
-			Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
-	end
-	deco({ Name = "StandBase", Size = Vector3.new(23.5, y1 - 6, LEN + 4), CFrame = CFrame.new(x0 - 11.75, (y1 - 6) / 2, zMid), Color = rock, Material = Enum.Material.Rock, Parent = sf })
-	for i = 0, 3 do
-		local x, topY = x0 - 2.5 - 5 * i, y1 + 2 + 3.5 * i
-		deco({ Name = "StandRow", Size = Vector3.new(5, topY - y1 + 6, LEN), CFrame = CFrame.new(x, (topY + y1 - 6) / 2, zMid), Color = theme.Stand, Material = Enum.Material.Concrete, Parent = sf })
-		for j = 0, 19 do
-			if drng:NextNumber() > 0.15 then fan(Vector3.new(x + drng:NextNumber(-0.8, 0.8), topY, zMid - LEN / 2 + 1.75 + j * 3.5)) end
-		end
-	end
-	deco({ Name = "StandBack", Size = Vector3.new(1, 32, LEN), CFrame = CFrame.new(x0 - 23, y1 + 10, zMid), Color = theme.Stand, Material = Enum.Material.Concrete, Parent = sf })
-	-- tilted with the track and tall enough to show over its 12-stud far wall, so rolling eggs pass a crowd
-	for i = 0, 2 do
-		local top = 11 + 4 * i
-		local cf = Util.TrackFrame(M.TrackX + M.TrackWidth / 2 + 6 + 5 * i, zMid)
-		deco({ Name = "StandRow", Size = Vector3.new(5, top + 2, LEN), CFrame = cf * CFrame.new(0, top / 2 - 1, 0), Color = theme.Stand, Material = Enum.Material.Concrete, Parent = sf })
-		for j = 0, 19 do
-			if drng:NextNumber() > 0.15 then fan((cf * CFrame.new(drng:NextNumber(-0.8, 0.8), top, -LEN / 2 + 1.75 + j * 3.5)).Position) end
-		end
-	end
-	return x0
-end
-
-local function buildTowers(sf, theme, y1, zF, x)
-	local aim = Vector3.new(midX, y1, zF - M.PlateauDepth / 2)
-	for _, z in ipairs({ zF - 4, zF - M.PlateauDepth + 2 }) do
-		local top = y1 + 44
-		deco({ Name = "LightPole", Size = Vector3.new(1.6, top - y1 + 6, 1.6), CFrame = CFrame.new(x, (top + y1 - 6) / 2, z), Color = C(60, 62, 70), Material = Enum.Material.Metal, Parent = sf })
-		local headPos = Vector3.new(x, top + 2, z)
-		local head = deco({ Name = "Floodlight", Size = Vector3.new(7, 3.5, 1.2), CFrame = CFrame.lookAt(headPos, aim), Color = theme.Beam, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
-		local spot = Instance.new("SpotLight")
-		spot.Face = Enum.NormalId.Front; spot.Range = 60; spot.Angle = 70; spot.Brightness = 2; spot.Color = theme.Beam; spot.Parent = head
-		skyBeam(head, headPos, headPos + Vector3.new(-30, 170, z > aim.Z and 25 or -25), theme.Beam, 4)
-	end
-end
-
 -- Pitch markings: border, halfway line, centre circle. Returns the border box x0, x1, zf, zb.
 local function buildLines(sf, world, theme, y1, zF)
 	local look = { Name = "FieldLine", Color = theme.Lines, Material = theme.LinesNeon and Enum.Material.Neon or Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf }
@@ -365,7 +320,7 @@ local function buildLines(sf, world, theme, y1, zF)
 	-- centre circle: a line-coloured disc under a ground-coloured one; the halfway line sits on top of both
 	with(look, { Name = "CentreCircle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 29.6, 29.6), CFrame = CFrame.new(midX, y, zm) * A(0, 0, rad(90)) })
 	deco({ Name = "CentreFill", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 28, 28), CFrame = CFrame.new(midX, y1 + 0.06, zm) * A(0, 0, rad(90)),
-		Color = world.Ground, Material = world.Material, CastShadow = false, Parent = sf })
+		Color = theme.Grass, CastShadow = false, Parent = sf })
 	with(look, { Size = Vector3.new(x1 - x0 + 0.8, 0.1, 0.8), CFrame = CFrame.new(midX, y1 + 0.09, zm) })
 	return x0, x1, zf, zb
 end
@@ -379,7 +334,7 @@ local function buildProps(sf, theme, y1, zF, x0, x1, zf, zb)
 	elseif theme.Props == "Lanterns" then
 		for i = 0, 4 do
 			local z = zF - 12 - i * 14
-			deco({ Name = "LanternPost", Size = Vector3.new(0.6, 7, 0.6), CFrame = CFrame.new(x0 - 1, y1 + 3.5, z), Color = C(90, 60, 35), Material = Enum.Material.Wood, Parent = sf })
+			deco({ Name = "LanternPost", Size = Vector3.new(0.6, 7, 0.6), CFrame = CFrame.new(x0 - 1, y1 + 3.5, z), Color = C(120, 80, 45), Parent = sf })
 			local lamp = deco({ Name = "Lantern", Size = Vector3.one * 1.4, CFrame = CFrame.new(x0 - 1, y1 + 7.6, z), Color = C(255, 200, 110), Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
 			local l = Instance.new("PointLight"); l.Range = 16; l.Brightness = 1.2; l.Color = C(255, 190, 110); l.Parent = lamp
 		end
@@ -486,7 +441,6 @@ for k, world in ipairs(Config.Worlds) do
 	local y1, zF = k * M.WorldHeight, zFront(k)
 	buildArch(sf, theme, zF - 3, y1) -- just behind the speed gate, clear of the stairs that end at the plateau edge
 	buildBanner(sf, k, world, theme, zF + 0.5, y1)
-	buildTowers(sf, theme, y1, zF, buildStands(sf, theme, y1, zF) - 21.25)
 	buildProps(sf, theme, y1, zF, buildLines(sf, world, theme, y1, zF))
 	buildParticles(sf, theme, y1, zF)
 	buildHeroPad(sf, world, y1, Util.PlateauCenterZ(k))
@@ -499,15 +453,15 @@ local tMidZ = (M.FootZ + Util.TopZ) / 2
 local hw = M.TrackWidth / 2
 
 ---------------------------------------------------------------- TRACK
-local stone = C(120, 120, 130)
+local stone = C(235, 205, 150) -- sandy cartoon track
 part({ Name = "Floor", Size = Vector3.new(M.TrackWidth + 6, 2, tLen), CFrame = Util.TrackFrame(M.TrackX, tMidZ) * CFrame.new(0, -1, 0),
-	Color = stone, Material = Enum.Material.Slate, Parent = track, Tags = { "TrackFloor" } })
+	Color = stone, Parent = track, Tags = { "TrackFloor" } })
 part({ Name = "WallLeft", Size = Vector3.new(2, 34, tLen), CFrame = Util.TrackFrame(M.TrackX - hw - 1, tMidZ) * CFrame.new(0, 17, 0),
-	Color = C(95, 90, 85), Material = Enum.Material.Rock, Parent = track, Tags = { "TrackWall" } })
+	Color = C(150, 125, 105), Parent = track, Tags = { "TrackWall" } })
 part({ Name = "WallRight", Size = Vector3.new(2, 12, tLen), CFrame = Util.TrackFrame(M.TrackX + hw + 1, tMidZ) * CFrame.new(0, 6, 0),
-	Color = C(95, 90, 85), Material = Enum.Material.Rock, Parent = track, Tags = { "TrackWall" } })
+	Color = C(150, 125, 105), Parent = track, Tags = { "TrackWall" } })
 part({ Name = "TopCap", Size = Vector3.new(M.TrackWidth, 14, 2), CFrame = Util.TrackFrame(M.TrackX, Util.TopZ + 1) * CFrame.new(0, 7, 0),
-	Color = C(95, 90, 85), Material = Enum.Material.Rock, Parent = track, Tags = { "TrackWall" } })
+	Color = C(150, 125, 105), Parent = track, Tags = { "TrackWall" } })
 -- glowing rails on the wall tops
 for _, x in ipairs({ -hw - 1, hw + 1 }) do
 	local h = x < 0 and 34 or 12
@@ -517,10 +471,10 @@ end
 -- run-out at the bottom
 local runLen = M.RunoutEndZ - M.FootZ
 part({ Name = "Runout", Size = Vector3.new(M.TrackWidth + 6, 2, runLen), CFrame = CFrame.new(M.TrackX, -1, (M.FootZ + M.RunoutEndZ) / 2),
-	Color = stone, Material = Enum.Material.Slate, Parent = track, Tags = { "TrackFloor" } })
+	Color = stone, Parent = track, Tags = { "TrackFloor" } })
 for _, x in ipairs({ -hw - 1, hw + 1 }) do
 	part({ Name = "RunoutWall", Size = Vector3.new(2, 10, runLen), CFrame = CFrame.new(M.TrackX + x, 5, (M.FootZ + M.RunoutEndZ) / 2),
-		Color = C(95, 90, 85), Material = Enum.Material.Rock, Parent = track, Tags = { "TrackWall" } })
+		Color = C(150, 125, 105), Parent = track, Tags = { "TrackWall" } })
 end
 part({ Name = "RunoutEnd", Size = Vector3.new(M.TrackWidth, 10, 4), CFrame = CFrame.new(M.TrackX, 5, M.RunoutEndZ + 2),
 	Color = C(255, 230, 120), Material = Enum.Material.SmoothPlastic, Parent = track })
@@ -613,10 +567,10 @@ if spawn then
 	spawn.CFrame = CFrame.new(0, 0.5, 85); spawn.Neutral = true
 end
 -- treadmill shop
-local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(80, 2, 80), Color = C(140, 90, 50), Material = Enum.Material.WoodPlanks, Parent = hub, Tags = { "ShopStand" } })
-part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(80, 11, 82), Color = C(230, 70, 70), Material = Enum.Material.Fabric, Parent = hub })
+local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(80, 2, 80), Color = C(200, 130, 75), Parent = hub, Tags = { "ShopStand" } })
+part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(80, 11, 82), Color = C(240, 85, 85), Parent = hub })
 for _, x in ipairs({ 73, 87 }) do
-	part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, 85), Color = C(140, 90, 50), Material = Enum.Material.Wood, Parent = hub })
+	part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, 85), Color = C(200, 130, 75), Parent = hub })
 end
 local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(80, 13, 78), Color = C(14, 14, 24), Parent = hub })
 local SHOP_LOOK = { Font = "FredokaOne", Title = C(255, 220, 90), TitleStroke = C(70, 35, 0) }
@@ -627,7 +581,7 @@ local sp = Instance.new("ProximityPrompt"); sp.ActionText = "Open Shop"; sp.Obje
 
 -- mutation machine
 local mm = Instance.new("Model"); mm.Name = "MutationMachine"; mm.Parent = hub
-part({ Name = "MachineBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 16, 16), CFrame = CFrame.new(-80, 1.5, 80) * A(0, 0, rad(90)), Color = C(50, 50, 70), Material = Enum.Material.Metal, Parent = mm })
+part({ Name = "MachineBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 16, 16), CFrame = CFrame.new(-80, 1.5, 80) * A(0, 0, rad(90)), Color = C(90, 90, 130), Parent = mm })
 part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 12, CFrame = CFrame.new(-80, 8, 80), Color = C(180, 220, 255), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false, Parent = mm })
 local core = part({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.5, CFrame = CFrame.new(-80, 8, 80), Color = C(200, 100, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = mm, Tags = { "MachineCore" } })
 for i = 1, 2 do
@@ -635,7 +589,7 @@ for i = 1, 2 do
 		Color = i == 1 and C(255, 200, 60) or C(80, 220, 255), Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, Parent = mm, Tags = { "MachineRing" },
 		Attrs = { BaseCF = CFrame.new(-80, 8, 80) * A(0, 0, rad(i == 1 and 90 or 0)) } })
 end
-local mmBody = part({ Name = "Body", Size = Vector3.new(16, 3, 4), CFrame = CFrame.new(-80, 4.5, 72), Color = C(60, 60, 80), Material = Enum.Material.Metal, Parent = mm, Tags = { "MutationMachine" } })
+local mmBody = part({ Name = "Body", Size = Vector3.new(16, 3, 4), CFrame = CFrame.new(-80, 4.5, 72), Color = C(100, 100, 140), Parent = mm, Tags = { "MutationMachine" } })
 local mmSign = part({ Name = "Sign", Size = Vector3.new(18, 3.5, 0.5), CFrame = CFrame.new(-80, 16, 80), Color = C(14, 14, 24), Parent = mm })
 local MACHINE_LOOK = { Font = "FredokaOne", Title = C(225, 160, 255), TitleStroke = C(45, 0, 80) }
 bannerFace(mmSign, Enum.NormalId.Front, "🧬 SPIN TO MUTATE", "MUTATION MACHINE", MACHINE_LOOK, 20)
@@ -647,7 +601,7 @@ local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.
 local mtn = part({ Name = "MountainSign", Size = Vector3.new(16, 4, 0.5), CFrame = CFrame.new(-25, 8, -70), Color = C(14, 14, 24), Material = Enum.Material.SmoothPlastic, Parent = hub })
 bannerFace(mtn, Enum.NormalId.Back, "⛰️ LEVELS 1–5", "RUN UP THE MOUNTAIN ⬆", Config.Themes[1], 20)
 bannerFace(mtn, Enum.NormalId.Front, "⛰️", "MOUNTAIN", Config.Themes[1], 20)
-part({ Name = "MountainSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-25, 3, -70), Color = C(60, 40, 30), Material = Enum.Material.Wood, Parent = hub })
+part({ Name = "MountainSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-25, 3, -70), Color = C(120, 80, 45), Parent = hub })
 
 ---------------------------------------------------------------- PLOTS
 local plots = Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = workspace
