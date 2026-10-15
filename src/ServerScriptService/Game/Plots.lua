@@ -47,38 +47,22 @@ function Plots.Release(player)
 	setSign(plot, "Empty Base")
 end
 
-local rainbow = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)), ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 200, 40)),
-	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(80, 255, 80)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(60, 200, 255)),
-	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(150, 80, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 60, 200)),
-})
-Plots.RainbowSequence = rainbow
-
 local function label(model, entry)
-	local def = Util.Brainrot(entry.Name)
 	local mut = Util.Mutation(entry.Mutation)
-	local g = Instance.new("BillboardGui")
-	g.Name = "Label"; g.Size = UDim2.fromOffset(200, mut and 66 or 46); g.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
-	g.MaxDistance = 90; g.LightInfluence = 0
-	local anchor = model.PrimaryPart:FindFirstChild("LabelAnchor")
-	g.Adornee = anchor or model.PrimaryPart
-	local list = Instance.new("UIListLayout"); list.HorizontalAlignment = Enum.HorizontalAlignment.Center; list.Parent = g
-	local function line(order, text, color, h)
-		local t = Instance.new("TextLabel")
-		t.LayoutOrder = order; t.Size = UDim2.new(1, 0, 0, h); t.BackgroundTransparency = 1; t.Font = Enum.Font.FredokaOne
-		t.TextScaled = true; t.Text = text; t.TextColor3 = color
-		local s = Instance.new("UIStroke"); s.Thickness = 2; s.Parent = t
-		t.Parent = g
-		return t
-	end
-	local name = line(1, entry.Name, Visuals.RarityColor(def.Rarity), 20)
-	if Config.Rarities[def.Rarity].Rainbow then
-		name.TextColor3 = Color3.new(1, 1, 1)
-		local grad = Instance.new("UIGradient"); grad.Color = rainbow; grad.Parent = name
-	end
-	if mut then line(2, mut.Name .. " x" .. mut.Multiplier, mut.Color, 18) end
-	line(3, Util.Money(Util.Income(entry)) .. "/s", Color3.fromRGB(110, 255, 110), 22)
-	g.Parent = model
+	local extra = {}
+	if mut then table.insert(extra, { mut.Name .. " x" .. mut.Multiplier, mut.Color }) end
+	table.insert(extra, { Util.Money(Util.Income(entry)) .. "/s", Color3.fromRGB(110, 255, 110) })
+	Visuals.Billboard(model, entry.Name, extra)
+end
+
+-- glowing ring in the rarity colour under the slot pad; anchored on its own, so it stays put while the brainrot bobs
+local function slotRing(model)
+	local ring = Instance.new("Part")
+	ring.Name = "SlotRing"; ring.Shape = Enum.PartType.Cylinder; ring.Anchored = true
+	ring.CanCollide = false; ring.CanTouch = false; ring.CanQuery = false; ring.CastShadow = false
+	ring.Size = Vector3.new(0.12, 9.8, 9.8); ring.Material = Enum.Material.Neon
+	ring.Color = Visuals.RarityColor(model:GetAttribute("Rarity"))
+	ring.Parent = model
 end
 
 local function buildTreadmill(def, spot, owner)
@@ -133,12 +117,14 @@ function Plots.Refresh(player)
 			if not m then continue end
 			m.Name = entry.Id
 			label(m, entry)
+			slotRing(m)
 			m.Parent = plot.Brainrots
 		end
 		if m:GetAttribute("Slot") ~= i then
 			local pad = plot.Slots:FindFirstChild(tostring(i))
 			if pad then
 				m:PivotTo(CFrame.new(pad.Position.X, pad.Position.Y + 0.2, pad.Position.Z) * CFrame.Angles(0, math.pi, 0))
+				m.SlotRing.CFrame = pad.CFrame * CFrame.new(-0.05, 0, 0) -- inside the pad, so only a glowing rim shows
 			end
 			m:SetAttribute("Slot", i)
 		end

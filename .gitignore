@@ -1,2 +1,5 @@
 .claude-flow/
 .DS_Store
+screenshots/
+.swarm/
+ruvector.db

@@ -115,4 +115,15 @@ function Util.TrackFrame(x, z)
 	return CFrame.new(x, Util.TrackY(z), z) * CFrame.Angles(Util.TrackAngle, 0, 0)
 end
 
+-- world k whose level you are in at pos, 0 = hub, plots and finish (used by the HUD and the level lighting)
+function Util.WorldAt(pos)
+	-- highest world whose plateau front edge is behind this position
+	local current = 0
+	for k = 1, NW do
+		local front = M.FootZ - k * M.SlopeLength - (k - 1) * M.PlateauDepth
+		if pos.Z <= front + 5 and pos.Y > (k - 0.5) * M.WorldHeight then current = k end
+	end
+	return current
+end
+
 return Util

@@ -1,11 +1,13 @@
--- Edit-mode build: mountain, worlds, roll track + obstacles, hub, plots. Safe to re-run (rebuilds Map + Plots).
+-- Edit-mode build: mountain, worlds, stadium dressing, roll track + obstacles, hub, plots. Safe to re-run (rebuilds Map + Plots).
 local RS = game:GetService("ReplicatedStorage")
 local CS = game:GetService("CollectionService")
 local tmp = Instance.new("Folder")
 RS.Config:Clone().Parent = tmp
 RS.Util:Clone().Parent = tmp
+RS.BrainrotVisuals:Clone().Parent = tmp
 local Config = require(tmp.Config)
 local Util = require(tmp.Util)
+local Visuals = require(tmp.BrainrotVisuals)
 local M = Config.Map
 local NW = #Config.Worlds
 local rng = Random.new(7)
@@ -134,10 +136,10 @@ for k, world in ipairs(Config.Worlds) do
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Grab Egg"; prompt.ObjectText = world.Egg; prompt.HoldDuration = 0.3; prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false; prompt.Parent = egg
-	local lines = { { text = world.Egg, h = 0.28, color = world.EggColor } }
+	local lines = { { text = world.Egg:upper(), h = 0.28, color = world.EggColor } }
 	for _, r in ipairs(Config.RarityOrder) do
 		if world.Odds[r] then
-			table.insert(lines, { text = ("%s %d%%"):format(r, world.Odds[r]), h = 0.12, color = Config.Rarities[r].Color })
+			table.insert(lines, { text = ("%s %d%%"):format(r:upper(), world.Odds[r]), h = 0.12, color = Config.Rarities[r].Color })
 		end
 	end
 	billboard(egg, UDim2.fromScale(8, 9), Vector3.new(0, 7.5, 0), lines)
@@ -147,12 +149,6 @@ for k, world in ipairs(Config.Worlds) do
 		Color = C(60, 230, 110), Material = Enum.Material.Neon, Parent = wf, Tags = { "StartPad" }, Attrs = { World = k } })
 	surfaceText(pad, Enum.NormalId.Top, "START\nROLL", C(255, 255, 255))
 	billboard(pad, UDim2.fromScale(10, 3), Vector3.new(0, 5, 0), { { text = "🥚 START ROLL", h = 1, color = C(120, 255, 150) } })
-
-	-- world sign
-	local sign = part({ Name = "Sign", Size = Vector3.new(30, 8, 1), CFrame = CFrame.new(-30, y1 + 12, zBack(k) + 2),
-		Color = C(60, 40, 30), Material = Enum.Material.Wood, Parent = wf })
-	surfaceText(sign, Enum.NormalId.Back, ("WORLD %d\n%s"):format(k, world.Name:upper()), world.EggColor)
-	part({ Name = "SignPost", Size = Vector3.new(1, 12, 1), CFrame = CFrame.new(-30, y1 + 4, zBack(k) + 2), Color = C(60, 40, 30), Material = Enum.Material.Wood, Parent = wf })
 
 	-- speed gate at the top of the ramp (world 1 has none)
 	if world.MinSpeed > 0 then
@@ -206,6 +202,297 @@ for k, world in ipairs(Config.Worlds) do
 	end
 end
 
+---------------------------------------------------------------- STADIUM DRESSING (visual only)
+-- Each world becomes a stadium level (Config.Themes): an arch with a LEVEL banner over the speed gate,
+-- grandstands with a crowd, floodlights, field lines, props and particles. Every part here has
+-- CanCollide, CanTouch and CanQuery off, so walking, gates and egg physics behave exactly as before.
+local stadium = folder("Stadium")
+local drng = Random.new(11) -- decoration only: obstacles are laid out from rng, so never draw from rng here
+local CROWD = { C(235, 60, 60), C(60, 120, 235), C(250, 210, 50), C(70, 200, 90), C(255, 140, 40), C(160, 90, 230), C(255, 120, 190), C(245, 245, 245), C(60, 210, 220) }
+local LEN = 70 -- grandstand length along a plateau
+local PARTICLES = {
+	Pollen    = { Rate = 6,  Life = NumberRange.new(6, 10), Speed = NumberRange.new(0.4, 1.2), Size = 0.35, Height = 6,  Dir = Enum.NormalId.Top,    Accel = Vector3.new(0, 0.15, 0), Light = 0.6, Colors = { C(150, 210, 255), C(255, 170, 220) } },
+	Fireflies = { Rate = 10, Life = NumberRange.new(4, 7),  Speed = NumberRange.new(0.3, 1),   Size = 0.3,  Height = 6,  Dir = Enum.NormalId.Top,    Accel = Vector3.zero,            Light = 1,   Colors = { C(230, 255, 120), C(255, 220, 90) } },
+	Snow      = { Rate = 70, Life = NumberRange.new(7, 10), Speed = NumberRange.new(5, 8),     Size = 0.4,  Height = 45, Dir = Enum.NormalId.Bottom, Accel = Vector3.new(0, -1, 0),   Light = 0.3, Colors = { C(255, 255, 255), C(220, 240, 255) } },
+	Embers    = { Rate = 30, Life = NumberRange.new(3, 5),  Speed = NumberRange.new(3, 7),     Size = 0.3,  Height = 1,  Dir = Enum.NormalId.Top,    Accel = Vector3.new(0, 2, 0),    Light = 1,   Colors = { C(255, 200, 60), C(255, 70, 20) }, Texture = "rbxasset://textures/particles/fire_sparks_main.dds" },
+	Sparkles  = { Rate = 14, Life = NumberRange.new(4, 7),  Speed = NumberRange.new(0.5, 2),   Size = 0.4,  Height = 4,  Dir = Enum.NormalId.Top,    Accel = Vector3.new(0, 0.5, 0),  Light = 1,   Colors = { C(255, 240, 170), C(255, 200, 60) } },
+}
+
+local function deco(props)
+	props.CanCollide = false
+	local p = part(props)
+	p.CanTouch = false; p.CanQuery = false -- CanQuery can only go off once CanCollide is off
+	return p
+end
+local function with(base, extra)
+	local t = table.clone(base)
+	for key, v in pairs(extra) do t[key] = v end
+	return deco(t)
+end
+local function fontOf(name)
+	local ok, f = pcall(function() return Enum.Font[name] end)
+	return ok and f or Enum.Font.FredokaOne
+end
+local function skyBeam(holder, from, to, color, width)
+	local a0 = Instance.new("Attachment"); a0.Parent = holder; a0.WorldPosition = from
+	local a1 = Instance.new("Attachment"); a1.Parent = holder; a1.WorldPosition = to
+	local b = Instance.new("Beam")
+	b.Attachment0 = a0; b.Attachment1 = a1; b.Segments = 1; b.FaceCamera = true
+	b.Width0 = width; b.Width1 = width * 4; b.LightEmission = 1; b.LightInfluence = 0
+	b.Color = ColorSequence.new(color)
+	b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	b.Parent = holder
+end
+
+-- Arch across the plateau front edge.
+local function buildArch(sf, theme, z, y1)
+	local look = { Name = "Arch", Color = theme.ArchColor, Material = theme.ArchMaterial, Transparency = theme.ArchMaterial == Enum.Material.Ice and 0.15 or 0, Parent = sf }
+	local glow = { Name = "ArchGlow", Color = theme.Neon, Material = Enum.Material.Neon, CastShadow = false, Parent = sf }
+	if theme.Arch == "Ring" then
+		local center, n = Vector3.new(midX, y1, z), 16
+		local rc, rGlow = W / 2 - 2.5, W / 2 - 5.3
+		local chord = 2 * math.sin(math.pi / n / 2)
+		for i = 0, n - 1 do
+			local a = math.pi * (i + 0.5) / n
+			local radial, tangent = Vector3.new(math.cos(a), math.sin(a), 0), Vector3.new(-math.sin(a), math.cos(a), 0)
+			with(look, { Size = Vector3.new(rc * chord + 0.8, 5, 4), CFrame = CFrame.fromMatrix(center + radial * rc, tangent, radial) })
+			with(glow, { Size = Vector3.new(rGlow * chord + 0.4, 0.7, 4.6), CFrame = CFrame.fromMatrix(center + radial * rGlow, tangent, radial) })
+		end
+		return
+	end
+	-- "Frame" (goal posts) or "Log": two posts and a crossbar, neon on the inside
+	local top, log = y1 + 48, theme.Arch == "Log"
+	local postH = top - y1 + 2
+	for _, x in ipairs({ M.PlateauMinX + 2.5, M.PlateauMaxX - 2.5 }) do
+		if log then
+			with(look, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(postH, 5, 5), CFrame = CFrame.new(x, y1 - 2 + postH / 2, z) * A(0, 0, rad(90)) })
+		else
+			with(look, { Size = Vector3.new(5, postH, 4), CFrame = CFrame.new(x, y1 - 2 + postH / 2, z) })
+		end
+		with(glow, { Size = Vector3.new(0.7, top - y1 - 2.5, 4.6), CFrame = CFrame.new(x + (x < midX and 2.7 or -2.7), y1 + (top - y1 - 2.5) / 2, z) })
+	end
+	if log then
+		with(look, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(W, 5, 5), CFrame = CFrame.new(midX, top, z) })
+	else
+		with(look, { Size = Vector3.new(W, 4, 4), CFrame = CFrame.new(midX, top, z) })
+	end
+	with(glow, { Size = Vector3.new(W - 10, 0.7, 4.6), CFrame = CFrame.new(midX, top - 2.7, z) })
+end
+
+-- Small line on top, big title below, in the theme's font and colours. Also used for the finish and hub signs.
+local function bannerFace(panel, face, top, title, theme, pxPerStud)
+	local g = Instance.new("SurfaceGui")
+	g.Face = face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	g.PixelsPerStud = pxPerStud or 10 -- text caps at 100px, so fewer px per stud = bigger letters on big panels
+	g.LightInfluence = 0; g.Brightness = 1.5; g.Parent = panel
+	local function text(name, str, pos, size, strokePx)
+		local t = Instance.new("TextLabel")
+		t.Name = name; t.BackgroundTransparency = 1; t.Position = pos; t.Size = size
+		t.Font = fontOf(theme.Font); t.TextScaled = true; t.Text = str; t.TextColor3 = theme.Title
+		local s = Instance.new("UIStroke"); s.Color = theme.TitleStroke; s.Thickness = strokePx; s.Parent = t
+		if theme.TitleGradient then
+			t.TextColor3 = C(255, 255, 255) -- the gradient tints white text
+			local gr = Instance.new("UIGradient"); gr.Rotation = 90
+			gr.Color = ColorSequence.new(theme.TitleGradient[1], theme.TitleGradient[2]); gr.Parent = t
+		end
+		t.Parent = g
+	end
+	text("Level", top, UDim2.fromScale(0, 0.06), UDim2.fromScale(1, 0.26), 4)
+	text("Title", title, UDim2.fromScale(0.03, 0.34), UDim2.fromScale(0.94, 0.6), 7)
+end
+
+-- Big panel mounted on the front of the arch's top, above the 26-stud speed gate.
+local function buildBanner(sf, k, world, theme, z, y1)
+	local panel = deco({ Name = "Banner", Size = Vector3.new(78, 17, 1), CFrame = CFrame.new(midX, y1 + 41, z), Color = C(14, 14, 24),
+		Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
+	local title = (theme.Icon and theme.Icon .. " " or "") .. world.Name:upper()
+	bannerFace(panel, Enum.NormalId.Back, "LEVEL " .. k, title, theme) -- faces the ramp you walk up
+	bannerFace(panel, Enum.NormalId.Front, "LEVEL " .. k, title, theme)
+end
+
+-- Grandstands: one outside the plateau's open (left) side, one beyond the track's far wall.
+-- Nothing goes between a plateau and the track. Returns the x of the left stand's inner edge.
+local function buildStands(sf, theme, y1, zF)
+	local zMid = zF - M.PlateauDepth / 2 - 1
+	local x0 = M.PlateauMinX - 0.5
+	local function fan(pos)
+		local h = drng:NextNumber(2.4, 3.1)
+		deco({ Name = "Fan", Size = Vector3.new(1.8, h, 1.8), CFrame = CFrame.new(pos + Vector3.new(0, h / 2, 0)), Color = CROWD[drng:NextInteger(1, #CROWD)],
+			Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
+	end
+	deco({ Name = "StandBase", Size = Vector3.new(23.5, y1 - 6, LEN + 4), CFrame = CFrame.new(x0 - 11.75, (y1 - 6) / 2, zMid), Color = rock, Material = Enum.Material.Rock, Parent = sf })
+	for i = 0, 3 do
+		local x, topY = x0 - 2.5 - 5 * i, y1 + 2 + 3.5 * i
+		deco({ Name = "StandRow", Size = Vector3.new(5, topY - y1 + 6, LEN), CFrame = CFrame.new(x, (topY + y1 - 6) / 2, zMid), Color = theme.Stand, Material = Enum.Material.Concrete, Parent = sf })
+		for j = 0, 19 do
+			if drng:NextNumber() > 0.15 then fan(Vector3.new(x + drng:NextNumber(-0.8, 0.8), topY, zMid - LEN / 2 + 1.75 + j * 3.5)) end
+		end
+	end
+	deco({ Name = "StandBack", Size = Vector3.new(1, 32, LEN), CFrame = CFrame.new(x0 - 23, y1 + 10, zMid), Color = theme.Stand, Material = Enum.Material.Concrete, Parent = sf })
+	-- tilted with the track and tall enough to show over its 12-stud far wall, so rolling eggs pass a crowd
+	for i = 0, 2 do
+		local top = 11 + 4 * i
+		local cf = Util.TrackFrame(M.TrackX + M.TrackWidth / 2 + 6 + 5 * i, zMid)
+		deco({ Name = "StandRow", Size = Vector3.new(5, top + 2, LEN), CFrame = cf * CFrame.new(0, top / 2 - 1, 0), Color = theme.Stand, Material = Enum.Material.Concrete, Parent = sf })
+		for j = 0, 19 do
+			if drng:NextNumber() > 0.15 then fan((cf * CFrame.new(drng:NextNumber(-0.8, 0.8), top, -LEN / 2 + 1.75 + j * 3.5)).Position) end
+		end
+	end
+	return x0
+end
+
+local function buildTowers(sf, theme, y1, zF, x)
+	local aim = Vector3.new(midX, y1, zF - M.PlateauDepth / 2)
+	for _, z in ipairs({ zF - 4, zF - M.PlateauDepth + 2 }) do
+		local top = y1 + 44
+		deco({ Name = "LightPole", Size = Vector3.new(1.6, top - y1 + 6, 1.6), CFrame = CFrame.new(x, (top + y1 - 6) / 2, z), Color = C(60, 62, 70), Material = Enum.Material.Metal, Parent = sf })
+		local headPos = Vector3.new(x, top + 2, z)
+		local head = deco({ Name = "Floodlight", Size = Vector3.new(7, 3.5, 1.2), CFrame = CFrame.lookAt(headPos, aim), Color = theme.Beam, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+		local spot = Instance.new("SpotLight")
+		spot.Face = Enum.NormalId.Front; spot.Range = 60; spot.Angle = 70; spot.Brightness = 2; spot.Color = theme.Beam; spot.Parent = head
+		skyBeam(head, headPos, headPos + Vector3.new(-30, 170, z > aim.Z and 25 or -25), theme.Beam, 4)
+	end
+end
+
+-- Pitch markings: border, halfway line, centre circle. Returns the border box x0, x1, zf, zb.
+local function buildLines(sf, world, theme, y1, zF)
+	local look = { Name = "FieldLine", Color = theme.Lines, Material = theme.LinesNeon and Enum.Material.Neon or Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf }
+	local x0, x1 = M.PlateauMinX + 3, M.PlateauMaxX - 3
+	local zf, zb = zF - 3, zF - M.PlateauDepth + 3
+	local zm, y = (zf + zb) / 2, y1 + 0.05
+	for _, z in ipairs({ zf, zb }) do with(look, { Size = Vector3.new(x1 - x0 + 0.8, 0.1, 0.8), CFrame = CFrame.new(midX, y, z) }) end
+	for _, x in ipairs({ x0, x1 }) do with(look, { Size = Vector3.new(0.8, 0.1, zf - zb), CFrame = CFrame.new(x, y, zm) }) end
+	-- centre circle: a line-coloured disc under a ground-coloured one; the halfway line sits on top of both
+	with(look, { Name = "CentreCircle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 29.6, 29.6), CFrame = CFrame.new(midX, y, zm) * A(0, 0, rad(90)) })
+	deco({ Name = "CentreFill", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, 28, 28), CFrame = CFrame.new(midX, y1 + 0.06, zm) * A(0, 0, rad(90)),
+		Color = world.Ground, Material = world.Material, CastShadow = false, Parent = sf })
+	with(look, { Size = Vector3.new(x1 - x0 + 0.8, 0.1, 0.8), CFrame = CFrame.new(midX, y1 + 0.09, zm) })
+	return x0, x1, zf, zb
+end
+
+local function buildProps(sf, theme, y1, zF, x0, x1, zf, zb)
+	if theme.Props == "Flags" then
+		for _, c in ipairs({ { x0, zf - 4, -1 }, { x1, zf - 4, -1 }, { x0, zb, 1 }, { x1, zb, 1 } }) do
+			deco({ Name = "FlagPole", Size = Vector3.new(0.3, 5, 0.3), CFrame = CFrame.new(c[1], y1 + 2.5, c[2]), Color = C(250, 250, 250), Material = Enum.Material.SmoothPlastic, Parent = sf })
+			deco({ Name = "CornerFlag", Size = Vector3.new(0.1, 1.4, 2), CFrame = CFrame.new(c[1], y1 + 4.2, c[2] + c[3]), Color = C(255, 120, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+		end
+	elseif theme.Props == "Lanterns" then
+		for i = 0, 4 do
+			local z = zF - 12 - i * 14
+			deco({ Name = "LanternPost", Size = Vector3.new(0.6, 7, 0.6), CFrame = CFrame.new(x0 - 1, y1 + 3.5, z), Color = C(90, 60, 35), Material = Enum.Material.Wood, Parent = sf })
+			local lamp = deco({ Name = "Lantern", Size = Vector3.one * 1.4, CFrame = CFrame.new(x0 - 1, y1 + 7.6, z), Color = C(255, 200, 110), Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+			local l = Instance.new("PointLight"); l.Range = 16; l.Brightness = 1.2; l.Color = C(255, 190, 110); l.Parent = lamp
+		end
+	elseif theme.Props == "Cracks" then
+		for _ = 1, 8 do
+			local x = drng:NextNumber() < 0.5 and drng:NextNumber(x0 + 2, x0 + 20) or drng:NextNumber(x1 - 20, x1 - 2)
+			deco({ Name = "LavaCrack", Size = Vector3.new(0.5, 0.06, drng:NextNumber(5, 10)), CFrame = CFrame.new(x, y1 + 0.03, drng:NextNumber(zb + 4, zf - 4)) * A(0, drng:NextNumber(0, math.pi), 0),
+				Color = theme.Lines, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+		end
+	elseif theme.Props == "SkyBeams" then
+		for _, x in ipairs({ M.PlateauMinX + 2.5, M.PlateauMaxX - 2.5 }) do
+			local holder = deco({ Name = "SkyBeam", Size = Vector3.one, CFrame = CFrame.new(x, y1 + 1, zF - 3), Transparency = 1, Parent = sf })
+			skyBeam(holder, holder.Position, holder.Position + Vector3.new(x < midX and -45 or 45, 230, -30), theme.Beam, 6)
+		end
+	end
+end
+
+local function buildParticles(sf, theme, y1, zF)
+	local d = PARTICLES[theme.Particles]
+	if not d then return end
+	local box = deco({ Name = "Particles", Size = Vector3.new(W - 10, 1, M.PlateauDepth - 10), CFrame = CFrame.new(midX, y1 + d.Height, zF - M.PlateauDepth / 2),
+		Transparency = 1, CastShadow = false, Parent = sf })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Shape = Enum.ParticleEmitterShape.Box; pe.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	pe.EmissionDirection = d.Dir; pe.Rate = d.Rate; pe.Lifetime = d.Life; pe.Speed = d.Speed
+	pe.SpreadAngle = Vector2.new(30, 30); pe.Acceleration = d.Accel; pe.LightEmission = d.Light; pe.LightInfluence = 0
+	pe.Color = ColorSequence.new(d.Colors[1], d.Colors[2])
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, d.Size), NumberSequenceKeypoint.new(1, d.Size * 0.4) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.8, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	pe.Texture = d.Texture or "rbxasset://textures/particles/sparkles_main.dds"
+	pe.Parent = box
+end
+
+local function disc(sf, name, pos, diameter, thick, color, material)
+	return deco({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(thick, diameter, diameter), CFrame = CFrame.new(pos) * A(0, 0, rad(90)),
+		Color = color, Material = material, CastShadow = false, Parent = sf })
+end
+
+-- Glowing item pad: dark disc with a neon rim in the rarity colour (the rim is a slightly bigger disc underneath).
+local function itemPad(sf, pos, diameter, color)
+	disc(sf, "ItemPad", pos + Vector3.new(0, 0.1, 0), diameter, 0.2, C(25, 25, 35), Enum.Material.SmoothPlastic)
+	return disc(sf, "ItemRing", pos + Vector3.new(0, 0.09, 0), diameter + 1.4, 0.16, color, Enum.Material.Neon)
+end
+
+-- The egg is the level's hero item: pad and ring in the best rarity it can hatch, plus a light column.
+local function buildHeroPad(sf, world, y1, zc)
+	local best = "Common"
+	for _, r in ipairs(Config.RarityOrder) do if world.Odds[r] then best = r end end
+	local pos = Vector3.new(-45, y1, zc) -- where the egg pedestal stands (see MOUNTAIN)
+	local ring = itemPad(sf, pos, 15, Config.Rarities[best].Color)
+	skyBeam(ring, pos + Vector3.new(0, 1, 0), pos + Vector3.new(0, 60, 0), world.EggColor, 3)
+end
+
+-- Display only: one pad per rarity this world's egg can hatch, showing the first brainrot of that rarity,
+-- in a column along the plateau's open side (clear of the pedestal, START ROLL pad, stairs and track).
+local function buildShowcase(sf, world, y1, zF)
+	local slot = 0
+	for _, r in ipairs(Config.RarityOrder) do
+		local chance = world.Odds[r]
+		local def
+		for _, b in ipairs(Config.Brainrots) do if b.Rarity == r then def = b; break end end
+		local template = chance and def and RS.Brainrots:FindFirstChild(def.Name)
+		if not template then continue end
+		local pos = Vector3.new(-70, y1, zF - 16 - slot * 16)
+		slot += 1
+		itemPad(sf, pos, 9, Config.Rarities[r].Color)
+		local m = template:Clone()
+		for _, p in ipairs(m:GetDescendants()) do
+			if p:IsA("BasePart") then p.Anchored = true; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false end
+		end
+		m:PivotTo(CFrame.new(pos + Vector3.new(0, 0.3, 0)) * A(0, math.pi / 2, 0)) -- facing the plateau (+X)
+		Visuals.Billboard(m, def.Name, { { Util.Money(Config.Rarities[r].Income) .. "/s", C(110, 255, 110) }, { chance .. "% chance", C(235, 235, 235) } }, 150)
+		m.Parent = sf
+	end
+end
+
+-- Finish: a stadium arch over the track (posts just outside the walls) with a checkered bar and a FINISH banner.
+local FINISH_LOOK = { Font = "LuckiestGuy", Title = C(255, 220, 80), TitleStroke = C(70, 30, 0), TitleGradient = { C(255, 250, 200), C(255, 160, 30) } }
+local function buildFinishArch(finishCF)
+	local sf = folder("Finish", stadium)
+	local y0, z = finishCF.Position.Y, M.FinishZ
+	local half = M.TrackWidth / 2 + 3.5
+	local top = y0 + 34
+	for _, x in ipairs({ M.TrackX - half, M.TrackX + half }) do
+		deco({ Name = "FinishPost", Size = Vector3.new(3, top - y0 + 2, 3), CFrame = CFrame.new(x, (top + y0 - 2) / 2, z), Color = C(245, 245, 250), Material = Enum.Material.SmoothPlastic, Parent = sf })
+		deco({ Name = "FinishGlow", Size = Vector3.new(0.6, top - y0 - 3, 3.4), CFrame = CFrame.new(x + (x < M.TrackX and 1.8 or -1.8), y0 + (top - y0 - 3) / 2, z),
+			Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+	end
+	local len = half * 2 + 3
+	deco({ Name = "FinishBar", Size = Vector3.new(len, 3, 3), CFrame = CFrame.new(M.TrackX, top, z), Color = C(245, 245, 250), Material = Enum.Material.SmoothPlastic, Parent = sf })
+	for i = 0, 15 do -- two-row checkerboard on the bar
+		deco({ Name = "Checker", Size = Vector3.new(len / 16, 1.5, 3.2), CFrame = CFrame.new(M.TrackX - len / 2 + (i + 0.5) * len / 16, top + (i % 2 == 0 and 0.75 or -0.75), z),
+			Color = C(20, 20, 24), Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
+	end
+	local panel = deco({ Name = "FinishBanner", Size = Vector3.new(38, 10, 1), CFrame = CFrame.new(M.TrackX, top - 7.5, z - 2.2), Color = C(14, 14, 24),
+		Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
+	bannerFace(panel, Enum.NormalId.Front, "🏁 🏁 🏁", "FINISH", FINISH_LOOK) -- faces the rolling egg
+	bannerFace(panel, Enum.NormalId.Back, "🏁 FINISH 🏁", "HATCH!", FINISH_LOOK) -- faces the hatch camera
+end
+
+for k, world in ipairs(Config.Worlds) do
+	local theme = Config.Themes[k]
+	local sf = folder("World" .. k, stadium)
+	local y1, zF = k * M.WorldHeight, zFront(k)
+	buildArch(sf, theme, zF - 3, y1) -- just behind the speed gate, clear of the stairs that end at the plateau edge
+	buildBanner(sf, k, world, theme, zF + 0.5, y1)
+	buildTowers(sf, theme, y1, zF, buildStands(sf, theme, y1, zF) - 21.25)
+	buildProps(sf, theme, y1, zF, buildLines(sf, world, theme, y1, zF))
+	buildParticles(sf, theme, y1, zF)
+	buildHeroPad(sf, world, y1, Util.PlateauCenterZ(k))
+	buildShowcase(sf, world, y1, zF)
+end
+
 -- wall between the mountain and the track so players can't wander onto it
 local tLen = math.sqrt((M.FootZ - Util.TopZ) ^ 2 + Util.TopY ^ 2)
 local tMidZ = (M.FootZ + Util.TopZ) / 2
@@ -237,18 +524,11 @@ for _, x in ipairs({ -hw - 1, hw + 1 }) do
 end
 part({ Name = "RunoutEnd", Size = Vector3.new(M.TrackWidth, 10, 4), CFrame = CFrame.new(M.TrackX, 5, M.RunoutEndZ + 2),
 	Color = C(255, 230, 120), Material = Enum.Material.SmoothPlastic, Parent = track })
--- finish line + arch
+-- finish line; the arch over it is stadium dressing (buildFinishArch)
 local finishCF = Util.TrackFrame(M.TrackX, M.FinishZ)
 local fl = part({ Name = "FinishLine", Size = Vector3.new(M.TrackWidth, 0.2, 3), CFrame = finishCF * CFrame.new(0, 0.1, 0),
 	Color = C(255, 255, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = track })
-for _, x in ipairs({ -hw - 2, hw + 2 }) do
-	part({ Name = "ArchPost", Size = Vector3.new(2, 24, 2), CFrame = CFrame.new(M.TrackX + x, 12 + finishCF.Position.Y, M.FinishZ),
-		Color = C(40, 40, 40), Material = Enum.Material.Metal, Parent = track })
-end
-local banner = part({ Name = "FinishBanner", Size = Vector3.new(M.TrackWidth + 6, 6, 1), CFrame = CFrame.new(M.TrackX, 25 + finishCF.Position.Y, M.FinishZ),
-	Color = C(20, 20, 20), Material = Enum.Material.SmoothPlastic, Parent = track })
-surfaceText(banner, Enum.NormalId.Back, "🏁 FINISH — HATCH! 🏁", C(255, 230, 80))
-surfaceText(banner, Enum.NormalId.Front, "🏁 FINISH 🏁", C(255, 230, 80))
+buildFinishArch(finishCF)
 
 -- ball spawn points
 for k = 1, NW do
@@ -356,9 +636,11 @@ part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(80, 
 for _, x in ipairs({ 73, 87 }) do
 	part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, 85), Color = C(140, 90, 50), Material = Enum.Material.Wood, Parent = hub })
 end
-local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(80, 13, 78), Color = C(40, 30, 20), Parent = hub })
-surfaceText(shopSign, Enum.NormalId.Front, "🏃 TREADMILL SHOP", C(255, 220, 90))
-surfaceText(shopSign, Enum.NormalId.Back, "🏃 TREADMILL SHOP", C(255, 220, 90))
+local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(80, 13, 78), Color = C(14, 14, 24), Parent = hub })
+local SHOP_LOOK = { Font = "FredokaOne", Title = C(255, 220, 90), TitleStroke = C(70, 35, 0) }
+bannerFace(shopSign, Enum.NormalId.Front, "🏃 TRAIN YOUR SPEED", "TREADMILL SHOP", SHOP_LOOK, 20)
+bannerFace(shopSign, Enum.NormalId.Back, "🏃 TRAIN YOUR SPEED", "TREADMILL SHOP", SHOP_LOOK, 20)
+deco({ Name = "RoofGlow", Size = Vector3.new(16.2, 0.4, 0.4), CFrame = CFrame.new(80, 10.6, 77.4), Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = folder("Hub", stadium) })
 local sp = Instance.new("ProximityPrompt"); sp.ActionText = "Open Shop"; sp.ObjectText = "Treadmills & Slots"; sp.MaxActivationDistance = 12; sp.RequiresLineOfSight = false; sp.Parent = shop
 
 -- mutation machine
@@ -372,16 +654,17 @@ for i = 1, 2 do
 		Attrs = { BaseCF = CFrame.new(-80, 8, 80) * A(0, 0, rad(i == 1 and 90 or 0)) } })
 end
 local mmBody = part({ Name = "Body", Size = Vector3.new(16, 3, 4), CFrame = CFrame.new(-80, 4.5, 72), Color = C(60, 60, 80), Material = Enum.Material.Metal, Parent = mm, Tags = { "MutationMachine" } })
-local mmSign = part({ Name = "Sign", Size = Vector3.new(18, 3.5, 0.5), CFrame = CFrame.new(-80, 16, 80), Color = C(30, 20, 40), Parent = mm })
-surfaceText(mmSign, Enum.NormalId.Front, "🧬 MUTATION MACHINE", C(220, 150, 255))
-surfaceText(mmSign, Enum.NormalId.Back, "🧬 MUTATION MACHINE", C(220, 150, 255))
+local mmSign = part({ Name = "Sign", Size = Vector3.new(18, 3.5, 0.5), CFrame = CFrame.new(-80, 16, 80), Color = C(14, 14, 24), Parent = mm })
+local MACHINE_LOOK = { Font = "FredokaOne", Title = C(225, 160, 255), TitleStroke = C(45, 0, 80) }
+bannerFace(mmSign, Enum.NormalId.Front, "🧬 SPIN TO MUTATE", "MUTATION MACHINE", MACHINE_LOOK, 20)
+bannerFace(mmSign, Enum.NormalId.Back, "🧬 SPIN TO MUTATE", "MUTATION MACHINE", MACHINE_LOOK, 20)
 local mp = Instance.new("ProximityPrompt"); mp.ActionText = "Use Machine"; mp.ObjectText = "Mutation Machine"; mp.MaxActivationDistance = 14; mp.RequiresLineOfSight = false; mp.Parent = mmBody
 local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.Range = 20; glowL.Brightness = 3; glowL.Parent = core
 
 -- mountain signpost
-local mtn = part({ Name = "MountainSign", Size = Vector3.new(16, 4, 0.5), CFrame = CFrame.new(-25, 8, -70), Color = C(60, 40, 30), Material = Enum.Material.Wood, Parent = hub })
-surfaceText(mtn, Enum.NormalId.Back, "⛰️ RUN UP THE MOUNTAIN ⬆", C(255, 255, 255))
-surfaceText(mtn, Enum.NormalId.Front, "⛰️ MOUNTAIN", C(255, 255, 255))
+local mtn = part({ Name = "MountainSign", Size = Vector3.new(16, 4, 0.5), CFrame = CFrame.new(-25, 8, -70), Color = C(14, 14, 24), Material = Enum.Material.SmoothPlastic, Parent = hub })
+bannerFace(mtn, Enum.NormalId.Back, "⛰️ LEVELS 1–5", "RUN UP THE MOUNTAIN ⬆", Config.Themes[1], 20)
+bannerFace(mtn, Enum.NormalId.Front, "⛰️", "MOUNTAIN", Config.Themes[1], 20)
 part({ Name = "MountainSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-25, 3, -70), Color = C(60, 40, 30), Material = Enum.Material.Wood, Parent = hub })
 
 ---------------------------------------------------------------- PLOTS
@@ -425,4 +708,9 @@ end
 tmp:Destroy()
 local parts = 0
 for _, d in ipairs(map:GetDescendants()) do if d:IsA("BasePart") then parts += 1 end end
-return ("map parts=%d wedgeHighAtPlusZ=%s obstacles/world=%s topY=%.0f topZ=%.0f"):format(parts, tostring(wedgeHighAtPlusZ), table.concat(count, ","), Util.TopY, Util.TopZ)
+local dressed = {}
+for k = 1, NW do
+	dressed[k] = 0
+	for _, d in ipairs(stadium["World" .. k]:GetDescendants()) do if d:IsA("BasePart") then dressed[k] += 1 end end
+end
+return ("map parts=%d stadium parts/world=%s wedgeHighAtPlusZ=%s obstacles/world=%s topY=%.0f topZ=%.0f"):format(parts, table.concat(dressed, ","), tostring(wedgeHighAtPlusZ), table.concat(count, ","), Util.TopY, Util.TopZ)

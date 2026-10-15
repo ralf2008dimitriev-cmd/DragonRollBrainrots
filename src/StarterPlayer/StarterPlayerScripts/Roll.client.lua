@@ -167,6 +167,24 @@ Net.Event("EggBroke").OnClientEvent:Connect(function(reason)
 end)
 
 ---------------------------------------------------------------- hatch reveal
+-- confetti burst (visual only): one emitter per colour so every piece keeps a single colour
+local CONFETTI = { Color3.fromRGB(255, 70, 90), Color3.fromRGB(255, 210, 50), Color3.fromRGB(70, 220, 120), Color3.fromRGB(70, 170, 255), Color3.fromRGB(190, 100, 255) }
+local function confetti(pos)
+	local holder = Instance.new("Part")
+	holder.Anchored = true; holder.CanCollide = false; holder.CanTouch = false; holder.CanQuery = false
+	holder.Transparency = 1; holder.Size = Vector3.one; holder.CFrame = CFrame.new(pos); holder.Parent = workspace
+	for _, color in ipairs(CONFETTI) do
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = Visuals.Textures.sparkle; pe.Color = ColorSequence.new(color); pe.LightEmission = 0.3
+		pe.Rate = 0; pe.Lifetime = NumberRange.new(1.6, 2.6); pe.Speed = NumberRange.new(25, 45); pe.SpreadAngle = Vector2.new(60, 60)
+		pe.Acceleration = Vector3.new(0, -35, 0); pe.Drag = 1.5; pe.Rotation = NumberRange.new(0, 360); pe.RotSpeed = NumberRange.new(-300, 300)
+		pe.Size = NumberSequence.new(0.8, 0.4)
+		pe.Parent = holder
+		pe:Emit(35)
+	end
+	task.delay(4, function() holder:Destroy() end)
+end
+
 Net.Event("Hatched").OnClientEvent:Connect(function(info)
 	if not roll then return end
 	roll.active = false
@@ -194,6 +212,7 @@ Net.Event("Hatched").OnClientEvent:Connect(function(info)
 	flash.BackgroundColor3 = Color3.new(1, 1, 1); flash.BackgroundTransparency = 0
 	TweenService:Create(flash, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
 	sound("rbxasset://sounds/impact_explosion_03.mp3", 0.4, 1.6)
+	confetti(center + Vector3.new(0, 2, 0))
 	if ball.Parent then
 		for _, p in ipairs(ball:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier = 1 end end
 		ball.LocalTransparencyModifier = 1

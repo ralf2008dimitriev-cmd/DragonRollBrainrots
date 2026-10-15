@@ -184,4 +184,40 @@ function Visuals.RarityColor(rarity)
 	return (Config.Rarities[rarity] or Config.Rarities.Common).Color
 end
 
+Visuals.Rainbow = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)), ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 200, 40)),
+	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(80, 255, 80)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(60, 200, 255)),
+	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(150, 80, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 60, 200)),
+})
+
+-- Stadium-style item billboard: RARITY in its colour (Secret = rainbow), the name in white, then extra lines
+-- { text, color } such as a mutation, "$12/s" or a chance. Used by plot brainrots and the level showcases.
+function Visuals.Billboard(model, name, extra, maxDistance)
+	local def = Util.Brainrot(name)
+	local rarity = def and def.Rarity or "Common"
+	local g = Instance.new("BillboardGui")
+	g.Name = "Label"; g.Size = UDim2.fromOffset(200, 40 + #extra * 20); g.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
+	g.MaxDistance = maxDistance or 90; g.LightInfluence = 0
+	g.Adornee = model.PrimaryPart:FindFirstChild("LabelAnchor") or model.PrimaryPart
+	local list = Instance.new("UIListLayout"); list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.SortOrder = Enum.SortOrder.LayoutOrder; list.Parent = g
+	local function line(order, text, color, h)
+		local t = Instance.new("TextLabel")
+		t.LayoutOrder = order; t.Size = UDim2.new(1, 0, 0, h); t.BackgroundTransparency = 1; t.Font = Enum.Font.FredokaOne
+		t.TextScaled = true; t.Text = text; t.TextColor3 = color
+		local s = Instance.new("UIStroke"); s.Thickness = 2.5; s.Parent = t
+		t.Parent = g
+		return t
+	end
+	local tier = line(1, rarity:upper(), Visuals.RarityColor(rarity), 18)
+	if Config.Rarities[rarity].Rainbow then
+		tier.TextColor3 = Color3.new(1, 1, 1)
+		local grad = Instance.new("UIGradient"); grad.Color = Visuals.Rainbow; grad.Parent = tier
+	end
+	line(2, name, Color3.new(1, 1, 1), 22)
+	for i, l in ipairs(extra) do line(2 + i, l[1], l[2], 20) end
+	g.Parent = model
+	return g
+end
+
 return Visuals

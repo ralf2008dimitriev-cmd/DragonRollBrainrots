@@ -46,8 +46,12 @@ end
 assert(worst == Config.Pity.Threshold, "worst miss streak " .. worst)
 
 assert(Util.TrackY(Config.Map.FootZ) == 0 and math.abs(Util.TrackY(Util.TopZ) - Util.TopY) < 1e-6, "track ends")
+for k = 1, #Config.Worlds do
+	assert(Util.WorldAt(Vector3.new(-25, k * Config.Map.WorldHeight + 3, Util.PlateauCenterZ(k))) == k, "WorldAt plateau " .. k)
+end
+assert(Util.WorldAt(Vector3.new(0, 3, 85)) == 0, "WorldAt hub")
 assert(Util.SlotPrice(Config.Slots.Start) == Config.Slots.BasePrice, "slot price")
-assert(Util.Income({ Name = "Lasagnone Supremone", Mutation = "Celestial" }) == 2500 * 12, "income")
+assert(Util.Income({ Name = "Imperatore Lasagnone", Mutation = "Celestial" }) == 2500 * 12, "income")
 assert(Util.Format(1234567) == "1.23M" and Util.Format(999) == "999", "format " .. Util.Format(1234567))
 assert(#RS.Brainrots:GetChildren() == #Config.Brainrots, "brainrot models missing")
 

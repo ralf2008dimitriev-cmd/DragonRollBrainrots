@@ -38,17 +38,6 @@ RunService.RenderStepped:Connect(function(dt)
 	moneyLabel.Text = Util.Money(shownMoney)
 end)
 
-local function worldAt(pos)
-	-- highest world whose plateau front edge is behind this position
-	local M = Config.Map
-	local current = 0
-	for k = 1, #Config.Worlds do
-		local front = M.FootZ - k * M.SlopeLength - (k - 1) * M.PlateauDepth
-		if pos.Z <= front + 5 and pos.Y > (k - 0.5) * M.WorldHeight then current = k end
-	end
-	return current
-end
-
 local function refreshStats(s)
 	incomeLabel.Text = "+" .. Util.Money(s.Income) .. "/s"
 	speedLabel.Text = "Speed " .. Util.Format(s.Speed)
@@ -61,7 +50,7 @@ task.spawn(function()
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
 		if root then
-			local k = worldAt(root.Position)
+			local k = Util.WorldAt(root.Position)
 			worldLabel.Text = k == 0 and "Base" or Config.Worlds[k].Name
 			local nextWorld = Config.Worlds[k + 1]
 			worldSub.Text = nextWorld and ("Next: " .. nextWorld.Name .. " (" .. nextWorld.MinSpeed .. " Speed)") or "Top of the mountain!"
