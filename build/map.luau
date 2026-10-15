@@ -19,6 +19,10 @@ for _, n in ipairs({ "Map", "Plots" }) do
 	local old = workspace:FindFirstChild(n)
 	if old then old:Destroy() end
 end
+-- outside the wall is void: no baseplate, no terrain
+local baseplate = workspace:FindFirstChild("Baseplate")
+if baseplate then baseplate:Destroy() end
+workspace.Terrain:Clear()
 local map = Instance.new("Folder"); map.Name = "Map"; map.Parent = workspace
 local function folder(name, parent)
 	local f = Instance.new("Folder"); f.Name = name; f.Parent = parent or map; return f
@@ -602,6 +606,38 @@ local mtn = part({ Name = "MountainSign", Size = Vector3.new(16, 4, 0.5), CFrame
 bannerFace(mtn, Enum.NormalId.Back, "⛰️ LEVELS 1–5", "RUN UP THE MOUNTAIN ⬆", Config.Themes[1], 20)
 bannerFace(mtn, Enum.NormalId.Front, "⛰️", "MOUNTAIN", Config.Themes[1], 20)
 part({ Name = "MountainSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-25, 3, -70), Color = C(120, 80, 45), Parent = hub })
+
+---------------------------------------------------------------- WALL & GROUND
+-- One cliff wall around hub, plots, mountain and track. Inside gets its own grass ground; outside is void.
+local WALL_LOOP = { Vector2.new(-310, 196), Vector2.new(310, 196), Vector2.new(310, -70), Vector2.new(95, -70),
+	Vector2.new(95, -1505), Vector2.new(-105, -1505), Vector2.new(-105, -70), Vector2.new(-310, -70) }
+local CLIFF = { C(150, 120, 95), C(130, 105, 85), C(165, 135, 105), C(120, 100, 90) }
+local wall, ground = folder("Wall"), folder("Ground")
+-- 70 around the hub; along the mountain 70 above the track, which keeps it >= 40 above any walkable surface beside it
+local function wallHeight(z) return z > -70 and 70 or math.max(70, Util.TrackY(z) + 70) end
+local function cliffColumn(pos, along)
+	local H, y, top = wallHeight(pos.Y), 0, 0
+	repeat
+		local h = drng:NextNumber(70, 80)
+		local cf = CFrame.fromMatrix(Vector3.new(pos.X, y + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
+			* A(rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-8, 8)))
+		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, drng:NextNumber(18, 26)), CFrame = cf,
+			Color = CLIFF[drng:NextInteger(1, #CLIFF)], Parent = wall, Tags = { "MapWall" } })
+		top = y + h
+		y += h * 0.92 -- stacked chunks overlap, so the face has no cracks
+	until top >= H
+	deco({ Name = "CliffTuft", Shape = Enum.PartType.Ball, Size = Vector3.one * drng:NextNumber(14, 20), CFrame = CFrame.new(pos.X, top, pos.Y),
+		Color = C(110, 210, 80), CastShadow = false, Parent = wall })
+end
+-- columns every 24 studs; chunks are >= 26 wide, so neighbours always overlap
+for i, a in ipairs(WALL_LOOP) do
+	local b = WALL_LOOP[i % #WALL_LOOP + 1]
+	local steps = math.ceil((b - a).Magnitude / 24)
+	for s = 0, steps - 1 do cliffColumn(a:Lerp(b, s / steps), (b - a).Unit) end
+end
+for _, g in ipairs({ { Vector3.new(620, 2, 266), Vector3.new(0, -1.05, 63) }, { Vector3.new(200, 2, 1435), Vector3.new(-5, -1.05, -787.5) } }) do
+	part({ Name = "Ground", Size = g[1], CFrame = CFrame.new(g[2]), Color = C(110, 210, 80), Parent = ground })
+end
 
 ---------------------------------------------------------------- PLOTS
 local plots = Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = workspace

@@ -100,5 +100,44 @@ for k = 1, #Config.Worlds do
 	end
 end
 
+-- the map is walled in: no baseplate, nothing outside the wall loop, and walls in every escape direction
+check("baseplate", workspace:FindFirstChild("Baseplate") == nil, "workspace.Baseplate still exists")
+local LOOP = { { -310, 196 }, { 310, 196 }, { 310, -70 }, { 95, -70 }, { 95, -1505 }, { -105, -1505 }, { -105, -70 }, { -310, -70 } }
+local function inside(x, z)
+	local hit, j = false, #LOOP
+	for i = 1, #LOOP do
+		local xi, zi, xj, zj = LOOP[i][1], LOOP[i][2], LOOP[j][1], LOOP[j][2]
+		if (zi > z) ~= (zj > z) and x < (xj - xi) * (z - zi) / (zj - zi) + xi then hit = not hit end
+		j = i
+	end
+	return hit
+end
+local wallFolder, groundFolder = map:FindFirstChild("Wall"), map:FindFirstChild("Ground")
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("BasePart") and d ~= workspace.Terrain and not d:IsDescendantOf(workspace.Plots) -- plots move inside in Task 11
+		and not (wallFolder and d:IsDescendantOf(wallFolder)) and not (groundFolder and d:IsDescendantOf(groundFolder)) then
+		check("inside wall", inside(d.Position.X, d.Position.Z), d:GetFullName())
+	end
+end
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Include
+params.FilterDescendantsInstances = { wallFolder or Instance.new("Folder") }
+local function wallHit(origin, dir) return workspace:Raycast(origin, dir * 2000, params) end
+local X, Z = Vector3.xAxis, Vector3.zAxis
+local samples = {}
+for k = 1, #Config.Worlds do table.insert(samples, { Vector3.new(-25, k * M.WorldHeight + 5, Util.PlateauCenterZ(k)), { X, -X } }) end
+for _, z in ipairs({ -200, -600, -1000, -1400 }) do table.insert(samples, { Vector3.new(M.TrackX, Util.TrackY(z) + 5, z), { X, -X } }) end
+for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-250, 5, 150), Vector3.new(250, 5, 150) }) do table.insert(samples, { p, { X, -X, Z, -Z } }) end
+for _, s in ipairs(samples) do
+	for _, dir in ipairs(s[2]) do check("wall ray", wallHit(s[1], dir), tostring(s[1]) .. " toward " .. tostring(dir)) end
+end
+-- from Sky Peak (y 300) the side and back walls must top out at >= 340 (40 above the highest walkable surface)
+local peak = Vector3.new(-25, 5 * M.WorldHeight + 5, Util.PlateauCenterZ(5))
+for _, dir in ipairs({ -Z, X, -X }) do
+	local hit = wallHit(peak, dir)
+	local down = hit and workspace:Raycast(Vector3.new(hit.Position.X, 1000, hit.Position.Z) + dir * 3, Vector3.new(0, -1000, 0), params)
+	check("sky peak wall", down and down.Position.Y >= 340, tostring(dir) .. " top " .. tostring(down and math.floor(down.Position.Y)))
+end
+
 local _ = Util -- later checks use Util
 return failure or "PASS"
