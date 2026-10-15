@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Run server-side check scripts inside a Studio playtest.
+Usage: playtest.py build/checks/a.luau [more.luau ...]
+Each check is a short server snippet (under ~8 s) whose last statement returns "PASS ..." or "FAIL ...".
+Starts a playtest, waits for one player, runs the checks 3 s apart, ends the test. Exits 1 if any check fails."""
+import json, pathlib, sys, time
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from push import call, luau
+
+
+def value(raw):
+    try:
+        j = json.loads(raw)
+    except ValueError:
+        return "FAIL bridge: " + raw[:200]
+    if j.get("success") is False or "error" in j:
+        return "FAIL error: " + str(j.get("error", j))[:300]
+    return str(j.get("returnValue"))
+
+
+def main(files):
+    call("start_playtest", {"mode": "play"})
+    try:
+        for _ in range(30):
+            time.sleep(1)
+            if value(luau('return #game:GetService("Players"):GetPlayers()', "server")) == "1":
+                break
+        else:
+            print("FAIL no player joined within 30 s")
+            return 1
+        failed = False
+        for i, f in enumerate(files):
+            if i:
+                time.sleep(3)
+            v = value(luau(pathlib.Path(f).read_text(), "server"))
+            print(f"{pathlib.Path(f).name}: {v}")
+            failed = failed or v.startswith("FAIL")
+        return 1 if failed else 0
+    finally:
+        try:
+            luau('game:GetService("StudioTestService"):EndTest("playtest.py") return "ended"', "server")
+        except Exception:
+            pass  # the test is ending; the bridge may drop the reply
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
