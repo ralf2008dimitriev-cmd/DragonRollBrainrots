@@ -55,5 +55,20 @@ assert(Util.Income({ Name = "Imperatore Lasagnone", Mutation = "Celestial" }) ==
 assert(Util.Format(1234567) == "1.23M" and Util.Format(999) == "999", "format " .. Util.Format(1234567))
 assert(#RS.Brainrots:GetChildren() == #Config.Brainrots, "brainrot models missing")
 
+-- worlds only use natural obstacles; every theme carries soil/grass colours and a cheerful mood
+assert(Config.ObstacleKinds, "Config.ObstacleKinds missing")
+local kinds = {}
+for _, k in ipairs(Config.ObstacleKinds) do kinds[k] = true end
+for i, w in ipairs(Config.Worlds) do
+	for _, kind in ipairs(w.Obstacles) do assert(kinds[kind], ("world %d obstacle %s not in ObstacleKinds"):format(i, kind)) end
+end
+for i, t in ipairs(Config.Themes) do
+	assert(typeof(t.Soil) == "Color3" and typeof(t.Grass) == "Color3", "theme " .. i .. " soil/grass")
+	assert(t.Mood.Contrast <= 0.10, "mood " .. i .. " contrast")
+	assert(t.Mood.Saturation >= (i == 3 and 0.05 or 0.15), "mood " .. i .. " saturation")
+end
+assert(Config.HubMood.Contrast <= 0.10 and Config.HubMood.Saturation >= 0.15, "hub mood")
+assert(Config.Themes[4].Mood.ClockTime == 16.4, "volcano clock")
+
 table.insert(out, "PASS")
 return table.concat(out, "\n")
