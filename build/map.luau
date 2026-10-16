@@ -57,6 +57,22 @@ local function surfaceText(p, face, text, color, bg)
 	return t
 end
 
+-- Blender props (ReplicatedStorage.Models.Props, made by build/models.luau): visual only, pivot at the bottom centre.
+-- Gameplay keeps its own collider parts; when a prop exists the collider turns invisible and the prop shows instead.
+local propModels = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Props")
+local function prop(name) return propModels and propModels:FindFirstChild(name) end
+local function placeProp(template, cf, s, parent, colours)
+	local m = template:Clone()
+	if s and s ~= 1 then m:ScaleTo(m:GetScale() * s) end
+	m:PivotTo(cf)
+	for region, colour in pairs(colours or {}) do
+		local p = m:FindFirstChild(region)
+		if p then p.Color = colour end
+	end
+	m.Parent = parent
+	return m
+end
+
 -- which way does a WedgePart's high side face? measure instead of guessing
 local probe = part({ Class = "WedgePart", Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(0, 5000, 0), Parent = workspace })
 local params = RaycastParams.new(); params.FilterType = Enum.RaycastFilterType.Include; params.FilterDescendantsInstances = { probe }
@@ -337,17 +353,32 @@ local function rockColor() return ROCK[rng:NextInteger(1, #ROCK)] end
 local function stone(name, size, cf)
 	return part({ Name = name, Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = cf, Color = rockColor(), Parent = obstacles })
 end
-function builders.Rock(z)
+-- a Blender rock (2 studs across, flat bottom) on the collider's spot, its moss/snow cap in the zone's grass colour
+local function dressRock(p, ground, s, k)
+	local t = prop("Rock")
+	if not t then return end
+	p.Transparency = 1
+	placeProp(t, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles, { Cap = Config.Themes[k].Grass })
+end
+function builders.Rock(z, k)
 	local s = rng:NextNumber(5, 8)
-	local p = stone("Rock", s, Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z) * CFrame.new(0, s * 0.35, 0))
+	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z)
+	local p = stone("Rock", s, ground * CFrame.new(0, s * 0.35, 0))
 	obstacleTags(p, "Rock")
+	dressRock(p, ground, s, k)
 end
 function builders.Log(z)
 	local len = M.TrackWidth * 0.55
 	local side = rng:NextNumber() < 0.5 and -1 or 1
-	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.2, 3.2), CFrame = Util.TrackFrame(M.TrackX + side * (hw - len / 2), z) * CFrame.new(0, 1.6, 0),
+	local ground = Util.TrackFrame(M.TrackX + side * (hw - len / 2), z)
+	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.2, 3.2), CFrame = ground * CFrame.new(0, 1.6, 0),
 		Color = C(150, 95, 55), Parent = obstacles })
 	obstacleTags(p, "Log")
+	if prop("Log") then
+		p.Transparency = 1
+		local _, size = prop("Log"):GetBoundingBox()
+		placeProp(prop("Log"), ground, len / size.X, obstacles)
+	end
 end
 -- only the trunk is an obstacle; the canopy is decoration (no collide/touch/query) tinted like the world's grass
 function builders.Tree(z, k)
@@ -355,6 +386,12 @@ function builders.Tree(z, k)
 	local trunk = part({ Name = "TreeTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)),
 		Color = C(130, 85, 50), Parent = obstacles })
 	obstacleTags(trunk, "Tree")
+	local model = prop(Config.Themes[k].Tree)
+	if model then
+		trunk.Transparency = 1
+		placeProp(model, CFrame.new(base) * A(0, drng:NextNumber(0, math.pi * 2), 0), 1, obstacles)
+		return
+	end
 	local leaf = Config.Themes[k].Grass:Lerp(C(0, 0, 0), 0.15)
 	for i, off in ipairs({ Vector3.new(0, 11.5, 0), Vector3.new(2.4, 9.8, 1), Vector3.new(-2.2, 10, -1.2) }) do
 		local ball = part({ Name = "TreeCanopy", Shape = Enum.PartType.Ball, Size = Vector3.one * (i == 1 and 7.5 or 5.5), CFrame = CFrame.new(base + off),
@@ -364,15 +401,17 @@ function builders.Tree(z, k)
 end
 -- a line of round rocks with one gap; skipping every rock within 11 studs of the gap centre leaves >= 16 studs clear
 local rowId = 0
-function builders.RockRow(z)
+function builders.RockRow(z, k)
 	rowId += 1
 	local gapCenter = rng:NextNumber(-hw + 9, hw - 9)
 	for x = -hw + 2.5, hw - 2.5, 5 do
 		if math.abs(x - gapCenter) < 11 then continue end
 		local s = rng:NextNumber(4.5, 5.5)
-		local p = stone("RowRock", s, Util.TrackFrame(M.TrackX + x, z) * CFrame.new(0, s * 0.35, 0))
+		local ground = Util.TrackFrame(M.TrackX + x, z)
+		local p = stone("RowRock", s, ground * CFrame.new(0, s * 0.35, 0))
 		obstacleTags(p, "RockRow")
 		p:SetAttribute("Row", rowId)
+		dressRock(p, ground, s, k)
 	end
 end
 function builders.RollingBoulder(z)
@@ -381,6 +420,17 @@ function builders.RollingBoulder(z)
 	p:SetAttribute("BaseCF", cf); p:SetAttribute("Range", hw - 5); p:SetAttribute("Freq", rng:NextNumber(0.8, 1.4)); p:SetAttribute("Phase", rng:NextNumber(0, 6.28))
 	CS:AddTag(p, "Slider")
 	obstacleTags(p, "RollingBoulder", true)
+	-- the boulder is moved by Obstacles.lua, so its look is welded on (unanchored) and rides along
+	if prop("Boulder") then
+		p.Transparency = 1
+		local m = placeProp(prop("Boulder"), cf * CFrame.new(0, -4.5, 0), 4.5, p)
+		for _, q in ipairs(m:GetDescendants()) do
+			if q:IsA("BasePart") then
+				q.Anchored = false; q.Massless = true
+				local w = Instance.new("WeldConstraint"); w.Part0 = p; w.Part1 = q; w.Parent = q
+			end
+		end
+	end
 end
 
 -- each zone's own stretch, kept clear near its gates (and level 1's bottom, where eggs hatch)
@@ -405,7 +455,6 @@ end
 local eggsFolder = folder("Eggs")
 local erng = Random.new(13) -- eggs have their own stream, so moving eggs never moves obstacles
 local EGG_H = 2.6
-local THEME_EGG = { "Egg_Grassy", "Egg_Forest", "Egg_Ice", "Egg_Lava", "Egg_Celestial" }
 local eggModels = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Eggs")
 local nearParams = OverlapParams.new()
 local function clearSpot(x, z, placed)
@@ -436,7 +485,7 @@ for k, world in ipairs(Config.Worlds) do
 		local h = EGG_H * def.Scale
 		local cf = Util.TrackFrame(x, z) * A(0, erng:NextNumber(0, math.pi * 2), 0)
 		local body
-		local template = eggModels and eggModels:FindFirstChild(THEME_EGG[k])
+		local template = eggModels and eggModels:FindFirstChild(world.EggModel)
 		if template then
 			local m = template:Clone()
 			m:ScaleTo(def.Scale)
@@ -507,6 +556,14 @@ bannerFace(mmSign, Enum.NormalId.Front, "🧬 SPIN TO MUTATE", "MUTATION MACHINE
 bannerFace(mmSign, Enum.NormalId.Back, "🧬 SPIN TO MUTATE", "MUTATION MACHINE", MACHINE_LOOK, 20)
 local mp = Instance.new("ProximityPrompt"); mp.ActionText = "Use Machine"; mp.ObjectText = "Mutation Machine"; mp.MaxActivationDistance = 14; mp.RequiresLineOfSight = false; mp.Parent = mmBody
 local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.Range = 20; glowL.Brightness = 3; glowL.Parent = core
+if prop("MutationMachine") then
+	-- the Blender machine brings base, glass dome, pipes and panel; core and rings stay (they spin), the base and
+	-- panel parts stay as collider and prompt
+	placeProp(prop("MutationMachine"), CFrame.new(MX, 0, MZ), 1, mm)
+	mm.MachineBase.Transparency = 1; mmBody.Transparency = 1
+	mm.Dome:Destroy()
+	mmSign.CFrame = CFrame.new(MX, 19.5, MZ)
+end
 
 -- path signpost
 local mtn = part({ Name = "PathSign", Size = Vector3.new(16, 4, 0.5), CFrame = CFrame.new(-44, 8, -66), Color = C(14, 14, 24), Parent = hub })
@@ -543,6 +600,15 @@ local function treadmill(def, cf)
 	local console = part({ Name = "Console", Size = Vector3.new(7.6, 1.6, 0.6), CFrame = cf * CFrame.new(0, 4.4, -5.5) * A(rad(-20), 0, 0), Color = C(30, 30, 35), Parent = m })
 	local t = surfaceText(console, Enum.NormalId.Back, def.Name:gsub(" Treadmill", "") .. "  +" .. def.SpeedPerSecond .. " Speed/s", C(120, 255, 140))
 	t.Parent.PixelsPerStud = 30
+	if prop("Treadmill") then
+		-- the Blender treadmill brings the frame, rails and console; the parts stay as the collider and the label
+		local ground = cf * CFrame.new(0, -0.4, 0)
+		placeProp(prop("Treadmill"), ground, 1, m, { Frame = def.Color })
+		m.Frame.Transparency = 1
+		for _, r in ipairs(m:GetChildren()) do if r.Name == "Rail" then r:Destroy() end end
+		console.Size = Vector3.new(5.8, 1.7, 0.7); console.Transparency = 1
+		console.CFrame = ground * CFrame.new(0, 5.5, -5.9) * A(rad(-25), 0, 0)
+	end
 	m.Parent = arena
 end
 local function kiosk(def, cf)
@@ -558,6 +624,12 @@ local function kiosk(def, cf)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Buy"; prompt.ObjectText = ("%s · %s"):format(def.Name, Util.Money(def.Price)); prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 10; prompt.RequiresLineOfSight = false; prompt.Parent = counter
+	if prop("TreadmillKiosk") then
+		-- the Blender kiosk brings the counter, posts, awning and sign board; the counter part stays for the prompt
+		placeProp(prop("TreadmillKiosk"), cf, 1, m, { AwningA = def.Color })
+		counter.Transparency = 1
+		for _, r in ipairs(m:GetChildren()) do if r.Name == "Awning" or r.Name == "Post" then r:Destroy() end end
+	end
 	m.Parent = arena
 end
 for t, def in ipairs(Config.Treadmills) do

@@ -214,15 +214,34 @@ local function startRoll(player, world, size, at)
 	ball.TopSurface = Enum.SurfaceType.Smooth; ball.BottomSurface = Enum.SurfaceType.Smooth
 	ball.Anchored = true
 	ball:SetAttribute("Owner", player.UserId); ball:SetAttribute("HP", E.MaxHP); ball:SetAttribute("World", world)
-	-- egg spots
-	for i = 1, 7 do
-		local spot = Instance.new("Part")
-		spot.Name = "Spot"; spot.Shape = Enum.PartType.Ball; spot.Size = Vector3.one * rng:NextNumber(1.6, 2.6)
-		spot.Color = def.EggColor:Lerp(Color3.new(0, 0, 0), 0.25); spot.Material = Enum.Material.SmoothPlastic
-		spot.CanCollide = false; spot.CanTouch = false; spot.CanQuery = false; spot.Massless = true
-		spot.CFrame = CFrame.new(ball.Position + rng:NextUnitVector() * (R - 0.75))
-		weldTo(ball, spot)
-		spot.Parent = ball
+	local eggs = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Eggs")
+	local look = eggs and eggs:FindFirstChild(def.EggModel)
+	if look then
+		-- the world's Blender egg, as wide as the ball, welded on so it tumbles with it; the ball itself goes invisible
+		local m = look:Clone()
+		local _, size = m:GetBoundingBox()
+		m:ScaleTo(m:GetScale() * R * 2 / math.max(size.X, size.Z))
+		local _, scaled = m:GetBoundingBox()
+		m:PivotTo(CFrame.new(ball.Position - Vector3.new(0, scaled.Y / 2, 0)))
+		for _, q in ipairs(m:GetDescendants()) do
+			if q:IsA("BasePart") then
+				q.Anchored = false; q.Massless = true; q.CanCollide = false; q.CanTouch = false; q.CanQuery = false
+				weldTo(ball, q)
+			end
+		end
+		m.Parent = ball
+		ball.Transparency = 1
+	else
+		-- egg spots
+		for i = 1, 7 do
+			local spot = Instance.new("Part")
+			spot.Name = "Spot"; spot.Shape = Enum.PartType.Ball; spot.Size = Vector3.one * rng:NextNumber(1.6, 2.6)
+			spot.Color = def.EggColor:Lerp(Color3.new(0, 0, 0), 0.25); spot.Material = Enum.Material.SmoothPlastic
+			spot.CanCollide = false; spot.CanTouch = false; spot.CanQuery = false; spot.Massless = true
+			spot.CFrame = CFrame.new(ball.Position + rng:NextUnitVector() * (R - 0.75))
+			weldTo(ball, spot)
+			spot.Parent = ball
+		end
 	end
 	local ballAtt = Instance.new("Attachment"); ballAtt.Parent = ball
 	local force = Instance.new("VectorForce")

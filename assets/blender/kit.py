@@ -1,7 +1,7 @@
 # Shared Blender modeling kit for Dragon Roll Brainrots. Exec'd inside Blender (bpy/bmesh/mathutils).
 # Units are Roblox studs (1 Blender unit = 1 stud), Z up. Every model is an Empty named after the model with one
-# mesh child per colour region; Roblox's Import 3D turns that into a Model of named MeshParts, and the game
-# colours each MeshPart by name, so one mesh = one colour.
+# mesh child per colour region, named "<Model>__<Region>"; Roblox's Import 3D turns that into a Model of MeshParts,
+# and build/models.luau renames each to its region and colours it from ModelPalette, so one mesh = one colour.
 import math
 import bpy
 import bmesh
@@ -52,7 +52,8 @@ def finish(col, parent, name, bm, color, emit=0.0, smooth=True):
     for p in me.polygons:
         p.use_smooth = smooth
     me.materials.append(material(name + "_" + "%02x%02x%02x" % tuple(int(c * 255) for c in color), color, emit))
-    o = bpy.data.objects.new(name, me)
+    # object names are unique per .blend, so meshes are "<Model>__<Region>"; the game strips the prefix
+    o = bpy.data.objects.new(parent.name + "__" + name, me)
     col.objects.link(o)
     o.parent = parent
     return o
@@ -137,6 +138,69 @@ def crystal(bm, m, sides=6, tip=0.6):
     verts = ring_b + ring_t + [apex]
     _apply(bm, verts, m)
     return verts
+
+
+def merge(dst, src):
+    """Append bmesh `src` into bmesh `dst` (src is freed)."""
+    me = bpy.data.meshes.new("_merge")
+    src.to_mesh(me)
+    src.free()
+    dst.from_mesh(me)
+    bpy.data.meshes.remove(me)
+
+
+def rbox(bm, m, r=0.1, segs=2):
+    """Box of size 2 (like `box`) with rounded edges of radius r (in the box's own units before m), transformed by m."""
+    t = bmesh.new()
+    bmesh.ops.create_cube(t, size=2)
+    bmesh.ops.bevel(t, geom=list(t.edges) + list(t.verts), offset=r, segments=segs, affect="EDGES", profile=0.5)
+    bmesh.ops.transform(t, matrix=m, verts=t.verts)
+    merge(bm, t)
+
+
+def lathe(bm, m, profile, segs=24):
+    """Revolve a profile [(radius, z), ...] (bottom to top) around Z; closes the ends; transformed by m."""
+    rings = []
+    for r, z in profile:
+        rings.append([bm.verts.new((r * math.cos(2 * math.pi * i / segs), r * math.sin(2 * math.pi * i / segs), z)) for i in range(segs)])
+    verts = [v for ring in rings for v in ring]
+    for a, b in zip(rings, rings[1:]):
+        for i in range(segs):
+            j = (i + 1) % segs
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bot = bm.verts.new((0, 0, profile[0][1]))
+    top = bm.verts.new((0, 0, profile[-1][1]))
+    for i in range(segs):
+        j = (i + 1) % segs
+        bm.faces.new((bot, rings[0][j], rings[0][i]))
+        bm.faces.new((top, rings[-1][i], rings[-1][j]))
+    verts += [bot, top]
+    _apply(bm, verts, m)
+    return verts
+
+
+def lump(bm, m, seed, rough=0.22, subdiv=2, flat=0.35):
+    """Lumpy rock: an icosphere pushed in and out at random, its bottom sliced flat at z = -flat; transformed by m."""
+    import random as _r
+    rr = _r.Random(seed)
+    t = bmesh.new()
+    bmesh.ops.create_icosphere(t, subdivisions=subdiv, radius=1)
+    bumps = [(Vector((rr.uniform(-1, 1), rr.uniform(-1, 1), rr.uniform(-1, 1))).normalized(), rr.uniform(-rough, rough)) for _ in range(9)]
+    for v in t.verts:
+        d = v.co.normalized()
+        k = 1 + sum(a * max(0.0, d.dot(c)) ** 3 for c, a in bumps)
+        v.co = d * k
+        if v.co.z < -flat:
+            v.co.z = -flat
+    bmesh.ops.transform(t, matrix=m, verts=t.verts)
+    merge(bm, t)
+
+
+def tube(bm, a, b, r, segs=10):
+    """Cylinder of radius r from point a to point b."""
+    a, b = Vector(a), Vector(b)
+    d = b - a
+    cylinder(bm, frame((a + b) / 2, d) @ scale(r, r, d.length / 2), segs)
 
 
 # ---------------------------------------------------------------- placement helpers
