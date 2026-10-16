@@ -27,6 +27,7 @@ Obstacles.Start()
 
 -- Studio-only test hook (ServerStorage.DevHook) so playtests can be driven from the command bar. Never exists live.
 if game:GetService("RunService"):IsStudio() then
+	local Config = require(game:GetService("ReplicatedStorage").Config)
 	local hook = Instance.new("BindableFunction")
 	hook.Name = "DevHook"
 	hook.OnInvoke = function(cmd, player, ...)
@@ -38,6 +39,9 @@ if game:GetService("RunService"):IsStudio() then
 		elseif cmd == "pickup" then Rolling.Pickup(player, ...)
 		elseif cmd == "roll" then Rolling.StartRoll(player, ...)
 		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
+		elseif cmd == "setfloors" then
+			data.Floors = ...; data.Slots = data.Floors * Config.Floors.SlotsPerFloor
+			Plots.Refresh(player); Data.Sync(player)
 		elseif cmd == "signupgrade" then Economy.UpgradeFromSign(player, workspace.Plots:FindFirstChild((...)))
 		elseif cmd == "reconcile" then return Data.Reconcile(...)
 		elseif cmd == "addbrainrot" then

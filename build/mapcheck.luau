@@ -114,7 +114,7 @@ local function inside(x, z)
 end
 local wallFolder, groundFolder = map:FindFirstChild("Wall"), map:FindFirstChild("Ground")
 for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("BasePart") and d ~= workspace.Terrain and not d:IsDescendantOf(workspace.Plots) -- plots move inside in Task 11
+	if d:IsA("BasePart") and d ~= workspace.Terrain
 		and not (wallFolder and d:IsDescendantOf(wallFolder)) and not (groundFolder and d:IsDescendantOf(groundFolder)) then
 		check("inside wall", inside(d.Position.X, d.Position.Z), d:GetFullName())
 	end
@@ -173,6 +173,36 @@ for _, d in ipairs(map:GetDescendants()) do
 			local old = Vector3.new(-45, k * M.WorldHeight, Util.PlateauCenterZ(k))
 			check("hero pad gone", (d.Position - old).Magnitude > 3, d:GetFullName())
 		end
+	end
+end
+
+-- plots: 8 bases 72 apart, 30 spots over 3 floors, upper floors ready to show, an upgrade sign, smooth materials
+local plotList = workspace:FindFirstChild("Plots") and workspace.Plots:GetChildren() or {}
+check("plots", #plotList == 8, #plotList .. " plots")
+local function px(plot) return plot.PrimaryPart and plot.PrimaryPart.Position.X or math.huge end
+table.sort(plotList, function(a, b) return px(a) < px(b) end)
+for i, plot in ipairs(plotList) do
+	if i > 1 then check("plot spacing", math.abs(px(plot) - px(plotList[i - 1]) - 72) < 0.01, plot.Name) end
+	for n = 1, Config.Slots.Max do
+		local pad = plot:FindFirstChild("Slots") and plot.Slots:FindFirstChild(tostring(n))
+		check("plot slot floor", pad and pad:GetAttribute("Floor") == math.ceil(n / Config.Floors.SlotsPerFloor), plot.Name .. " slot " .. n)
+		-- unowned plots never refresh, so upper floors (and their spots) must start hidden
+		check("upper spot hidden", not pad or n <= Config.Floors.SlotsPerFloor or pad.Transparency == 1, plot.Name .. " slot " .. n)
+	end
+	for f = 2, Config.Floors.Max do
+		local fl = plot:FindFirstChild("Floors") and plot.Floors:FindFirstChild("Floor" .. f)
+		check("plot floors", fl and #fl:GetChildren() > 0, plot.Name .. " Floors/Floor" .. f)
+		for _, d in ipairs(fl and fl:GetDescendants() or {}) do
+			if d:IsA("BasePart") then
+				check("floor ShownTransparency", type(d:GetAttribute("ShownTransparency")) == "number", d:GetFullName())
+				check("floor starts hidden", d.Transparency == 1 and not d.CanCollide, d:GetFullName())
+			end
+		end
+	end
+	local sign = plot:FindFirstChild("UpgradeSign")
+	check("upgrade sign", sign and CS:HasTag(sign, "PlotUpgrade") and sign:FindFirstChildOfClass("ProximityPrompt") and sign:FindFirstChild("Label", true), plot.Name)
+	for _, d in ipairs(plot:GetDescendants()) do
+		if d:IsA("BasePart") and not smooth[d.Material] then check("plot material", false, d:GetFullName() .. " is " .. d.Material.Name) end
 	end
 end
 

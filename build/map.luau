@@ -650,37 +650,81 @@ for _, g in ipairs({ { Vector3.new(620, 2, 266), Vector3.new(0, -1.05, 63) }, { 
 end
 
 ---------------------------------------------------------------- PLOTS
+-- Each plot: a ground floor with 10 spots, treadmills and a spawn, plus floors 2 and 3 (10 spots each) above the
+-- back half. Upper floors are built hidden; Plots.Refresh shows the ones the owner bought (ShownTransparency).
+-- A ramp on the right strip climbs to a landing beside each floor: ramp 2 from the ground, ramp 3 from landing 2.
 local plots = Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = workspace
 local plotColors = { C(255, 220, 220), C(220, 240, 255), C(220, 255, 225), C(255, 245, 210), C(240, 225, 255), C(255, 230, 245), C(225, 255, 250), C(245, 245, 230) }
-local PW, PD, PZ0 = 96, 120, 100
+local PW, PD, PZ0 = 60, 70, 100
+local FLOOR_Y = { 16, 32 } -- platform centres of floors 2 and 3 (tops at +0.5)
+local SLOT_Y = { 1.1, 16.6, 32.6 }
+local wedgeUpPlusZ = wedgeHighAtPlusZ and CFrame.identity or A(0, math.pi, 0) -- plot ramps climb toward +Z
+local brown, white = C(120, 85, 60), C(250, 250, 250)
+local function floorPart(props)
+	local p = part(props)
+	p:SetAttribute("ShownTransparency", p.Transparency)
+	p.Transparency = 1; p.CanCollide = false; p.CanQuery = false
+	return p
+end
 for i = 1, 8 do
-	local cx = (i - 4.5) * 104
+	local cx = (i - 4.5) * 72
 	local plot = Instance.new("Model"); plot.Name = "Plot" .. i
-	local floor = part({ Name = "Floor", Size = Vector3.new(PW, 1, PD), CFrame = CFrame.new(cx, 0.5, PZ0 + PD / 2), Color = plotColors[i], Material = Enum.Material.SmoothPlastic, Parent = plot })
-	for _, s in ipairs({ { Vector3.new(PW, 1.6, 1), Vector3.new(0, 0.8, -PD / 2) }, { Vector3.new(PW, 1.6, 1), Vector3.new(0, 0.8, PD / 2) },
+	local floor = part({ Name = "Floor", Size = Vector3.new(PW, 1, PD), CFrame = CFrame.new(cx, 0.5, PZ0 + PD / 2), Color = plotColors[i], Parent = plot })
+	for _, t in ipairs({ { Vector3.new(PW, 1.6, 1), Vector3.new(0, 0.8, -PD / 2) }, { Vector3.new(PW, 1.6, 1), Vector3.new(0, 0.8, PD / 2) },
 		{ Vector3.new(1, 1.6, PD), Vector3.new(-PW / 2, 0.8, 0) }, { Vector3.new(1, 1.6, PD), Vector3.new(PW / 2, 0.8, 0) } }) do
-		part({ Name = "Trim", Size = s[1], CFrame = floor.CFrame * CFrame.new(s[2]), Color = C(90, 70, 60), Material = Enum.Material.Wood, Parent = plot })
+		part({ Name = "Trim", Size = t[1], CFrame = floor.CFrame * CFrame.new(t[2]), Color = brown, Parent = plot })
 	end
-	local sign = part({ Name = "Sign", Size = Vector3.new(24, 5, 0.6), CFrame = CFrame.new(cx, 9, PZ0 - 1), Color = C(50, 35, 25), Material = Enum.Material.Wood, Parent = plot })
+	local sign = part({ Name = "Sign", Size = Vector3.new(24, 5, 0.6), CFrame = CFrame.new(cx, 9, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
 	surfaceText(sign, Enum.NormalId.Front, "Empty Base", C(255, 255, 255))
-	part({ Name = "SignPost", Size = Vector3.new(1, 7, 1), CFrame = CFrame.new(cx, 3.5, PZ0 - 1), Color = C(50, 35, 25), Material = Enum.Material.Wood, Parent = plot })
+	part({ Name = "SignPost", Size = Vector3.new(1, 7, 1), CFrame = CFrame.new(cx, 3.5, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
+	local up = part({ Name = "UpgradeSign", Size = Vector3.new(12, 4, 0.5), CFrame = CFrame.new(cx + 22, 6, PZ0 - 1), Color = C(40, 120, 60), Parent = plot, Tags = { "PlotUpgrade" } })
+	surfaceText(up, Enum.NormalId.Front, "UPGRADE PLOT", C(255, 255, 255))
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Upgrade Plot"; prompt.ObjectText = "UPGRADE PLOT"; prompt.HoldDuration = 0.3
+	prompt.MaxActivationDistance = 10; prompt.RequiresLineOfSight = false; prompt.Parent = up
+	part({ Name = "UpgradePost", Size = Vector3.new(0.8, 4, 0.8), CFrame = CFrame.new(cx + 22, 2, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
+
 	local slots = Instance.new("Folder"); slots.Name = "Slots"; slots.Parent = plot
-	for s = 1, Config.Slots.Max do
-		local col = (s - 1) % 6
-		local row = math.floor((s - 1) / 6)
-		part({ Name = tostring(s), Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 9, 9),
-			CFrame = CFrame.new(cx + (col - 2.5) * 13, 1.1, PZ0 + 14 + row * 15) * A(0, 0, rad(90)),
-			Color = C(255, 255, 255), Material = Enum.Material.SmoothPlastic, Transparency = 0.6, CanCollide = false, Parent = slots })
+	for n = 1, Config.Slots.Max do
+		local f = math.ceil(n / Config.Floors.SlotsPerFloor)
+		local j = (n - 1) % Config.Floors.SlotsPerFloor
+		part({ Name = tostring(n), Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 9, 9),
+			CFrame = CFrame.new(cx - 25.5 + (j % 5) * 11, SLOT_Y[f], PZ0 + 50 + math.floor(j / 5) * 11) * A(0, 0, rad(90)),
+			Color = C(255, 255, 255), Transparency = f == 1 and 0.6 or 1, CanCollide = false, Parent = slots, Attrs = { Floor = f } }) -- upper spots hidden until bought
 	end
 	local spots = Instance.new("Folder"); spots.Name = "TreadmillSpots"; spots.Parent = plot
 	for t = 1, #Config.Treadmills do
-		part({ Name = tostring(t), Size = Vector3.new(8, 0.2, 14), CFrame = CFrame.new(cx + (t - 3.5) * 14, 1.1, PZ0 + PD - 16),
+		local col, row = (t - 1) % 3, math.floor((t - 1) / 3)
+		part({ Name = tostring(t), Size = Vector3.new(8, 0.2, 14), CFrame = CFrame.new(cx - 18 + col * 18, 1.1, PZ0 + 18 + row * 16),
 			Color = C(200, 200, 200), Transparency = 0.7, CanCollide = false, Parent = spots })
 	end
 	local home = part({ Class = "SpawnLocation", Name = "Spawn", Size = Vector3.new(8, 1, 8), CFrame = CFrame.new(cx, 1.1, PZ0 + 5),
 		Neutral = true, Enabled = true, Transparency = 0.5, Color = C(255, 255, 255), CanCollide = false, Duration = 0, Parent = plot })
 	home.TopSurface = Enum.SurfaceType.Smooth
 	for _, d in ipairs(home:GetChildren()) do if d:IsA("Decal") then d:Destroy() end end
+
+	local floors = Instance.new("Folder"); floors.Name = "Floors"; floors.Parent = plot
+	local deck = plotColors[i]:Lerp(C(0, 0, 0), 0.1)
+	for f = 2, Config.Floors.Max do
+		local fl = Instance.new("Folder"); fl.Name = "Floor" .. f; fl.Parent = floors
+		local y = FLOOR_Y[f - 1]
+		local below = f == 2 and 1 or FLOOR_Y[f - 2] + 0.5 -- top of the level underneath
+		floorPart({ Name = "Platform", Size = Vector3.new(53, 1, 26), CFrame = CFrame.new(cx - 3.5, y, PZ0 + 55), Color = deck, Parent = fl })
+		for _, c in ipairs({ { -29.5, 42.5 }, { 22.5, 42.5 }, { -29.5, 67.5 }, { 22.5, 67.5 } }) do
+			local h = y - 0.5 - below
+			floorPart({ Name = "Post", Size = Vector3.new(1, h, 1), CFrame = CFrame.new(cx + c[1], below + h / 2, PZ0 + c[2]), Color = brown, Parent = fl })
+		end
+		local ry = y + 1.5
+		floorPart({ Name = "Railing", Size = Vector3.new(53, 2, 0.5), CFrame = CFrame.new(cx - 3.5, ry, PZ0 + 67.75), Color = white, Parent = fl })
+		floorPart({ Name = "Railing", Size = Vector3.new(0.5, 2, 26), CFrame = CFrame.new(cx - 29.75, ry, PZ0 + 55), Color = white, Parent = fl })
+		floorPart({ Name = "Railing", Size = Vector3.new(45, 2, 0.5), CFrame = CFrame.new(cx - 7.5, ry, PZ0 + 42.25), Color = white, Parent = fl })
+		-- ramp 2 runs Z +18..+42 from the ground; ramp 3 runs Z +44..+62 starting on landing 2; each ends at its landing
+		local z0, z1 = f == 2 and 18 or 44, f == 2 and 42 or 62
+		local rise = y + 0.5 - below
+		floorPart({ Class = "WedgePart", Name = "Ramp", Size = Vector3.new(6, rise, z1 - z0), CFrame = CFrame.new(cx + 26.5, below + rise / 2, PZ0 + (z0 + z1) / 2) * wedgeUpPlusZ,
+			Color = deck, Parent = fl })
+		floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx + 26.5, y, PZ0 + z1 + 3), Color = deck, Parent = fl })
+	end
 	Instance.new("Folder", plot).Name = "Brainrots"
 	Instance.new("Folder", plot).Name = "Treadmills"
 	plot.PrimaryPart = floor

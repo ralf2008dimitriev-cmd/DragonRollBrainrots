@@ -23,7 +23,7 @@ UI.Rainbow = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(150, 80, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 60, 200)),
 })
 
-UI.State = { Money = 0, Speed = 0, Brainrots = {}, Treadmills = {}, Slots = Config.Slots.Start, Pity = 0, Income = 0 }
+UI.State = { Money = 0, Speed = 0, Brainrots = {}, Treadmills = {}, Slots = Config.Slots.Start, Floors = 1, Pity = 0, Income = 0 }
 UI.StateChanged = Instance.new("BindableEvent")
 UI.Settings = { CameraShake = true, Sounds = true, Animations = true }
 UI.SettingsChanged = Instance.new("BindableEvent")

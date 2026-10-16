@@ -21,6 +21,32 @@ local function setSign(plot, text)
 	if label then label.Text = text end
 end
 
+-- show floors up to `floors`, hide the rest (and their spots), and point the upgrade sign at the next floor
+local function applyFloors(plot, floors)
+	for f = 2, Config.Floors.Max do
+		local folder = plot.Floors:FindFirstChild("Floor" .. f)
+		for _, p in ipairs(folder and folder:GetDescendants() or {}) do
+			if not p:IsA("BasePart") then continue end
+			if f <= floors then
+				p.Transparency = p:GetAttribute("ShownTransparency") or 0
+				p.CanQuery = true; p.CanCollide = true
+			else
+				p.Transparency = 1
+				p.CanCollide = false; p.CanQuery = false -- CanQuery can only go off once CanCollide is off
+			end
+		end
+	end
+	for _, pad in ipairs(plot.Slots:GetChildren()) do
+		pad.Transparency = (pad:GetAttribute("Floor") or 1) <= floors and 0.35 or 1
+	end
+	local price = Util.FloorPrice(floors + 1)
+	local text = price and ("FLOOR %d · %s"):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
+	plot.UpgradeSign:FindFirstChild("Label", true).Text = text
+	local prompt = plot.UpgradeSign:FindFirstChildOfClass("ProximityPrompt")
+	prompt.ObjectText = text
+	prompt.Enabled = price ~= nil
+end
+
 function Plots.Get(player) return owned[player] end
 
 function Plots.Assign(player)
@@ -45,6 +71,7 @@ function Plots.Release(player)
 	plot.Treadmills:ClearAllChildren()
 	plot:SetAttribute("Owner", nil)
 	setSign(plot, "Empty Base")
+	applyFloors(plot, 1)
 end
 
 local function label(model, entry)
@@ -76,17 +103,17 @@ local function buildTreadmill(def, spot, owner)
 		return x
 	end
 	local base = spot.CFrame * CFrame.new(0, 0.4, 0)
-	p("Frame", Vector3.new(8, 0.8, 14), base, def.Color, Enum.Material.Metal)
-	local belt = p("Belt", Vector3.new(6, 0.3, 12), base * CFrame.new(0, 0.5, 0), Color3.fromRGB(35, 35, 40), Enum.Material.Rubber)
+	p("Frame", Vector3.new(8, 0.8, 14), base, def.Color)
+	local belt = p("Belt", Vector3.new(6, 0.3, 12), base * CFrame.new(0, 0.5, 0), Color3.fromRGB(35, 35, 40))
 	-- conveyor: pushes you toward +Z, so you have to keep running toward the console
 	belt.AssemblyLinearVelocity = Vector3.new(0, 0, Config.TreadmillBeltSpeed)
 	belt:SetAttribute("Owner", owner.UserId)
 	belt:SetAttribute("SpeedPerSecond", def.SpeedPerSecond)
 	CS:AddTag(belt, "Treadmill")
 	for _, x in ipairs({ -3.6, 3.6 }) do
-		p("Rail", Vector3.new(0.4, 4, 0.4), base * CFrame.new(x, 2.4, -5.5), def.Color, Enum.Material.Metal)
+		p("Rail", Vector3.new(0.4, 4, 0.4), base * CFrame.new(x, 2.4, -5.5), def.Color)
 	end
-	local console = p("Console", Vector3.new(7.6, 1.6, 0.6), base * CFrame.new(0, 4.4, -5.5) * CFrame.Angles(math.rad(-20), 0, 0), Color3.fromRGB(30, 30, 35), Enum.Material.Metal)
+	local console = p("Console", Vector3.new(7.6, 1.6, 0.6), base * CFrame.new(0, 4.4, -5.5) * CFrame.Angles(math.rad(-20), 0, 0), Color3.fromRGB(30, 30, 35))
 	local g = Instance.new("SurfaceGui"); g.Face = Enum.NormalId.Back; g.LightInfluence = 0
 	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 30; g.Parent = console
 	local t = Instance.new("TextLabel"); t.Size = UDim2.fromScale(1, 1); t.BackgroundTransparency = 1; t.TextScaled = true
@@ -101,11 +128,7 @@ function Plots.Refresh(player)
 	local plot, data = owned[player], Data.Get(player)
 	if not (plot and data) then return end
 
-	for _, pad in ipairs(plot.Slots:GetChildren()) do
-		local i = tonumber(pad.Name)
-		pad.Transparency = i <= data.Slots and 0.35 or 0.85
-		pad.Color = i <= data.Slots and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(120, 120, 120)
-	end
+	applyFloors(plot, data.Floors)
 
 	local keep = {}
 	for i, entry in ipairs(data.Brainrots) do

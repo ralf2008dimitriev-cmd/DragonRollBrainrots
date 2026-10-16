@@ -154,8 +154,8 @@ local function shopRow(order, swatch, title, sub, onBuy)
 	return btn, subL
 end
 local function buyResult(ok, msg) UI.Toast(msg, ok and C.Green or C.Red) end
-local slotBtn, slotSub = shopRow(0, Color3.fromRGB(255, 255, 255), "➕ Extra Base Slot", "", function()
-	buyResult(Net.Func("BuySlot"):InvokeServer())
+local floorBtn, floorSub = shopRow(0, Color3.fromRGB(255, 255, 255), "🏠 Upgrade Plot", "", function()
+	buyResult(Net.Func("BuyFloor"):InvokeServer())
 end)
 for i, def in ipairs(Config.Treadmills) do
 	local btn = shopRow(i, def.Color, "🏃 " .. def.Name, "+" .. def.SpeedPerSecond .. " Speed per second while running on it", function()
@@ -165,11 +165,10 @@ for i, def in ipairs(Config.Treadmills) do
 end
 local function refreshShop()
 	local s = UI.State
-	local maxed = s.Slots >= Config.Slots.Max
-	local price = Util.SlotPrice(s.Slots)
-	slotSub.Text = ("You have %d / %d slots"):format(s.Slots, Config.Slots.Max)
-	slotBtn.Text = maxed and "MAXED" or Util.Money(price)
-	slotBtn.BackgroundColor3 = (maxed or s.Money < price) and C.Gray or C.Green
+	local price = Util.FloorPrice(s.Floors + 1)
+	floorSub.Text = ("Floor %d of %d · +%d spots"):format(s.Floors, Config.Floors.Max, Config.Floors.SlotsPerFloor)
+	floorBtn.Text = price and Util.Money(price) or "MAXED"
+	floorBtn.BackgroundColor3 = (not price or s.Money < price) and C.Gray or C.Green
 	for name, r in pairs(shopRows) do
 		local owned = s.Treadmills[name]
 		r.btn.Text = owned and "OWNED ✓" or Util.Money(r.def.Price)
