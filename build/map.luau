@@ -488,7 +488,7 @@ for k, world in ipairs(Config.Worlds) do
 		local template = eggModels and eggModels:FindFirstChild(world.EggModel)
 		if template then
 			local m = template:Clone()
-			m:ScaleTo(def.Scale)
+			m:ScaleTo(m:GetScale() * def.Scale)
 			m:PivotTo(cf)
 			for _, p in ipairs(m:GetDescendants()) do
 				if p:IsA("BasePart") then p.Anchored = true; p.CanCollide = false; p.CanTouch = false end

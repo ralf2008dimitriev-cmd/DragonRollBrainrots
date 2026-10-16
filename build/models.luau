@@ -1,13 +1,19 @@
 -- Edit-mode: turn the Blender models brought in with Studio's Import 3D into game templates.
 -- Finds every MeshPart named "<Model>__<Region>" anywhere outside Map/Plots (the importer's own grouping doesn't
 -- matter), regroups them into one Model per <Model>, renames each part to its region, paints it from ModelPalette
--- (Neon / Glass as in Blender), makes it visual only, puts the pivot at the bottom centre, fixes the import scale
--- (measured on the Grassy egg, which Blender made 2.6 studs tall) and files it under ReplicatedStorage.Models
--- (Eggs, Props, Brainrots). Re-running replaces templates of the same name. Then re-run build/map.luau.
+-- (colour, Neon, Glass, material, transparency as in Blender), undoes any unit scaling (each model's Blender size is
+-- in the palette) and puts the pivot at the bottom centre.
+--   Eggs and props: visual only, filed under ReplicatedStorage.Models.Eggs / .Props.
+--   Brainrots ("Brainrot_<Look>"): rigged like build/brainrots.luau made them (invisible anchored Root at the feet,
+--   Head/WingL/WingR Motor6Ds in a Joints folder, rarity glow, aura and label anchor, sized by rarity) and they
+--   replace the part-built model of the same character in ReplicatedStorage.Brainrots.
+-- Re-running replaces templates of the same name. Afterwards re-run build/map.luau.
 local RS = game:GetService("ReplicatedStorage")
 local tmp = Instance.new("Folder")
 RS.ModelPalette:Clone().Parent = tmp
+RS.Config:Clone().Parent = tmp
 local Palette = require(tmp.ModelPalette)
+local Config = require(tmp.Config)
 tmp:Destroy()
 
 local models = RS:FindFirstChild("Models") or Instance.new("Folder")
@@ -16,11 +22,6 @@ local function bucket(name)
 	local f = models:FindFirstChild(name) or Instance.new("Folder")
 	f.Name = name; f.Parent = models
 	return f
-end
-local function category(modelName)
-	if modelName:match("^Egg_") then return "Eggs" end
-	if modelName:match("^Brainrot_") then return "Brainrots" end
-	return "Props"
 end
 
 -- collect imported meshes by model
@@ -37,53 +38,149 @@ for _, d in ipairs(workspace:GetDescendants()) do
 end
 if next(groups) == nil then return "nothing imported: no MeshPart named <Model>__<Region> in Workspace" end
 
--- the import scale, from the Grassy egg's body (2.6 studs tall in Blender); 1 when that egg isn't in this import
-local fix = 1
-for _, e in ipairs(groups.Egg_Grassy or {}) do
-	if e.region == "Body" then fix = 2.6 / e.part.Size.Y end
+local byLook = {}
+for _, def in ipairs(Config.Brainrots) do byLook[def.Look] = def end
+
+local function weld(a, b)
+	local w = Instance.new("WeldConstraint"); w.Part0 = a; w.Part1 = b; w.Parent = b
+end
+
+-- the character rig BrainrotVisuals and the idle animator expect (same as build/brainrots.luau)
+local function rig(m, info, pivots, fix)
+	local def = byLook[m.Name:sub(#"Brainrot_" + 1)]
+	if not def then return nil, "no brainrot uses look " .. m.Name end
+	local cf, size = m:GetBoundingBox()
+	local bottom = cf.Position - Vector3.new(0, size.Y / 2, 0)
+	local root = Instance.new("Part")
+	root.Name = "Root"; root.Size = Vector3.new(0.5, 0.5, 0.5); root.CFrame = CFrame.new(bottom); root.Transparency = 1
+	root.Anchored = true; root.CanCollide = false; root.CanTouch = false; root.CanQuery = false; root.Massless = true
+	root.Parent = m
+	m.PrimaryPart = root
+	local joints = Instance.new("Folder"); joints.Name = "Joints"; joints.Parent = m
+	local anchors = { Body = root }
+	for motor, rel in pairs(pivots or {}) do
+		local pos = bottom + Vector3.new(rel[1], rel[2], rel[3]) * fix
+		local pv = Instance.new("Part")
+		pv.Name = "Pivot_" .. motor; pv.Size = Vector3.new(0.2, 0.2, 0.2); pv.CFrame = CFrame.new(pos); pv.Transparency = 1
+		pv.CanCollide = false; pv.CanTouch = false; pv.CanQuery = false; pv.Massless = true
+		pv.Parent = m
+		local mo = Instance.new("Motor6D")
+		mo.Name = motor; mo.Part0 = root; mo.Part1 = pv; mo.C0 = root.CFrame:ToObjectSpace(CFrame.new(pos)); mo.C1 = CFrame.identity
+		mo.Parent = joints
+		anchors[motor] = pv
+	end
+	for _, e in ipairs(info) do
+		local p = e.part
+		p.Anchored = false; p.Massless = true
+		weld(anchors[e.group] or root, p)
+	end
+	-- character extras the part-built looks had
+	local function find(prefix)
+		for _, p in ipairs(m:GetChildren()) do if p:IsA("BasePart") and p.Name:sub(1, #prefix) == prefix then return p end end
+	end
+	if def.Look == "RocketTurtle" and find("Nozzle") then
+		local fire = Instance.new("ParticleEmitter")
+		fire.Texture = "rbxasset://textures/particles/fire_main.dds"; fire.Color = ColorSequence.new(Color3.fromRGB(255, 180, 40), Color3.fromRGB(255, 60, 0))
+		fire.Rate = 25; fire.LightEmission = 1; fire.Size = NumberSequence.new(1, 0); fire.Speed = NumberRange.new(4, 6)
+		fire.Lifetime = NumberRange.new(0.3, 0.5); fire.EmissionDirection = Enum.NormalId.Bottom; fire.SpreadAngle = Vector2.new(10, 10)
+		fire.Parent = find("Nozzle")
+	elseif def.Look == "BulbLion" and find("Bulb") then
+		local light = Instance.new("PointLight"); light.Color = Color3.fromRGB(255, 240, 160); light.Range = 12; light.Brightness = 2
+		light.Parent = find("Bulb")
+	end
+	-- rarity look: glow + sparkles in the rarity colour, and where the name label hangs
+	local rarity = Config.Rarities[def.Rarity]
+	if rarity.Glow > 0 then
+		local l = Instance.new("PointLight")
+		l.Name = "RarityGlow"; l.Color = rarity.Color; l.Brightness = rarity.Glow; l.Range = 10 + rarity.Glow * 3
+		l.Parent = root
+	end
+	if rarity.Particles > 0 then
+		local box = Instance.new("Part")
+		box.Name = "Aura"; box.Transparency = 1; box.CanCollide = false; box.CanTouch = false; box.CanQuery = false
+		box.Massless = true; box.Size = size; box.CFrame = cf
+		box:SetAttribute("Prop", true)
+		weld(root, box)
+		box.Parent = m
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "RarityAura"; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Shape = Enum.ParticleEmitterShape.Box; e.Color = ColorSequence.new(rarity.Color); e.Rate = rarity.Particles
+		e.LightEmission = 1; e.Size = NumberSequence.new(0.5, 0); e.Speed = NumberRange.new(0.5, 1.5)
+		e.Lifetime = NumberRange.new(1, 2); e.Parent = box
+	end
+	local label = Instance.new("Attachment")
+	label.Name = "LabelAnchor"; label.Parent = root
+	label.WorldPosition = Vector3.new(bottom.X, bottom.Y + size.Y + 0.6, bottom.Z)
+	m:ScaleTo(m:GetScale() * Config.BrainrotBaseScale * rarity.Scale) -- ScaleTo is absolute: keep the import fix
+	m:SetAttribute("Rarity", def.Rarity)
+	m.Name = def.Name
+	return def
 end
 
 local report = {}
 for name, parts in pairs(groups) do
 	local m = Instance.new("Model"); m.Name = name
-	local colours = Palette[name] or {}
+	local look = Palette[name] or {}
+	local isBrainrot = name:match("^Brainrot_") ~= nil
+	local info = {}
 	for _, e in ipairs(parts) do
 		local p = e.part
-		p.Name = e.region
+		local group, short = e.region:match("^(%a+)%-(.+)$")
+		if not (isBrainrot and group) then group, short = nil, e.region end
+		p.Name = short
 		p.Anchored = true; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false
-		p.CastShadow = true
-		local c = colours[e.region]
+		local c = look[e.region]
 		if c then
 			p.Color = Color3.fromRGB(c[1], c[2], c[3])
-			p.Material = c.Neon and Enum.Material.Neon or c.Glass and Enum.Material.Glass or Enum.Material.SmoothPlastic
-			p.Transparency = c.Glass and 0.35 or 0
+			p.Material = c.Neon and Enum.Material.Neon or c.Glass and Enum.Material.Glass
+				or (c.Material and Enum.Material[c.Material]) or Enum.Material.SmoothPlastic
+			p.Transparency = c.Transparency or (c.Glass and 0.35 or 0)
 		end
 		local sa = p:FindFirstChildOfClass("SurfaceAppearance")
 		if sa then sa:Destroy() end -- colour comes from the palette
 		p.TextureID = ""
 		p.Parent = m
+		table.insert(info, { part = p, group = group })
 	end
-	m.PrimaryPart = m:FindFirstChild("Body") or m:FindFirstChild("Rock") or m:FindFirstChild("Frame") or m:FindFirstChild("Base")
-		or m:FindFirstChild("Trunk") or m:FindFirstChild("Counter") or m:FindFirstChild("Bark") or m:FindFirstChildWhichIsA("BasePart")
-	if fix ~= 1 then m:ScaleTo(m:GetScale() * fix) end
-	local cf, size = m:GetBoundingBox()
-	m.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, size.Y / 2, 0))
-	m:PivotTo(CFrame.new())
-	local folder = bucket(category(name))
-	local old = folder:FindFirstChild(name)
-	if old then old:Destroy() end
-	m.Parent = folder
-	table.insert(report, ("%s %.1fx%.1fx%.1f (%d meshes)"):format(name, size.X, size.Y, size.Z, #parts))
+	-- undo the importer's unit scaling: Blender recorded each model's height
+	local _, size = m:GetBoundingBox()
+	local fix = look._size and look._size[2] / size.Y or 1
+	if math.abs(fix - 1) > 0.01 then m:ScaleTo(m:GetScale() * fix) end
+	if isBrainrot then
+		local def, err = rig(m, info, look._pivots, 1)
+		if def then
+			local folder = RS:FindFirstChild("Brainrots")
+			local old = folder:FindFirstChild(def.Name)
+			if old then old:Destroy() end
+			m.Parent = folder
+			local _, s = m:GetBoundingBox()
+			table.insert(report, ("%s (%s) %.1fx%.1fx%.1f, %d meshes, joints %d"):format(def.Name, name, s.X, s.Y, s.Z, #parts, #m.Joints:GetChildren()))
+		else
+			table.insert(report, "SKIPPED " .. err)
+			m:Destroy()
+		end
+	else
+		m.PrimaryPart = m:FindFirstChild("Body") or m:FindFirstChild("Rock") or m:FindFirstChild("Frame") or m:FindFirstChild("Base")
+			or m:FindFirstChild("Trunk") or m:FindFirstChild("Counter") or m:FindFirstChild("Bark") or m:FindFirstChildWhichIsA("BasePart")
+		local cf, s = m:GetBoundingBox()
+		m.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, s.Y / 2, 0))
+		m:PivotTo(CFrame.new())
+		local folder = bucket(name:match("^Egg_") and "Eggs" or "Props")
+		local old = folder:FindFirstChild(name)
+		if old then old:Destroy() end
+		m.Parent = folder
+		table.insert(report, ("%s %.1fx%.1fx%.1f (%d meshes, scale fix x%.3f)"):format(name, s.X, s.Y, s.Z, #parts, fix))
+	end
 end
 for top in pairs(containers) do
-	if #top:GetDescendants() == 0 or not top:FindFirstChildWhichIsA("BasePart", true) then top:Destroy() end
+	if top.Parent and not top:FindFirstChildWhichIsA("BasePart", true) then top:Destroy() end
 end
 
 -- orientation check on the treadmill: its console must sit up top and toward -Z (as in the game)
-local t = models.Props:FindFirstChild("Treadmill")
+local t = models:FindFirstChild("Props") and models.Props:FindFirstChild("Treadmill")
 if t and t:FindFirstChild("Console") and t:FindFirstChild("Frame") then
 	local d = t.Console.Position - t.Frame.Position
 	table.insert(report, ("treadmill console offset %.1f, %.1f, %.1f (want y > 0, z < 0)"):format(d.X, d.Y, d.Z))
 end
 table.sort(report)
-return ("import scale x%.3f\n"):format(fix) .. table.concat(report, "\n")
+return table.concat(report, "\n")

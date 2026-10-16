@@ -1,0 +1,652 @@
+# Batch 3: the 21 brainrots. Each look is ported from build/brainrots.luau with the same shapes, sizes and Roblox
+# coordinates (Y up, +Z front), so the characters stay the ones players know, but every shape is remade smooth:
+# rounded blocks, bevelled cylinders, eyes with iris, pupil and shine, arc smiles and proper sneakers.
+# Groups (Body, Head, WingL, WingR) become the mesh-name prefix "<Group>-<Region>"; build/models.luau rigs them on the
+# Head/WingL/WingR joints recorded in PIVOTS. Run inside Blender after kit.py.
+import math
+import bmesh
+from mathutils import Vector, Matrix
+
+col = clear_collection("Brainrots")
+RB = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox (x, y, z) -> Blender (x, -z, y)
+rad = math.radians
+GROUP = {"body": "Body", "head": "Head", "armL": "WingL", "armR": "WingR"}
+
+
+def V3(x, y, z):
+    return Vector((x, y, z))
+
+
+def C(r, g, b):
+    return (r / 255, g / 255, b / 255)
+
+
+def CF(*a):
+    """CFrame.new(x, y, z) / CFrame.new(V3) as a 4x4 matrix in Roblox axes."""
+    return Matrix.Translation(a[0] if len(a) == 1 else Vector(a))
+
+
+def A(rx, ry, rz):
+    """CFrame.Angles(rx, ry, rz) = Rx * Ry * Rz."""
+    return Matrix.Rotation(rx, 4, "X") @ Matrix.Rotation(ry, 4, "Y") @ Matrix.Rotation(rz, 4, "Z")
+
+
+def hexc(color):
+    return "%02x%02x%02x" % tuple(round(c * 255) for c in color)
+
+
+def rounded_block(bm, M, s):
+    t = bmesh.new()
+    bmesh.ops.create_cube(t, size=1)
+    bmesh.ops.scale(t, vec=(s.x, s.y, s.z), verts=t.verts)
+    r = min(0.25, 0.2 * min(s.x, s.y, s.z))
+    bmesh.ops.bevel(t, geom=list(t.edges) + list(t.verts), offset=r, segments=2, affect="EDGES", profile=0.5)
+    bmesh.ops.transform(t, matrix=M, verts=t.verts)
+    merge(bm, t)
+
+
+def segments(d):
+    """Fewer facets on small parts: they are tiny on screen and there are many of them."""
+    return 10 if d < 0.6 else 16 if d < 1.6 else 24
+
+
+def rounded_cyl(bm, M, s):
+    """Roblox cylinder: axis = local X (length s.x), diameters s.y and s.z; ends softly bevelled."""
+    L, ry, rz = s.x, s.y / 2, s.z / 2
+    b = min(0.1, 0.25 * L, 0.3 * ry)
+    k = b / ry
+    lathe(bm, M @ Matrix.Rotation(math.pi / 2, 4, "Y") @ scale(rz, ry, 1),
+          [(1 - k, -L / 2), (1, -L / 2 + b), (1, L / 2 - b), (1 - k, L / 2)], segments(2 * max(ry, rz)))
+
+
+def wedge(bm, M, s):
+    """Roblox WedgePart: full bottom and back (+Z), sloping down to the front (-Z) edge."""
+    hx, hy, hz = s.x / 2, s.y / 2, s.z / 2
+    v = [bm.verts.new(p) for p in ((-hx, -hy, -hz), (hx, -hy, -hz), (hx, -hy, hz), (-hx, -hy, hz), (-hx, hy, hz), (hx, hy, hz))]
+    faces = [bm.faces.new((v[0], v[1], v[2], v[3])), bm.faces.new((v[3], v[2], v[5], v[4])), bm.faces.new((v[0], v[4], v[5], v[1])),
+             bm.faces.new((v[0], v[3], v[4])), bm.faces.new((v[1], v[5], v[2]))]
+    bmesh.ops.recalc_face_normals(bm, faces=faces)
+    bmesh.ops.transform(bm, matrix=M, verts=v)
+
+
+class Builder:
+    def __init__(self, name, at):
+        self.root = model_root(col, name, at)
+        self.regions = {}
+        self.pivots = {}
+
+    def region(self, group, name, color, material=None, t=0.0, flat=False):
+        base = "Skin" if name == "Part" else name
+        key = "%s-%s" % (GROUP[group], base) if base.startswith("Eye") else "%s-%s_%s%s" % (GROUP[group], base, hexc(color), "_flat" if flat else "")
+        if key not in self.regions:
+            self.regions[key] = {"bm": bmesh.new(), "color": color, "mat": material, "t": t, "flat": flat}
+        return self.regions[key]["bm"]
+
+    def add(self, group, shape, size, at, color, material=None, props=None):
+        props = props or {}
+        cf = at if isinstance(at, Matrix) else CF(at)
+        if shape == "cyl":
+            cf = cf @ A(0, 0, rad(90))
+        elif shape == "cylz":
+            cf = cf @ A(0, rad(90), 0)
+        if not isinstance(size, Vector):
+            size = V3(size, size, size)
+        bm = self.region(group, props.get("Name", "Part"), color, material, props.get("Transparency", 0.0), shape == "wedge")
+        M = RB @ cf
+        if shape == "block":
+            rounded_block(bm, M, size)
+        elif shape == "ball":
+            n = segments(max(size.x, size.y, size.z))
+            sphere(bm, M @ scale(size.x / 2, size.y / 2, size.z / 2), n, n // 2 + 1)
+        elif shape in ("cyl", "cylx", "cylz"):
+            rounded_cyl(bm, M, size)
+        elif shape == "wedge":
+            wedge(bm, M, size)
+
+    def ball(self, group, name, pos, dia, color):
+        self.add(group, "ball", V3(*dia), pos, color, None, {"Name": name})
+
+    def pivot(self, group, motor, pos):
+        self.pivots[motor] = Vector(pos)
+
+    # cartoon eyes facing +Z: white, iris, pupil and a shine (all named Eye* so mutations keep them readable)
+    def eyes(self, group, center, gap, d, iris=C(95, 60, 35)):
+        for x in (-gap, gap):
+            c = center + V3(x, 0, 0)
+            self.ball(group, "EyeWhite", c, (d, d * 1.08, d * 0.75), C(255, 255, 255))
+            self.ball(group, "EyeIris", c + V3(0, -0.02 * d, d * 0.3), (d * 0.58, d * 0.62, d * 0.22), iris)
+            self.ball(group, "EyePupil", c + V3(0, -0.03 * d, d * 0.36), (d * 0.32, d * 0.36, d * 0.14), C(15, 15, 20))
+            self.ball(group, "EyeWhite", c + V3(d * 0.12, d * 0.12, d * 0.42), (d * 0.14, d * 0.14, d * 0.07), C(255, 255, 255))
+
+    # a curved smile on the front face
+    def smile(self, group, at, w):
+        bm = self.region(group, "Mouth", C(60, 25, 30))
+        pts = []
+        for i in range(9):
+            t = -1 + i / 4
+            pts.append(RB @ (at + V3(t * w / 2, -0.22 * w * (1 - t * t) + 0.05 * w, 0.02)))
+        for a, b in zip(pts, pts[1:]):
+            tube(bm, a, b, max(0.05, 0.07 * w), 8)
+        for p in (pts[0], pts[-1]):
+            sphere(bm, Matrix.Translation(p) @ scale(0.08 * w + 0.03, 0.08 * w + 0.03, 0.08 * w + 0.03), 10, 6)
+
+    def legs(self, spots, top, d, color, shoe=C(230, 40, 50)):
+        for x, z in spots:
+            self.add("body", "cyl", V3(top - 0.4, d, d), V3(x, 0.4 + (top - 0.4) / 2, z), color)
+            # sneaker: white sole and toe cap, coloured upper, two laces
+            self.add("body", "block", V3(d + 0.55, 0.16, d + 1.0), V3(x, 0.08, z + 0.25), C(255, 255, 255), None, {"Name": "Sole"})
+            self.add("body", "block", V3(d + 0.45, 0.42, d + 0.8), V3(x, 0.36, z + 0.18), shoe, None, {"Name": "Shoe"})
+            self.add("body", "ball", V3(d + 0.47, 0.44, 0.62), V3(x, 0.33, z + 0.25 + (d + 0.8) / 2 - 0.12), C(255, 255, 255), None, {"Name": "Sole"})
+            for i in range(2):
+                self.add("body", "block", V3(d * 0.85, 0.07, 0.09), V3(x, 0.59, z + 0.15 + i * 0.24), C(255, 255, 255), None, {"Name": "Sole"})
+
+    # arm hanging from a shoulder (group armL/armR on joint WingL/WingR), with a round hand and a thumb
+    def arm(self, side, shoulder, length, d, color, angle=20):
+        g = "armL" if side < 0 else "armR"
+        self.pivot(g, "WingL" if side < 0 else "WingR", shoulder)
+        base = CF(shoulder) @ A(0, 0, rad(angle * side))
+        self.add(g, "cyl", V3(length, d, d), base @ CF(0, -length / 2, 0), color)
+        hand = base @ CF(0, -length, 0)
+        self.add(g, "ball", d * 1.6, hand, color)
+        self.add(g, "ball", d * 0.75, hand @ CF(-side * d * 0.55, d * 0.3, d * 0.45), color)
+        return g, hand.to_translation()
+
+    def done(self, name):
+        lo = Vector((1e9, 1e9, 1e9))
+        hi = -lo
+        for key, r in self.regions.items():
+            for v in r["bm"].verts:
+                lo = Vector(map(min, lo, v.co)); hi = Vector(map(max, hi, v.co))
+            finish(col, self.root, key, r["bm"], r["color"], emit=1.5 if r["mat"] == "Neon" else 0.0, smooth=not r["flat"],
+                   mat=r["mat"] if r["mat"] not in ("Neon", "Glass") else None, t=r["t"], glass=r["mat"] == "Glass")
+        ref = V3((lo.x + hi.x) / 2, lo.z, -(lo.y + hi.y) / 2)  # bottom centre, back in Roblox axes
+        PIVOTS[self.root.name] = {m: tuple(p - ref) for m, p in self.pivots.items()}
+
+
+looks = {}
+
+
+def look(f):
+    looks[f.__name__] = f
+    return f
+
+
+@look
+def SneakerSardine(b):
+    body = C(150, 175, 205)
+    b.add("body", "block", V3(2, 2.2, 3.6), V3(0, 3.2, 0), body, "Foil")
+    b.add("body", "block", V3(1.9, 0.8, 3.4), V3(0, 2.45, 0.05), C(240, 245, 250))
+    b.add("body", "block", V3(0.3, 1.8, 1.2), CF(0, 3.6, -2.2) @ A(rad(35), 0, 0), body)
+    b.add("body", "block", V3(0.3, 1.8, 1.2), CF(0, 2.8, -2.2) @ A(rad(-35), 0, 0), body)
+    for i in range(5):  # scales
+        b.add("body", "ball", V3(0.5, 0.5, 0.18), V3(1.01, 3.3 + (i % 2) * 0.45, -1.2 + i * 0.55), C(120, 145, 180), None, {"Name": "Scale"})
+        b.add("body", "ball", V3(0.5, 0.5, 0.18), V3(-1.01, 3.3 + (i % 2) * 0.45, -1.2 + i * 0.55), C(120, 145, 180), None, {"Name": "Scale"})
+    b.pivot("head", "Head", V3(0, 3.2, 1.6))
+    b.add("head", "block", V3(1.9, 2, 1.2), V3(0, 3.3, 2.3), body, "Foil")
+    b.eyes("head", V3(0, 3.7, 2.9), 0.5, 0.6)
+    b.smile("head", V3(0, 2.85, 2.92), 0.9)
+    b.arm(-1, V3(-1.05, 3.3, 0.6), 1.0, 0.3, body, 50)
+    b.arm(1, V3(1.05, 3.3, 0.6), 1.0, 0.3, body, 50)
+    b.legs([(-0.5, 0), (0.5, 0)], 2.2, 0.35, C(245, 205, 170))
+
+
+@look
+def Toast(b):
+    crust, bread = C(170, 110, 60), C(235, 190, 120)
+    b.add("body", "block", V3(3.2, 3.2, 0.5), V3(0, 3.3, -0.05), crust)
+    b.add("body", "cylz", V3(0.5, 1.8, 1.8), V3(-0.75, 4.9, -0.05), crust)
+    b.add("body", "cylz", V3(0.5, 1.8, 1.8), V3(0.75, 4.9, -0.05), crust)
+    b.add("body", "block", V3(2.8, 2.9, 0.55), V3(0, 3.3, 0.05), bread)
+    b.add("body", "cylz", V3(0.55, 1.45, 1.45), V3(-0.75, 4.85, 0.05), bread)
+    b.add("body", "cylz", V3(0.55, 1.45, 1.45), V3(0.75, 4.85, 0.05), bread)
+    b.add("body", "block", V3(1.1, 0.12, 0.7), V3(0.4, 5.15, 0.05), C(255, 235, 140), None, {"Name": "Butter"})
+    b.pivot("head", "Head", V3(0, 3.6, 0.3))
+    b.eyes("head", V3(0, 4.0, 0.4), 0.55, 0.6)
+    b.smile("head", V3(0, 3.1, 0.4), 0.8)
+    b.add("head", "ball", V3(0.45, 0.35, 0.15), V3(-1, 3.4, 0.38), C(255, 140, 150), None, {"Name": "Cheek"})
+    b.add("head", "ball", V3(0.45, 0.35, 0.15), V3(1, 3.4, 0.38), C(255, 140, 150), None, {"Name": "Cheek"})
+    b.arm(-1, V3(-1.6, 3.4, 0), 1.3, 0.25, crust, 130)
+    b.arm(1, V3(1.6, 3.4, 0), 1.3, 0.25, crust, 130)
+    b.legs([(-0.6, 0), (0.6, 0)], 1.8, 0.28, crust, C(60, 120, 230))
+
+
+@look
+def Potato(b):
+    skin = C(190, 150, 95)
+    b.add("body", "ball", V3(3.4, 3.7, 3.3), V3(0, 2.6, 0), skin, "Sand")
+    for o in (V3(1.2, 3.2, 0.9), V3(-1.3, 2.2, 0.8), V3(0.4, 1.4, 1.3), V3(-0.6, 3.8, 0.6)):
+        b.add("body", "ball", 0.35, V3(0, 2.6, 0) + o, C(140, 105, 60), None, {"Name": "Spot"})
+    b.pivot("head", "Head", V3(0, 3.6, 0))
+    b.add("head", "cyl", V3(0.15, 2.4, 2.4), V3(0, 4.25, 0), C(30, 30, 35))
+    b.add("head", "cyl", V3(1, 1.5, 1.5), V3(0, 4.8, 0), C(30, 30, 35))
+    b.add("head", "cyl", V3(0.25, 1.55, 1.55), V3(0, 4.4, 0), C(200, 40, 40))
+    b.eyes("head", V3(0, 3.1, 1.45), 0.5, 0.55)
+    b.add("head", "block", V3(0.7, 0.15, 0.15), V3(0, 2.4, 1.6), C(40, 20, 20), None, {"Name": "Mouth"})
+    b.add("head", "block", V3(0.5, 0.1, 0.1), CF(-0.5, 3.6, 1.55) @ A(0, 0, rad(-12)), C(60, 40, 25), None, {"Name": "Brow"})
+    b.add("head", "block", V3(0.5, 0.1, 0.1), CF(0.5, 3.6, 1.55) @ A(0, 0, rad(12)), C(60, 40, 25), None, {"Name": "Brow"})
+    b.arm(-1, V3(-1.6, 2.6, 0.2), 1.1, 0.25, skin, 25)
+    b.arm(1, V3(1.6, 2.6, 0.2), 1.0, 0.25, skin, 150)  # hand to chin: thinking
+    b.legs([(-0.6, 0), (0.6, 0)], 1.2, 0.28, skin, C(90, 60, 40))
+
+
+@look
+def PizzaPenguin(b):
+    black, white = C(30, 30, 40), C(245, 245, 245)
+    b.add("body", "ball", V3(3, 3.2, 3), V3(0, 2.3, 0), black)
+    b.add("body", "ball", V3(2.4, 2.6, 2.4), V3(0, 2.2, 0.5), white)
+    b.add("body", "block", V3(0.8, 0.3, 1.1), V3(-0.6, 0.15, 0.6), C(255, 150, 30))
+    b.add("body", "block", V3(0.8, 0.3, 1.1), V3(0.6, 0.15, 0.6), C(255, 150, 30))
+    b.add("body", "block", V3(1.6, 0.35, 0.2), V3(0, 3.3, 1.42), C(220, 40, 40), None, {"Name": "Bowtie"})
+    b.pivot("head", "Head", V3(0, 3.6, 0))
+    b.add("head", "ball", 2.2, V3(0, 4.4, 0), black)
+    b.add("head", "ball", V3(1.6, 1.5, 1.4), V3(0, 4.3, 0.45), white)
+    b.add("head", "wedge", V3(0.5, 0.35, 0.7), CF(0, 4.1, 1.25) @ A(0, rad(180), 0), C(255, 150, 30))
+    b.eyes("head", V3(0, 4.6, 1.05), 0.35, 0.45)
+    b.add("head", "cyl", V3(1.2, 1.5, 1.5), V3(0, 5.75, 0), white, "Fabric")
+    for x in (-0.45, 0, 0.45):
+        b.add("head", "ball", 1.1, V3(x, 6.4, 0), white, "Fabric")
+    b.arm(-1, V3(-1.4, 3, 0), 1.3, 0.35, black, 25)
+    g, hand = b.arm(1, V3(1.4, 3, 0), 1.0, 0.35, black, 70)
+    b.add(g, "cyl", V3(0.2, 2.4, 2.4), hand + V3(0.4, 0.2, 0.4), C(230, 160, 70))
+    b.add(g, "cyl", V3(0.22, 2.0, 2.0), hand + V3(0.4, 0.22, 0.4), C(255, 200, 70))
+    for i in range(1, 5):
+        a = i / 4 * math.pi * 2
+        b.add(g, "cyl", V3(0.24, 0.45, 0.45), hand + V3(0.4 + math.cos(a) * 0.55, 0.24, 0.4 + math.sin(a) * 0.55), C(200, 40, 30))
+
+
+@look
+def WalkingFridge(b):
+    white = C(235, 240, 245)
+    b.add("body", "block", V3(2.6, 4.4, 2.2), V3(0, 3.6, 0), white)
+    b.add("body", "block", V3(2.62, 0.12, 2.22), V3(0, 4.4, 0), C(170, 175, 185))
+    b.add("body", "block", V3(0.18, 1.2, 0.25), V3(1, 5.0, 1.15), C(160, 165, 175), "Metal")
+    b.add("body", "block", V3(0.18, 1.6, 0.25), V3(1, 3.4, 1.15), C(160, 165, 175), "Metal")
+    for i, c in enumerate((C(255, 80, 80), C(80, 200, 255), C(255, 220, 60)), 1):
+        b.add("body", "block", V3(0.4, 0.4, 0.12), V3(-0.8 + i * 0.4, 2.6 + (i % 2) * 0.4, 1.12), c, None, {"Name": "Magnet"})
+    b.pivot("head", "Head", V3(0, 5.2, 0.6))
+    b.eyes("head", V3(-0.2, 5.1, 1.15), 0.45, 0.55)
+    b.smile("head", V3(-0.2, 4.65, 1.16), 0.6)
+    b.arm(-1, V3(-1.35, 4.2, 0), 1.4, 0.3, C(200, 205, 215), 25)
+    b.arm(1, V3(1.35, 4.2, 0), 1.4, 0.3, C(200, 205, 215), 25)
+    b.legs([(-0.6, 0), (0.6, 0)], 1.4, 0.32, C(200, 205, 215))
+
+
+@look
+def BananaBallerina(b):
+    yellow = C(255, 225, 60)
+    for i in range(4):
+        b.add("body", "block", V3(1.3, 1.1, 1.3), CF(math.sin(i * 0.5) * 0.35, 2.9 + i * 1.0, 0) @ A(0, 0, rad(-i * 7)), yellow)
+    b.add("body", "block", V3(0.5, 0.6, 0.5), V3(0.7, 6.8, 0), C(110, 80, 40))
+    b.add("body", "cyl", V3(0.5, 3.2, 3.2), V3(0, 2.6, 0), C(255, 150, 200), "Fabric")
+    b.add("body", "cyl", V3(0.3, 3.6, 3.6), V3(0, 2.35, 0), C(255, 255, 255), "Fabric")
+    for i in range(10):  # tutu ruffles
+        a = i / 10 * math.pi * 2
+        b.add("body", "ball", V3(0.9, 0.35, 0.9), V3(math.cos(a) * 1.65, 2.45, math.sin(a) * 1.65), C(255, 170, 215), "Fabric", {"Name": "Ruffle"})
+    b.pivot("head", "Head", V3(0.3, 4.8, 0))
+    b.eyes("head", V3(0.35, 5.1, 0.65), 0.35, 0.45)
+    b.add("head", "block", V3(0.4, 0.12, 0.12), V3(0.35, 4.6, 0.7), C(200, 40, 80), None, {"Name": "Mouth"})
+    b.add("head", "ball", V3(0.3, 0.22, 0.1), V3(-0.15, 4.75, 0.68), C(255, 140, 150), None, {"Name": "Cheek"})
+    b.add("head", "ball", V3(0.3, 0.22, 0.1), V3(0.85, 4.75, 0.68), C(255, 140, 150), None, {"Name": "Cheek"})
+    b.arm(-1, V3(-0.6, 4.0, 0), 1.5, 0.22, yellow, 150)
+    b.arm(1, V3(0.9, 4.2, 0), 1.5, 0.22, yellow, 150)
+    b.legs([(-0.35, 0), (0.35, 0)], 2.3, 0.25, C(255, 220, 230), C(255, 160, 200))
+
+
+@look
+def NinjaCoffee(b):
+    b.add("body", "cyl", V3(2.8, 2.6, 2.6), V3(0, 2.8, 0), C(250, 250, 245))
+    b.add("body", "cyl", V3(0.15, 2.4, 2.4), V3(0, 4.2, 0), C(110, 65, 35))
+    b.add("body", "cyl", V3(0.3, 2.7, 2.7), V3(0, 1.55, 0), C(120, 75, 45), None, {"Name": "Sleeve"})
+    b.add("body", "block", V3(0.35, 1.4, 0.35), V3(1.5, 2.9, 0), C(250, 250, 245))
+    b.add("body", "block", V3(0.25, 4.5, 0.25), CF(-0.4, 3.4, -1.4) @ A(0, 0, rad(-35)), C(210, 215, 225), "Metal")
+    b.add("body", "block", V3(0.5, 0.3, 0.5), CF(0.9, 5.0, -1.4) @ A(0, 0, rad(-35)), C(30, 30, 30))
+    for i, x in enumerate((-0.4, 0.3)):  # steam
+        b.add("body", "ball", V3(0.5, 0.7, 0.5), V3(x, 4.7 + i * 0.4, 0.2), C(255, 255, 255), None, {"Name": "Steam", "Transparency": 0.4})
+    b.pivot("head", "Head", V3(0, 3.6, 0))
+    b.add("head", "cyl", V3(0.5, 2.7, 2.7), V3(0, 3.7, 0), C(210, 30, 40), "Fabric")
+    b.add("head", "block", V3(0.3, 0.3, 1.4), CF(-0.6, 3.6, -1.8) @ A(rad(-20), 0, 0), C(210, 30, 40), "Fabric")
+    b.add("head", "block", V3(0.3, 0.3, 1.2), CF(-0.2, 3.5, -1.8) @ A(rad(-35), 0, 0), C(210, 30, 40), "Fabric")
+    b.eyes("head", V3(0, 3.0, 1.3), 0.45, 0.5)
+    b.add("head", "block", V3(0.6, 0.15, 0.15), CF(-0.45, 3.4, 1.45) @ A(0, 0, rad(-15)), C(20, 20, 20), None, {"Name": "Brow"})
+    b.add("head", "block", V3(0.6, 0.15, 0.15), CF(0.45, 3.4, 1.45) @ A(0, 0, rad(15)), C(20, 20, 20), None, {"Name": "Brow"})
+    b.arm(-1, V3(-1.35, 3, 0), 1.2, 0.28, C(30, 30, 35), 30)
+    b.arm(1, V3(1.35, 3, 0), 1.2, 0.28, C(30, 30, 35), 30)
+    b.legs([(-0.5, 0), (0.5, 0)], 1.5, 0.3, C(30, 30, 35), C(30, 30, 35))
+
+
+@look
+def FlipFlopShark(b):
+    blue = C(105, 140, 175)
+    b.add("body", "block", V3(2, 2.4, 4.2), V3(0, 3.4, 0), blue)
+    b.add("body", "block", V3(1.9, 1, 3.8), V3(0, 2.6, 0.1), C(245, 245, 250))
+    b.add("body", "wedge", V3(0.3, 1.6, 1.6), CF(0, 5.3, -0.4), blue)
+    b.add("body", "block", V3(0.3, 2, 1.2), CF(0, 3.9, -2.5) @ A(rad(40), 0, 0), blue)
+    b.add("body", "block", V3(0.3, 2, 1.2), CF(0, 2.9, -2.5) @ A(rad(-40), 0, 0), blue)
+    for x in (-1, 1):  # gills
+        for i in range(3):
+            b.add("body", "block", V3(0.06, 0.7, 0.08), V3(x * 1.01, 3.6, 1.5 - i * 0.3), C(70, 100, 135), None, {"Name": "Gill"})
+    b.pivot("head", "Head", V3(0, 3.4, 1.8))
+    b.add("head", "block", V3(1.8, 1.8, 1.4), V3(0, 3.5, 2.6), blue)
+    b.eyes("head", V3(0, 4.0, 3.25), 0.55, 0.5)
+    for i in range(-3, 4):
+        b.add("head", "wedge", V3(0.2, 0.3, 0.2), CF(i * 0.22, 2.95, 3.3) @ A(rad(180), 0, 0), C(255, 255, 255), None, {"Name": "Tooth"})
+    b.arm(-1, V3(-1.05, 3.6, 0.8), 1.0, 0.3, blue, 60)
+    b.arm(1, V3(1.05, 3.6, 0.8), 1.0, 0.3, blue, 60)
+    for x, z in ((-0.6, 0.4), (0.6, 0.4), (0, -0.8)):
+        b.add("body", "cyl", V3(2.0, 0.35, 0.35), V3(x, 1.2, z), C(245, 210, 180))
+        b.add("body", "block", V3(0.9, 0.12, 1.5), V3(x, 0.06, z + 0.3), C(40, 120, 255), None, {"Name": "FlipFlop"})
+        b.add("body", "block", V3(0.7, 0.2, 0.15), V3(x, 0.25, z + 0.5), C(255, 255, 255), None, {"Name": "Strap"})
+
+
+@look
+def WasherCat(b):
+    b.add("body", "block", V3(3, 3, 2.6), V3(0, 1.6, 0), C(240, 242, 245))
+    b.add("body", "cylz", V3(0.2, 2.1, 2.1), V3(0, 1.5, 1.3), C(160, 165, 175), "Metal")
+    b.add("body", "cylz", V3(0.22, 1.6, 1.6), V3(0, 1.5, 1.32), C(120, 190, 255), "Glass", {"Transparency": 0.2})
+    b.add("body", "ball", V3(1.1, 0.5, 0.4), V3(0.2, 1.2, 1.1), C(255, 255, 255), None, {"Name": "Suds"})
+    b.add("body", "block", V3(3, 0.5, 0.3), V3(0, 2.9, 1.2), C(80, 85, 95))
+    b.add("body", "cylz", V3(0.2, 0.35, 0.35), V3(0.9, 2.9, 1.38), C(255, 80, 80))
+    b.add("body", "cylz", V3(0.2, 0.35, 0.35), V3(0.4, 2.9, 1.38), C(80, 220, 120))
+    b.add("body", "cyl", V3(2.2, 0.35, 0.35), CF(1.4, 2.4, -1.3) @ A(rad(30), 0, rad(-20)), C(245, 150, 60), None, {"Name": "Tail"})
+    b.pivot("head", "Head", V3(0, 3.3, 0))
+    orange = C(245, 150, 60)
+    b.add("head", "block", V3(2.2, 1.8, 1.8), V3(0, 4.1, 0.1), orange)
+    b.add("head", "wedge", V3(0.3, 0.8, 0.6), CF(-0.7, 5.3, 0.1) @ A(0, rad(90), 0), orange)
+    b.add("head", "wedge", V3(0.3, 0.8, 0.6), CF(0.7, 5.3, 0.1) @ A(0, rad(90), 0), orange)
+    b.add("head", "wedge", V3(0.15, 0.5, 0.35), CF(-0.7, 5.25, 0.17) @ A(0, rad(90), 0), C(255, 170, 190), None, {"Name": "InnerEar"})
+    b.add("head", "wedge", V3(0.15, 0.5, 0.35), CF(0.7, 5.25, 0.17) @ A(0, rad(90), 0), C(255, 170, 190), None, {"Name": "InnerEar"})
+    b.eyes("head", V3(0, 4.35, 1.0), 0.5, 0.55, C(70, 160, 70))
+    b.add("head", "ball", V3(0.32, 0.22, 0.15), V3(0, 3.9, 1.05), C(255, 130, 160), None, {"Name": "Nose"})
+    for x in (-1, 1):
+        for dy in (-0.08, 0.08):
+            b.add("head", "block", V3(0.9, 0.05, 0.05), CF(x * 0.9, 3.85 + dy, 1.0) @ A(0, 0, rad(dy * 60 * x)), C(30, 30, 30), None, {"Name": "Whisker"})
+    b.arm(-1, V3(-1.0, 3.3, 0.9), 0.6, 0.35, orange, 90)
+    b.arm(1, V3(1.0, 3.3, 0.9), 0.6, 0.35, orange, 90)
+
+
+@look
+def PlaneCroc(b):
+    green = C(70, 140, 60)
+    b.add("body", "block", V3(1.8, 1.6, 5.2), V3(0, 3.0, 0), green)
+    b.add("body", "block", V3(1.7, 0.6, 4.8), V3(0, 2.3, 0.1), C(200, 220, 140))
+    for i in range(6):  # back ridges
+        b.add("body", "wedge", V3(0.5, 0.35, 0.5), CF(0, 3.95, -2.0 + i * 0.75), C(50, 110, 45), None, {"Name": "Ridge"})
+    b.add("body", "block", V3(0.25, 1.8, 1.2), V3(0, 4.3, -2.3), C(180, 185, 195), "Metal")
+    b.add("body", "block", V3(2.6, 0.2, 0.9), V3(0, 3.4, -2.4), C(180, 185, 195), "Metal")
+    for x in (-0.6, 0.6):
+        b.add("body", "cyl", V3(1.2, 0.2, 0.2), V3(x, 1.2, 0.8), C(60, 60, 60))
+        b.add("body", "cylx", V3(0.3, 0.7, 0.7), V3(x, 0.35, 0.8), C(25, 25, 25))
+    b.add("body", "cylx", V3(0.3, 0.7, 0.7), V3(0, 0.35, -1.6), C(25, 25, 25))
+    b.add("body", "cyl", V3(2.2, 0.2, 0.2), V3(0, 1.4, -1.6), C(60, 60, 60))
+    b.pivot("head", "Head", V3(0, 3.0, 2.4))
+    b.add("head", "block", V3(1.4, 0.9, 2.2), V3(0, 2.8, 3.5), green)
+    b.add("head", "ball", V3(0.25, 0.18, 0.18), V3(-0.35, 3.25, 4.55), C(30, 60, 30), None, {"Name": "Nostril"})
+    b.add("head", "ball", V3(0.25, 0.18, 0.18), V3(0.35, 3.25, 4.55), C(30, 60, 30), None, {"Name": "Nostril"})
+    for i in range(-2, 3):
+        b.add("head", "wedge", V3(0.2, 0.3, 0.2), CF(i * 0.28, 2.25, 4.4) @ A(rad(180), 0, 0), C(255, 255, 255), None, {"Name": "Tooth"})
+    b.eyes("head", V3(0, 3.6, 2.6), 0.45, 0.5, C(200, 160, 40))
+    for side in (-1, 1):
+        g = "armL" if side < 0 else "armR"
+        b.pivot(g, "WingL" if side < 0 else "WingR", V3(side * 0.9, 3.0, 0.2))
+        b.add(g, "block", V3(4.2, 0.25, 1.6), V3(side * 3.0, 3.0, 0.2), C(180, 185, 195), "Metal")
+        b.add(g, "cylz", V3(1.2, 0.55, 0.55), V3(side * 2.2, 2.7, 0.5), C(60, 60, 70), "Metal")
+        b.add(g, "block", V3(0.3, 0.27, 1.62), V3(side * 5.0, 3.0, 0.2), C(230, 40, 40))
+
+
+@look
+def MelonGorilla(b):
+    fur = C(60, 60, 70)
+    b.add("body", "block", V3(2.8, 2.6, 2), V3(0, 2.9, 0), fur)
+    b.add("body", "block", V3(2, 1.8, 0.3), V3(0, 2.9, 1.05), C(120, 115, 125))
+    b.add("body", "block", V3(0.8, 1.6, 0.9), V3(-0.7, 0.8, 0), fur)
+    b.add("body", "block", V3(0.8, 1.6, 0.9), V3(0.7, 0.8, 0), fur)
+    b.pivot("head", "Head", V3(0, 4.2, 0))
+    b.add("head", "ball", 2.8, V3(0, 5.3, 0), C(60, 150, 60))
+    for i in range(6):
+        a = i / 6 * math.pi * 2
+        b.add("head", "block", V3(0.18, 2.6, 0.18), CF(V3(math.cos(a) * 1.28, 5.3, math.sin(a) * 1.28)), C(35, 100, 40), None, {"Name": "Stripe"})
+    b.add("head", "ball", V3(1.5, 0.8, 0.4), V3(0, 4.7, 1.2), C(230, 50, 60), None, {"Name": "Mouth"})
+    for x in (-0.4, 0, 0.4):
+        b.add("head", "ball", V3(0.12, 0.22, 0.08), V3(x, 4.75, 1.42), C(20, 20, 20), None, {"Name": "Seed"})
+    b.eyes("head", V3(0, 5.6, 1.2), 0.5, 0.55)
+    b.arm(-1, V3(-1.6, 3.8, 0), 3.2, 0.6, fur, 15)
+    b.arm(1, V3(1.6, 3.8, 0), 3.2, 0.6, fur, 15)
+
+
+@look
+def PhoneOctopus(b):
+    pink = C(205, 95, 175)
+    for i in range(6):
+        a = i / 6 * math.pi * 2 + 0.5
+        b.add("body", "cyl", V3(2.4, 0.5, 0.5), CF(math.cos(a) * 1.0, 1.0, math.sin(a) * 1.0) @ A(0, -a, 0) @ A(0, 0, rad(-55)), pink)
+        for j in range(3):  # suckers
+            b.add("body", "ball", V3(0.2, 0.2, 0.2), CF(math.cos(a) * (1.3 + j * 0.35), 0.75 - j * 0.25, math.sin(a) * (1.3 + j * 0.35)), C(250, 190, 230), None, {"Name": "Sucker"})
+    b.pivot("head", "Head", V3(0, 2.2, 0))
+    b.add("head", "ball", V3(3.2, 3.4, 3.2), V3(0, 3.6, 0), pink)
+    for o in (V3(0.9, 4.6, 0.9), V3(-1.1, 4.0, 0.9), V3(0.2, 5.0, -0.8)):
+        b.add("head", "ball", 0.45, o, C(240, 150, 215), None, {"Name": "Spot"})
+    b.eyes("head", V3(0, 3.5, 1.4), 0.55, 0.75)
+    b.add("head", "ball", V3(0.5, 0.25, 0.15), V3(0, 2.75, 1.5), C(80, 20, 60), None, {"Name": "Mouth"})
+    b.arm(-1, V3(-1.4, 2.6, 0.3), 1.6, 0.45, pink, 35)
+    g, hand = b.arm(1, V3(1.4, 2.6, 0.3), 1.4, 0.45, pink, 140)
+    b.add(g, "block", V3(0.5, 2.2, 0.5), CF(hand + V3(0.2, 0.5, 0.3)) @ A(0, 0, rad(-20)), C(25, 25, 30))
+    b.add(g, "block", V3(0.8, 0.5, 0.7), hand + V3(-0.1, 1.5, 0.3), C(25, 25, 30))
+    b.add(g, "block", V3(0.8, 0.5, 0.7), hand + V3(0.5, -0.5, 0.3), C(25, 25, 30))
+
+
+@look
+def PastaGiraffe(b):
+    y, spot = C(250, 200, 80), C(170, 100, 40)
+    b.add("body", "block", V3(2, 1.8, 3.4), V3(0, 3.6, 0), y)
+    for o in (V3(1.01, 3.8, 0.6), V3(-1.01, 3.5, -0.6), V3(1.01, 3.3, -1.0), V3(-1.01, 3.9, 0.9), V3(0, 4.51, 0)):
+        b.add("body", "ball", V3(0.6, 0.55, 0.6), o, spot, None, {"Name": "Spot"})
+    for x, z in ((-0.7, 1.3), (0.7, 1.3), (-0.7, -1.3), (0.7, -1.3)):
+        b.add("body", "cyl", V3(2.8, 0.4, 0.4), V3(x, 1.4, z), y)
+        b.add("body", "block", V3(0.5, 0.3, 0.5), V3(x, 0.15, z), C(80, 50, 30))
+    b.add("body", "cyl", V3(1.2, 0.15, 0.15), CF(0, 3.9, -1.9) @ A(rad(-35), 0, 0), y, None, {"Name": "Tail"})
+    b.pivot("head", "Head", V3(0, 4.4, 1.4))
+    b.add("head", "block", V3(0.7, 3.6, 0.7), CF(0, 6.0, 1.9) @ A(rad(15), 0, 0), y)
+    b.add("head", "block", V3(1.2, 1.1, 1.8), V3(0, 7.8, 2.6), y)
+    b.add("head", "cyl", V3(0.6, 0.2, 0.2), V3(-0.35, 8.6, 2.2), spot)
+    b.add("head", "cyl", V3(0.6, 0.2, 0.2), V3(0.35, 8.6, 2.2), spot)
+    b.eyes("head", V3(0, 8.1, 3.4), 0.35, 0.45)
+    for o in (V3(0, 8.5, 2.6), V3(0.4, 8.7, 2.4), V3(-0.4, 8.6, 2.8), V3(0, 9.0, 2.6)):
+        b.add("head", "ball", 0.8, o, C(255, 220, 120), "Sand", {"Name": "Pasta"})
+    b.add("head", "ball", 0.55, V3(0.1, 9.35, 2.6), C(130, 50, 30), None, {"Name": "Meatball"})
+
+
+@look
+def ToasterRhino(b):
+    chrome = C(205, 205, 215)
+    b.add("body", "block", V3(3, 2.4, 4), V3(0, 2.5, 0), chrome, "Metal")
+    for x in (-0.6, 0.6):
+        b.add("body", "block", V3(0.5, 0.1, 2.6), V3(x, 3.72, -0.3), C(30, 30, 30))
+        b.add("body", "block", V3(0.35, 1.4, 2.2), V3(x, 4.1, -0.3), C(215, 160, 90), None, {"Name": "Toast"})
+    b.add("body", "block", V3(0.3, 0.3, 0.6), V3(1.6, 2.8, -1), C(30, 30, 30))
+    b.add("body", "cylx", V3(0.3, 0.45, 0.45), V3(1.65, 2.2, 0.6), C(30, 30, 30), None, {"Name": "Dial"})
+    for x, z in ((-1, 1.3), (1, 1.3), (-1, -1.3), (1, -1.3)):
+        b.add("body", "block", V3(0.8, 1.3, 0.8), V3(x, 0.65, z), C(130, 130, 140))
+    b.pivot("head", "Head", V3(0, 2.8, 2))
+    grey = C(130, 130, 140)
+    b.add("head", "block", V3(1.8, 1.7, 1.6), V3(0, 2.9, 2.7), grey)
+    b.add("head", "wedge", V3(0.5, 1.3, 0.8), CF(0, 3.9, 3.2), C(240, 235, 220), None, {"Name": "Horn"})
+    b.add("head", "block", V3(0.3, 0.5, 0.2), V3(-0.7, 3.95, 2.3), grey)
+    b.add("head", "block", V3(0.3, 0.5, 0.2), V3(0.7, 3.95, 2.3), grey)
+    b.eyes("head", V3(0, 3.3, 3.5), 0.55, 0.45)
+
+
+@look
+def CactusElephant(b):
+    b.add("body", "cyl", V3(1.2, 3, 3), V3(0, 0.6, 0), C(200, 100, 60))
+    b.add("body", "cyl", V3(0.25, 3.2, 3.2), V3(0, 1.25, 0), C(220, 120, 75), None, {"Name": "PotRim"})
+    green = C(80, 160, 70)
+    b.add("body", "cyl", V3(3.4, 2.4, 2.4), V3(0, 2.8, 0), green)
+    for i in range(16):
+        a = i / 16 * math.pi * 2
+        b.add("body", "block", V3(0.08, 0.35, 0.08), V3(math.cos(a) * 1.25, 2.0 + (i % 4) * 0.55, math.sin(a) * 1.25), C(255, 255, 230), None, {"Name": "Spine"})
+    for side in (-1, 1):
+        g = "armL" if side < 0 else "armR"
+        b.pivot(g, "WingL" if side < 0 else "WingR", V3(side * 1.2, 2.8, 0))
+        b.add(g, "cylx", V3(0.8, 0.7, 0.7), V3(side * 1.6, 2.8, 0), green)
+        b.add(g, "cyl", V3(1.4, 0.7, 0.7), V3(side * 2.0, 3.4, 0), green)
+    b.pivot("head", "Head", V3(0, 4.4, 0))
+    grey = C(150, 155, 170)
+    b.add("head", "ball", 2.4, V3(0, 5.3, 0), grey)
+    b.add("head", "ball", V3(0.25, 1.9, 1.7), CF(-1.3, 5.3, -0.1) @ A(0, rad(-20), 0), grey)
+    b.add("head", "ball", V3(0.25, 1.9, 1.7), CF(1.3, 5.3, -0.1) @ A(0, rad(20), 0), grey)
+    b.add("head", "ball", V3(0.15, 1.3, 1.1), CF(-1.42, 5.3, 0.0) @ A(0, rad(-20), 0), C(230, 170, 185), None, {"Name": "InnerEar"})
+    b.add("head", "ball", V3(0.15, 1.3, 1.1), CF(1.42, 5.3, 0.0) @ A(0, rad(20), 0), C(230, 170, 185), None, {"Name": "InnerEar"})
+    b.add("head", "cylz", V3(0.9, 0.55, 0.55), V3(0, 5.0, 1.4), grey)
+    b.add("head", "cyl", V3(1.1, 0.45, 0.45), V3(0, 4.4, 1.8), grey)
+    b.eyes("head", V3(0, 5.7, 1.0), 0.45, 0.45)
+    for i in range(5):  # flower petals
+        a = i / 5 * math.pi * 2
+        b.add("head", "ball", V3(0.45, 0.2, 0.45), V3(0.5 + math.cos(a) * 0.3, 6.5, 0.1 + math.sin(a) * 0.3), C(255, 120, 180), None, {"Name": "Flower"})
+    b.add("head", "ball", 0.3, V3(0.5, 6.55, 0.1), C(255, 230, 80), None, {"Name": "FlowerHeart"})
+
+
+@look
+def PizzaBomber(b):
+    crust, cheese = C(220, 150, 70), C(255, 205, 70)
+    b.add("body", "wedge", V3(0.5, 4.2, 1.6), CF(-0.8, 3.6, 0) @ A(0, rad(-90), 0) @ A(rad(180), 0, 0), cheese)
+    b.add("body", "wedge", V3(0.5, 4.2, 1.6), CF(0.8, 3.6, 0) @ A(0, rad(90), 0) @ A(rad(180), 0, 0), cheese)
+    b.add("body", "cylx", V3(3.4, 0.8, 0.8), V3(0, 5.8, -0.05), crust)
+    for o in (V3(-0.6, 4.6, 0.3), V3(0.5, 4.2, 0.3), V3(0, 3.2, 0.3)):
+        b.add("body", "cylz", V3(0.15, 0.6, 0.6), o, C(200, 40, 30), None, {"Name": "Pepperoni"})
+    b.add("body", "ball", 1.2, V3(0, 0.9, -0.3), C(30, 30, 35), None, {"Name": "Bomb"})
+    b.add("body", "block", V3(0.15, 0.5, 0.15), V3(0, 1.6, -0.3), C(240, 200, 80))
+    b.add("body", "ball", 0.25, V3(0, 1.9, -0.3), C(255, 140, 40), "Neon", {"Name": "Spark"})
+    b.pivot("head", "Head", V3(0, 4.6, 0.3))
+    b.eyes("head", V3(0, 5.0, 0.35), 0.45, 0.5)
+    b.add("head", "block", V3(0.5, 0.12, 0.12), CF(-0.45, 5.45, 0.45) @ A(0, 0, rad(-20)), C(20, 20, 20), None, {"Name": "Brow"})
+    b.add("head", "block", V3(0.5, 0.12, 0.12), CF(0.45, 5.45, 0.45) @ A(0, 0, rad(20)), C(20, 20, 20), None, {"Name": "Brow"})
+    for side in (-1, 1):
+        g = "armL" if side < 0 else "armR"
+        b.pivot(g, "WingL" if side < 0 else "WingR", V3(side * 1.4, 4.6, 0))
+        b.add(g, "block", V3(2.4, 0.2, 1.2), V3(side * 2.5, 4.6, 0), C(150, 160, 175), "Metal")
+        b.add(g, "cylz", V3(0.6, 0.35, 0.35), V3(side * 2.8, 4.6, 0.9), C(60, 60, 60))
+        b.add(g, "block", V3(1.6, 0.1, 0.2), V3(side * 2.8, 4.6, 1.25), C(30, 30, 30), None, {"Name": "Propeller"})
+
+
+@look
+def BulbLion(b):
+    orange = C(240, 170, 70)
+    b.add("body", "block", V3(2, 1.8, 3.2), V3(0, 2.4, -0.4), orange)
+    for x, z in ((-0.6, 0.8), (0.6, 0.8), (-0.6, -1.6), (0.6, -1.6)):
+        b.add("body", "block", V3(0.6, 1.5, 0.6), V3(x, 0.75, z), orange)
+        b.add("body", "ball", V3(0.75, 0.4, 0.8), V3(x, 0.2, z + 0.15), C(255, 230, 190), None, {"Name": "Paw"})
+    b.add("body", "cyl", V3(1.8, 0.2, 0.2), CF(0, 3.0, -2.4) @ A(rad(-40), 0, 0), orange)
+    b.add("body", "ball", 0.6, V3(0, 3.8, -2.9), C(140, 80, 30))
+    b.pivot("head", "Head", V3(0, 3.4, 1.2))
+    for i in range(14):
+        a = i / 14 * math.pi * 2
+        b.add("head", "ball", 1.1, V3(math.cos(a) * 1.35, 4.6 + math.sin(a) * 1.35, 1.15), C(150, 85, 35), None, {"Name": "Mane"})
+    b.add("head", "ball", 2.4, V3(0, 4.6, 1.5), C(255, 245, 160), "Neon", {"Transparency": 0.15, "Name": "Bulb"})
+    b.add("head", "cyl", V3(0.9, 1.1, 1.1), V3(0, 3.3, 1.5), C(170, 170, 180), "Metal")
+    for i in range(3):  # screw threads
+        b.add("head", "cyl", V3(0.12, 1.2, 1.2), V3(0, 3.05 + i * 0.25, 1.5), C(140, 140, 150), "Metal", {"Name": "Thread"})
+    b.eyes("head", V3(0, 4.8, 2.6), 0.5, 0.5)
+    b.smile("head", V3(0, 4.1, 2.7), 0.7)
+
+
+@look
+def RocketTurtle(b):
+    b.add("body", "ball", V3(3.4, 2.8, 3.4), V3(0, 2.0, 0), C(60, 120, 60))
+    b.add("body", "block", V3(3.2, 0.6, 3.2), V3(0, 1.0, 0), C(200, 190, 120))
+    for i in range(6):
+        a = i / 6 * math.pi * 2
+        b.add("body", "block", V3(0.7, 0.2, 0.7), CF(math.cos(a) * 1.0, 3.3, math.sin(a) * 1.0) @ A(0, a, 0), C(40, 90, 45), None, {"Name": "Scute"})
+    b.add("body", "block", V3(0.8, 0.22, 0.8), V3(0, 3.42, 0), C(40, 90, 45), None, {"Name": "Scute"})
+    for x, z in ((-1.2, 1), (1.2, 1), (-1.2, -1), (1.2, -1)):
+        b.add("body", "block", V3(0.8, 0.9, 0.8), V3(x, 0.45, z), C(130, 190, 110))
+    b.add("body", "cyl", V3(3.2, 1.1, 1.1), CF(0, 4.0, -1.2) @ A(rad(-20), 0, 0), C(240, 240, 245))
+    b.add("body", "cyl", V3(0.4, 1.15, 1.15), CF(0, 4.6, -1.0) @ A(rad(-20), 0, 0), C(220, 40, 40), None, {"Name": "Stripe"})
+    b.add("body", "wedge", V3(0.2, 0.9, 0.9), CF(-0.6, 3.0, -1.7), C(220, 40, 40))
+    b.add("body", "wedge", V3(0.2, 0.9, 0.9), CF(0.6, 3.0, -1.7), C(220, 40, 40))
+    b.add("body", "ball", 1.0, CF(0, 5.6, -0.65), C(220, 40, 40))
+    b.add("body", "cyl", V3(0.5, 0.8, 0.8), CF(0, 2.5, -1.75) @ A(rad(-20), 0, 0), C(60, 60, 60), "Metal", {"Name": "Nozzle"})
+    b.pivot("head", "Head", V3(0, 2.0, 1.6))
+    b.add("head", "ball", V3(1.5, 1.4, 1.6), V3(0, 2.3, 2.3), C(130, 190, 110))
+    b.eyes("head", V3(0, 2.6, 2.8), 0.35, 0.4)
+    b.add("head", "block", V3(1.2, 0.35, 0.12), V3(0, 2.62, 3.05), C(20, 20, 25), "Glass", {"Name": "Shades"})
+    b.smile("head", V3(0, 2.1, 3.0), 0.5)
+
+
+@look
+def GalaxyCow(b):
+    b.add("body", "block", V3(2.6, 2.2, 3.8), V3(0, 2.8, 0), C(250, 250, 250))
+    for o in (V3(1.31, 3.0, 0.6), V3(-1.31, 2.6, -0.8), V3(0.5, 3.91, -1.0), V3(-1.31, 3.2, 1.1)):
+        b.add("body", "ball", V3(0.6 if abs(o.x) < 1 else 0.2, 0.8, 0.9), o, C(25, 25, 30), None, {"Name": "Spot"})
+    for x, z in ((-0.8, 1.3), (0.8, 1.3), (-0.8, -1.3), (0.8, -1.3)):
+        b.add("body", "block", V3(0.6, 1.7, 0.6), V3(x, 0.85, z), C(250, 250, 250))
+        b.add("body", "block", V3(0.62, 0.3, 0.62), V3(x, 0.15, z), C(40, 40, 40))
+    b.add("body", "ball", V3(0.9, 0.5, 0.7), V3(0, 1.75, -0.4), C(255, 170, 190), None, {"Name": "Udder"})
+    b.add("body", "cyl", V3(0.12, 8, 8), CF(0, 3.0, 0) @ A(rad(15), 0, rad(10)), C(170, 110, 255), "Neon", {"Transparency": 0.35, "Name": "Ring"})
+    for o in (V3(3.6, 5.2, 0), V3(-3.4, 4.6, 1.5), V3(1.0, 6.4, -2.4)):
+        b.add("body", "ball", 0.7, o, C(255, 200, 90), "Neon", {"Name": "Planet"})
+    b.pivot("head", "Head", V3(0, 3.2, 1.9))
+    b.add("head", "block", V3(1.8, 1.6, 1.5), V3(0, 3.6, 2.5), C(250, 250, 250))
+    b.add("head", "block", V3(1.6, 0.7, 0.4), V3(0, 3.1, 3.3), C(255, 170, 190), None, {"Name": "Snout"})
+    b.add("head", "ball", V3(0.2, 0.15, 0.1), V3(-0.35, 3.15, 3.52), C(120, 60, 70), None, {"Name": "Nostril"})
+    b.add("head", "ball", V3(0.2, 0.15, 0.1), V3(0.35, 3.15, 3.52), C(120, 60, 70), None, {"Name": "Nostril"})
+    b.add("head", "block", V3(0.25, 0.7, 0.25), CF(-0.7, 4.6, 2.3) @ A(0, 0, rad(25)), C(240, 230, 200), None, {"Name": "Horn"})
+    b.add("head", "block", V3(0.25, 0.7, 0.25), CF(0.7, 4.6, 2.3) @ A(0, 0, rad(-25)), C(240, 230, 200), None, {"Name": "Horn"})
+    b.eyes("head", V3(0, 3.95, 3.25), 0.45, 0.45)
+    b.add("head", "ball", 2.8, V3(0, 3.7, 2.6), C(190, 230, 255), "Glass", {"Transparency": 0.7, "Name": "Helmet"})
+
+
+@look
+def LogKing(b):
+    wood = C(150, 100, 60)
+    b.add("body", "cyl", V3(5.2, 2.4, 2.4), V3(0, 3.4, 0), wood, "Wood")
+    b.add("body", "cyl", V3(0.1, 2.1, 2.1), V3(0, 6.0, 0), C(215, 175, 120), "Wood")
+    for r in (0.35, 0.7):  # growth rings on the top
+        b.add("body", "cyl", V3(0.12, r * 2, r * 2), V3(0, 6.02, 0), C(180, 130, 80), None, {"Name": "Rings"})
+    b.pivot("head", "Head", V3(0, 4.6, 0))
+    b.eyes("head", V3(0, 5.0, 1.2), 0.5, 0.7)
+    b.add("head", "ball", V3(1.0, 0.65, 0.3), V3(0, 4.0, 1.15), C(60, 25, 20), None, {"Name": "Mouth"})
+    b.add("head", "block", V3(0.6, 0.15, 0.15), CF(-0.5, 5.55, 1.25) @ A(0, 0, rad(-15)), C(60, 35, 20), None, {"Name": "Brow"})
+    b.add("head", "block", V3(0.6, 0.15, 0.15), CF(0.5, 5.55, 1.25) @ A(0, 0, rad(15)), C(60, 35, 20), None, {"Name": "Brow"})
+    b.add("head", "cyl", V3(0.6, 1.9, 1.9), V3(0, 6.3, 0), C(255, 200, 40), "Foil")
+    for i in range(5):
+        a = i / 5 * math.pi * 2
+        b.add("head", "block", V3(0.3, 0.6, 0.3), V3(math.cos(a) * 0.8, 6.85, math.sin(a) * 0.8), C(255, 200, 40), "Foil")
+        b.add("head", "ball", 0.22, V3(math.cos(a) * 0.8, 7.2, math.sin(a) * 0.8), C(80, 200, 255), "Neon", {"Name": "Gem"})
+    b.arm(-1, V3(-1.25, 4.2, 0), 1.6, 0.3, wood, 25)
+    g, hand = b.arm(1, V3(1.25, 4.2, 0), 1.4, 0.3, wood, 60)
+    b.add(g, "cyl", V3(3.2, 0.35, 0.35), CF(hand) @ A(0, 0, rad(-30)) @ CF(0, 1.3, 0), C(200, 160, 110), "Wood")
+    b.add(g, "cyl", V3(1.4, 0.6, 0.6), CF(hand) @ A(0, 0, rad(-30)) @ CF(0, 2.6, 0), C(200, 160, 110), "Wood")
+    b.legs([(-0.5, 0), (0.5, 0)], 1.0, 0.3, wood, C(30, 30, 30))
+
+
+@look
+def LasagnaEmperor(b):
+    layers = (C(250, 215, 120), C(200, 50, 35), C(255, 240, 200))
+    for i in range(7):
+        b.add("body", "block", V3(3.2, 0.55, 2.6), V3(0, 1.6 + i * 0.55, 0), layers[i % 3])
+    for i in range(4):  # sauce drips
+        b.add("body", "ball", V3(0.3, 0.5, 0.3), V3(-1.1 + i * 0.75, 5.05 - (i % 2) * 0.3, 1.3), C(200, 50, 35), None, {"Name": "Drip"})
+    b.add("body", "block", V3(4, 3.6, 0.2), CF(0, 3.0, -1.5) @ A(rad(-8), 0, 0), C(180, 20, 30), "Fabric")
+    b.add("body", "block", V3(4.1, 0.35, 0.25), CF(0, 4.75, -1.25) @ A(rad(-8), 0, 0), C(255, 255, 255), "Fabric", {"Name": "Ermine"})
+    b.pivot("head", "Head", V3(0, 4.0, 0))
+    b.eyes("head", V3(0, 4.2, 1.35), 0.6, 0.6)
+    b.add("head", "block", V3(0.9, 0.15, 0.15), V3(0, 4.85, 1.4), C(20, 20, 20), None, {"Name": "Brow"})
+    b.smile("head", V3(0, 3.5, 1.35), 0.9)
+    b.add("head", "cyl", V3(0.7, 2.4, 2.4), V3(0, 5.75, 0), C(255, 200, 40), "Foil")
+    for i in range(6):
+        a = i / 6 * math.pi * 2
+        b.add("head", "block", V3(0.35, 0.8, 0.35), V3(math.cos(a) * 1.05, 6.4, math.sin(a) * 1.05), C(255, 200, 40), "Foil")
+        b.add("head", "ball", 0.35, V3(math.cos(a) * 1.05, 6.9, math.sin(a) * 1.05), C(60, 140, 255), "Neon", {"Name": "Gem"})
+    b.arm(-1, V3(-1.7, 3.8, 0), 1.4, 0.3, C(250, 215, 120), 25)
+    g, hand = b.arm(1, V3(1.7, 3.8, 0), 1.2, 0.3, C(250, 215, 120), 40)
+    b.add(g, "cyl", V3(3, 0.2, 0.2), hand + V3(0.2, 0.8, 0.3), C(255, 200, 40), "Foil")
+    b.add(g, "ball", 0.6, hand + V3(0.2, 2.4, 0.3), C(255, 60, 120), "Neon", {"Name": "Gem"})
+    b.legs([(-0.7, 0), (0.7, 0)], 1.4, 0.35, C(250, 215, 120), C(120, 20, 30))
+
+
+for i, (name, build) in enumerate(looks.items()):
+    b = Builder("Brainrot_" + name, ((i % 7) * 9.0, 80 + (i // 7) * 12.0, 0))
+    build(b)
+    b.done(name)
+print("brainrots:", len(looks), "meshes:", sum(1 for o in col.objects if o.type == "MESH"),
+      "tris:", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in col.objects if o.type == "MESH"))
