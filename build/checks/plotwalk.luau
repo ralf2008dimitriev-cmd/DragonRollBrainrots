@@ -2,9 +2,15 @@
 -- The walk runs in the background (checks must not yield); this check WAITs until it reports.
 local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
-if not (p:GetAttribute("Plot") and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) then return "WAIT player loading" end
 local status = p:GetAttribute("PlotWalk")
 if status then return status end
+-- start only once the player is home: not rolling, and not about to respawn after a hatch
+local plot = workspace.Plots:FindFirstChild(p:GetAttribute("Plot") or "")
+local char = p.Character
+if not (plot and char and char:FindFirstChild("HumanoidRootPart")) or hook:Invoke("state", p)
+	or (char.HumanoidRootPart.Position - plot.Spawn.Position).Magnitude > 60 then
+	return "WAIT player loading, rolling or away from home"
+end
 
 -- legs: target (X from the plot centre, Z from the plot front), then the root height range that proves which level
 -- we are on; each leg must also end within 2.5 studs of its target
@@ -16,9 +22,8 @@ local LEGS = {
 	{ "floor 3", 12, 64, 33, 39 },
 }
 hook:Invoke("setfloors", p, 3)
-local plot = workspace.Plots[p:GetAttribute("Plot")]
 local cx, z0 = plot.PrimaryPart.Position.X, plot.PrimaryPart.Position.Z - plot.PrimaryPart.Size.Z / 2
-local hum, root = p.Character.Humanoid, p.Character.HumanoidRootPart
+local hum, root = char.Humanoid, char.HumanoidRootPart
 root.CFrame = CFrame.new(cx + 26.5, 5, z0 + 12)
 p:SetAttribute("PlotWalk", "WAIT walking")
 task.spawn(function()

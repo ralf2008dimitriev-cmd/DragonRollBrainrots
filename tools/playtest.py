@@ -3,7 +3,7 @@
 Usage: playtest.py build/checks/a.luau [more.luau ...]
 Each check is a server snippet that must not yield (the bridge re-runs a call about every 0.5 s until it answers,
 so a yielding snippet runs several times at once). It returns "PASS ...", "FAIL ..." or "WAIT ...": WAIT means
-"not ready yet" and the same file runs again 1 s later, up to 20 times (for checks that poll background work).
+"not ready yet" and the same file runs again 1 s later, up to 60 times (for checks that poll background work).
 Starts a playtest, waits for one player, runs the checks 3 s apart, ends the test. Exits 1 if any check fails."""
 import json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -36,7 +36,7 @@ def main(files):
                 time.sleep(3)
             code = pathlib.Path(f).read_text()
             v = value(luau(code, "server"))
-            for _ in range(20):
+            for _ in range(60):
                 if not v.startswith("WAIT"):
                     break
                 time.sleep(1)
