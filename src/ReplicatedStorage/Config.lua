@@ -100,16 +100,14 @@ Config.Worlds = {
 Config.ObstacleKinds = { "Rock", "Log", "Tree", "RockRow", "RollingBoulder" }
 
 ---------------------------------------------------------------- MAP LAYOUT (used by the map builder and the server)
+-- One straight path: players walk up it and their eggs roll back down it. World k is the k-th stretch of ZoneLength.
 Config.Map = {
-	FootZ = -80,          -- where the mountain starts (bottom of the track)
-	SlopeLength = 200,    -- flat distance of each climb slope
-	PlateauDepth = 80,    -- depth of each world's flat area
+	FootZ = -80,          -- bottom of the path, where it meets the hub
+	ZoneLength = 280,     -- flat distance of each world's stretch
 	WorldHeight = 60,     -- height gained per world
-	PlateauMinX = -80, PlateauMaxX = 30,
-	TrackX = 50,          -- centre line of the roll track
-	TrackWidth = 36,
+	TrackX = 0,           -- centre line of the path
+	TrackWidth = 60,
 	FinishZ = -95,        -- crossing this (rolling toward +Z) hatches the egg
-	RunoutEndZ = -10,
 }
 
 ---------------------------------------------------------------- RUNNING
@@ -118,15 +116,8 @@ Config.Movement = {
 	BaseWalkSpeed = 16,       -- Humanoid.WalkSpeed at 0 Speed
 	WalkSpeedPerSpeed = 0.03, -- WalkSpeed = Base + Speed * this
 	MaxWalkSpeed = 90,
-	SprintMultiplier = 1.6,
 }
 
-Config.Stamina = {
-	Max = 100,
-	DrainPerSecond = 20,
-	RegenPerSecond = 15,
-	MinToSprint = 10,         -- need this much to start sprinting again
-}
 
 ---------------------------------------------------------------- ROLLING & DAMAGE
 Config.Egg = {
@@ -185,6 +176,9 @@ Config.SellValueSeconds = 60  -- selling gives 60 seconds of that brainrot's inc
 
 Config.TreadmillBeltSpeed = 14 -- how fast the belt pushes you back (studs/s)
 
+-- Running is its own minigame in the Running Arena: run on a treadmill you own for its SpeedPerSecond, multiplied
+-- by a streak bonus that climbs from x1 to x2 over TrainStreakSeconds of non-stop running.
+Config.TrainStreakSeconds = 20
 Config.Treadmills = {
 	{ Name = "Wooden Treadmill",  Price = 100,     SpeedPerSecond = 1,   Color = Color3.fromRGB(150,100,60) },
 	{ Name = "Iron Treadmill",    Price = 1000,    SpeedPerSecond = 3,   Color = Color3.fromRGB(160,160,170) },

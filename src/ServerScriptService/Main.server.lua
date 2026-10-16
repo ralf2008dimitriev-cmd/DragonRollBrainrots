@@ -36,8 +36,9 @@ if game:GetService("RunService"):IsStudio() then
 			local money, speed = ...
 			data.Money += money or 0; data.Speed += speed or 0
 			Data.Sync(player)
-		elseif cmd == "pickup" then Rolling.Pickup(player, ...)
-		elseif cmd == "roll" then Rolling.StartRoll(player, ...)
+		elseif cmd == "pickup" or cmd == "roll" then Rolling.Pickup(player, ...)
+		elseif cmd == "grab" then Rolling.Grab(player, ...)
+		elseif cmd == "buytreadmill" then return Economy.BuyTreadmill(player, ...)
 		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
 		elseif cmd == "setfloors" then
 			data.Floors = ...; data.Slots = data.Floors * Config.Floors.SlotsPerFloor

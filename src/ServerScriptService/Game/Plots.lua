@@ -1,5 +1,4 @@
--- Plots: hands each player a base, and keeps the brainrots and treadmills on it in sync with their data.
-local CS = game:GetService("CollectionService")
+-- Plots: hands each player a base, and keeps its floors and brainrots in sync with their data.
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS.Config)
 local Util = require(RS.Util)
@@ -9,6 +8,8 @@ local Data = require(script.Parent.Data)
 local Plots = {}
 local owned = {} -- [player] = plot model
 local plotsFolder = workspace:WaitForChild("Plots")
+-- spots are 6.4 studs apart and decks 14 apart: a brainrot on a plot is shrunk until it (and its label) fits
+local MAX_HEIGHT, MAX_WIDTH = 9, 6.4
 
 local function sortedPlots()
 	local list = plotsFolder:GetChildren()
@@ -68,7 +69,6 @@ function Plots.Release(player)
 	if not plot then return end
 	owned[player] = nil
 	plot.Brainrots:ClearAllChildren()
-	plot.Treadmills:ClearAllChildren()
 	plot:SetAttribute("Owner", nil)
 	setSign(plot, "Empty Base")
 	applyFloors(plot, 1)
@@ -92,37 +92,6 @@ local function slotRing(model)
 	ring.Parent = model
 end
 
-local function buildTreadmill(def, spot, owner)
-	local m = Instance.new("Model"); m.Name = def.Name
-	local function p(name, size, cf, color, material)
-		local x = Instance.new("Part")
-		x.Name = name; x.Anchored = true; x.Size = size; x.CFrame = cf; x.Color = color
-		x.Material = material or Enum.Material.SmoothPlastic
-		x.TopSurface = Enum.SurfaceType.Smooth; x.BottomSurface = Enum.SurfaceType.Smooth
-		x.Parent = m
-		return x
-	end
-	local base = spot.CFrame * CFrame.new(0, 0.4, 0)
-	p("Frame", Vector3.new(8, 0.8, 14), base, def.Color)
-	local belt = p("Belt", Vector3.new(6, 0.3, 12), base * CFrame.new(0, 0.5, 0), Color3.fromRGB(35, 35, 40))
-	-- conveyor: pushes you toward +Z, so you have to keep running toward the console
-	belt.AssemblyLinearVelocity = Vector3.new(0, 0, Config.TreadmillBeltSpeed)
-	belt:SetAttribute("Owner", owner.UserId)
-	belt:SetAttribute("SpeedPerSecond", def.SpeedPerSecond)
-	CS:AddTag(belt, "Treadmill")
-	for _, x in ipairs({ -3.6, 3.6 }) do
-		p("Rail", Vector3.new(0.4, 4, 0.4), base * CFrame.new(x, 2.4, -5.5), def.Color)
-	end
-	local console = p("Console", Vector3.new(7.6, 1.6, 0.6), base * CFrame.new(0, 4.4, -5.5) * CFrame.Angles(math.rad(-20), 0, 0), Color3.fromRGB(30, 30, 35))
-	local g = Instance.new("SurfaceGui"); g.Face = Enum.NormalId.Back; g.LightInfluence = 0
-	g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 30; g.Parent = console
-	local t = Instance.new("TextLabel"); t.Size = UDim2.fromScale(1, 1); t.BackgroundTransparency = 1; t.TextScaled = true
-	t.Font = Enum.Font.FredokaOne; t.TextColor3 = Color3.fromRGB(120, 255, 140)
-	t.Text = def.Name:gsub(" Treadmill", "") .. "  +" .. def.SpeedPerSecond .. " Speed/s"; t.Parent = g
-	m.PrimaryPart = belt
-	return m
-end
-
 -- Make the plot match the player's data. Cheap to call after any change.
 function Plots.Refresh(player)
 	local plot, data = owned[player], Data.Get(player)
@@ -139,6 +108,9 @@ function Plots.Refresh(player)
 			m = Visuals.Create(entry.Name, entry.Mutation)
 			if not m then continue end
 			m.Name = entry.Id
+			local _, size = m:GetBoundingBox()
+			local fit = math.min(1, MAX_HEIGHT / size.Y, MAX_WIDTH / math.max(size.X, size.Z))
+			if fit < 1 then m:ScaleTo(m:GetScale() * fit) end
 			label(m, entry)
 			slotRing(m)
 			m.Parent = plot.Brainrots
@@ -147,6 +119,7 @@ function Plots.Refresh(player)
 			local pad = plot.Slots:FindFirstChild(tostring(i))
 			if pad then
 				m:PivotTo(CFrame.new(pad.Position.X, pad.Position.Y + 0.2, pad.Position.Z) * CFrame.Angles(0, math.pi, 0))
+				m.SlotRing.Size = Vector3.new(0.12, pad.Size.Y + 0.8, pad.Size.Z + 0.8)
 				m.SlotRing.CFrame = pad.CFrame * CFrame.new(-0.05, 0, 0) -- inside the pad, so only a glowing rim shows
 			end
 			m:SetAttribute("Slot", i)
@@ -154,13 +127,6 @@ function Plots.Refresh(player)
 	end
 	for _, m in ipairs(plot.Brainrots:GetChildren()) do
 		if not keep[m.Name] then m:Destroy() end
-	end
-
-	for j, def in ipairs(Config.Treadmills) do
-		local has = plot.Treadmills:FindFirstChild(def.Name)
-		if data.Treadmills[def.Name] and not has then
-			buildTreadmill(def, plot.TreadmillSpots[tostring(j)], player).Parent = plot.Treadmills
-		end
 	end
 end
 

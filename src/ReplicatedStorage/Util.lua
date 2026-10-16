@@ -111,14 +111,14 @@ end
 ---------------------------------------------------------------- MAP GEOMETRY
 local M = Config.Map
 local NW = #Config.Worlds
-Util.TopZ = M.FootZ - NW * (M.SlopeLength + M.PlateauDepth)
+Util.TopZ = M.FootZ - NW * M.ZoneLength
 Util.TopY = NW * M.WorldHeight
 Util.TrackAngle = math.atan2(Util.TopY, M.FootZ - Util.TopZ)
 
--- z of the middle of world k's plateau (k = 0 means the finish line)
-function Util.PlateauCenterZ(k)
+-- z of the middle of world k's stretch of path (k = 0 means the finish line)
+function Util.ZoneCenterZ(k)
 	if k == 0 then return M.FinishZ end
-	return M.FootZ - k * M.SlopeLength - (k - 0.5) * M.PlateauDepth
+	return M.FootZ - (k - 0.5) * M.ZoneLength
 end
 
 -- height of the track floor surface at z
@@ -131,15 +131,10 @@ function Util.TrackFrame(x, z)
 	return CFrame.new(x, Util.TrackY(z), z) * CFrame.Angles(Util.TrackAngle, 0, 0)
 end
 
--- world k whose level you are in at pos, 0 = hub, plots and finish (used by the HUD and the level lighting)
+-- world k whose stretch of path you are on at pos, 0 = hub, plots and arena (used by the HUD and the level lighting)
 function Util.WorldAt(pos)
-	-- highest world whose plateau front edge is behind this position
-	local current = 0
-	for k = 1, NW do
-		local front = M.FootZ - k * M.SlopeLength - (k - 1) * M.PlateauDepth
-		if pos.Z <= front + 5 and pos.Y > (k - 0.5) * M.WorldHeight then current = k end
-	end
-	return current
+	if pos.Z > M.FootZ then return 0 end
+	return math.clamp(math.floor((M.FootZ - pos.Z) / M.ZoneLength) + 1, 1, NW)
 end
 
 return Util

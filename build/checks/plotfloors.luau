@@ -1,5 +1,6 @@
 -- Plot floors: buying floor 2 shows it (solid platform, visible spots), keeps floor 3 hidden, points the sign at floor 3,
--- puts brainrots 11-13 on floor-2 pads, and a maxed plot's sign says so with its prompt off.
+-- puts brainrots 11-13 on floor-2 pads, keeps even the tallest brainrots and their labels under the deck above,
+-- and a maxed plot's sign says so with its prompt off.
 local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
 if not p:GetAttribute("Plot") then return "WAIT player loading" end
@@ -15,19 +16,27 @@ if plot.Floors.Floor3.Platform.CanCollide then return "FAIL Floor3 platform soli
 local label = plot.UpgradeSign:FindFirstChild("Label", true)
 if not label.Text:find("FLOOR 3") then return "FAIL sign reads " .. label.Text end
 
--- brainrots past the 10th stand on floor-2 pads
+-- the tallest brainrots go on the ground floor and on floor 2; fill the rest to 13 with the first one
 local d = hook:Invoke("give", p, 0)
-local name = game:GetService("ReplicatedStorage").Brainrots:GetChildren()[1].Name
-for _ = #d.Brainrots + 1, 13 do hook:Invoke("addbrainrot", p, name) end
+local filler = game:GetService("ReplicatedStorage").Brainrots:GetChildren()[1].Name
+local tall = { [1] = "Re Tungolo Mazzone", [2] = "Giraffa Spaghettona", [11] = "Re Tungolo Mazzone", [12] = "Giraffa Spaghettona" }
+for n = #d.Brainrots + 1, 13 do hook:Invoke("addbrainrot", p, tall[n] or filler) end
+local upstairs = 0
+local deckUnder = { plot.Floors.Floor2.Platform.Position.Y - 0.5, plot.Floors.Floor3.Platform.Position.Y - 0.5 }
 for _, m in ipairs(plot.Brainrots:GetChildren()) do
 	local slot = m:GetAttribute("Slot")
+	local cf, size = m:GetBoundingBox()
+	local top = cf.Position.Y + size.Y / 2
 	if slot and slot >= 11 and slot <= 13 then
-		local y = m:GetPivot().Position.Y
-		if y < 16 or y > 30 then return ("FAIL brainrot in slot %d at y %.1f, not on floor 2"):format(slot, y) end
+		upstairs += 1
+		if m:GetPivot().Position.Y < 15 or m:GetPivot().Position.Y > 27 then return ("FAIL brainrot in slot %d at y %.1f, not on floor 2"):format(slot, m:GetPivot().Position.Y) end
 	end
+	local under = slot and deckUnder[math.ceil(slot / 10)]
+	if under and top > under - 2.5 then return ("FAIL %s in slot %d tops out at %.1f, deck above at %.1f"):format(m.Name, slot, top, under) end
 end
+if upstairs ~= 3 then return "FAIL expected 3 brainrots on floor-2 pads 11-13, found " .. upstairs end
 
 hook:Invoke("setfloors", p, 3)
 local prompt = plot.UpgradeSign:FindFirstChildOfClass("ProximityPrompt")
 if label.Text ~= "MAX FLOORS" or prompt.Enabled then return "FAIL maxed sign: " .. label.Text .. " prompt " .. tostring(prompt.Enabled) end
-return "PASS floor 2 shown, floor 3 hidden, slots 11-13 upstairs, max sign"
+return "PASS floor 2 shown, floor 3 hidden, slots 11-13 upstairs, tall brainrots fit, max sign"

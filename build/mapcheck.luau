@@ -7,42 +7,81 @@ RS.Util:Clone().Parent = tmp
 local Config = require(tmp.Config)
 local Util = require(tmp.Util)
 tmp:Destroy()
+local M = Config.Map
+local NW = #Config.Worlds
+local hw = M.TrackWidth / 2
+local function zoneStart(k) return M.FootZ - (k - 1) * M.ZoneLength end
 
 local failure
 local function check(name, ok, detail)
 	if not ok and not failure then failure = ("FAIL %s: %s"):format(name, tostring(detail)) end
 end
+local function flat(v) return Vector3.new(v.X, 0, v.Z).Magnitude end
 
 local map = workspace:FindFirstChild("Map")
 if not map then return "FAIL map: workspace.Map missing" end
 
--- tags the game scripts rely on (Treadmill and Slider can legitimately be absent in edit mode)
-for _, tag in ipairs({ "Gate", "EggPedestal", "StartPad", "Obstacle", "TrackFloor", "TrackWall", "ShopStand", "MutationMachine", "MachineCore", "MachineRing" }) do
+-- tags the game scripts rely on
+for _, tag in ipairs({ "Gate", "EggPedestal", "Obstacle", "TrackFloor", "TrackWall", "ShopStand", "MutationMachine", "MachineCore", "MachineRing",
+	"Treadmill", "TreadmillShop", "PlotUpgrade" }) do
 	check("tag " .. tag, #CS:GetTagged(tag) >= 1, "no instances")
 end
-
-local spawns = map:FindFirstChild("Track") and map.Track:FindFirstChild("Spawns")
-for k = 1, #Config.Worlds do
-	check("spawn " .. k, spawns and spawns:FindFirstChild("World" .. k), "Map/Track/Spawns/World" .. k .. " missing")
-end
+check("start pads gone", #CS:GetTagged("StartPad") == 0, #CS:GetTagged("StartPad") .. " START ROLL pads")
 
 -- decoration must never touch gameplay
 local stadium = map:FindFirstChild("Stadium")
-if stadium then
-	for _, d in ipairs(stadium:GetDescendants()) do
-		if d:IsA("BasePart") then
-			check("decor flags", not (d.CanCollide or d.CanTouch or d.CanQuery), d:GetFullName())
+for _, d in ipairs(stadium and stadium:GetDescendants() or {}) do
+	if d:IsA("BasePart") then check("decor flags", not (d.CanCollide or d.CanTouch or d.CanQuery), d:GetFullName()) end
+end
+
+-- one straight path: five zone slabs in a row on the same line and slope, grass on top and soil below
+local pathFolder = map:FindFirstChild("Path")
+check("path", pathFolder ~= nil, "Map/Path missing")
+check("mountain gone", map:FindFirstChild("Mountain") == nil, "Map/Mountain still exists")
+local slabs = {}
+for k = 1, NW do
+	local zf = pathFolder and pathFolder:FindFirstChild("World" .. k)
+	local floor = zf and zf:FindFirstChild("Floor")
+	check("path zone " .. k, floor ~= nil, "Map/Path/World" .. k .. "/Floor missing")
+	if floor then
+		slabs[k] = floor
+		local want = Util.TrackFrame(M.TrackX, Util.ZoneCenterZ(k)) * CFrame.new(0, -1, 0)
+		check("path line " .. k, (floor.Position - want.Position).Magnitude < 0.05 and floor.CFrame.LookVector:Dot(want.LookVector) > 0.9999, floor:GetFullName())
+		check("path width " .. k, math.abs(floor.Size.X - M.TrackWidth) < 0.01, floor.Size.X)
+		check("grass " .. k, floor.Color == Config.Themes[k].Grass, floor:GetFullName())
+		for _, d in ipairs(zf:GetChildren()) do
+			if d.Name == "Base" or d.Name == "Fill" then check("soil " .. k, d.Color == Config.Themes[k].Soil, d:GetFullName()) end
 		end
 	end
 end
+for k = 2, NW do
+	if slabs[k] and slabs[k - 1] then
+		local gap = (slabs[k].Position - slabs[k - 1].Position).Magnitude - (slabs[k].Size.Z + slabs[k - 1].Size.Z) / 2
+		check("path joins " .. k, math.abs(gap) < 0.05, ("gap %.2f"):format(gap))
+	end
+end
+-- no flat stops, START ROLL pads, pedestals or egg rings left anywhere
+local leftovers = { Plateau = true, PlateauBody = true, Slope = true, Step = true, StartPad = true, PedestalBase = true, PedestalEgg = true, ItemPad = true, ItemRing = true }
+for _, d in ipairs(map:GetDescendants()) do
+	if leftovers[d.Name] then check("leftovers gone", false, d:GetFullName()) end
+end
+-- speed gates on the zone borders, never solid on the server (eggs roll through; Movement.client closes them per player)
+local gates = CS:GetTagged("Gate")
+check("gates", #gates == NW - 1, #gates)
+for _, g in ipairs(gates) do
+	local k = g:GetAttribute("World")
+	check("gate border", k and math.abs(g.Position.Z - zoneStart(k)) < 1, g:GetFullName())
+	check("gate passable on server", not g.CanCollide, g:GetFullName())
+end
 
--- obstacles: natural kinds only, nothing spinning or swinging, and every rock row leaves room for a Large egg
+-- obstacles: natural kinds only, and every rock row leaves room for a Large egg
 local allowed = {}
 for _, kind in ipairs(Config.ObstacleKinds) do allowed[kind] = true end
 local rows = {}
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	local kind = o:GetAttribute("Kind")
 	check("obstacle kind", allowed[kind], kind)
+	check("obstacle on path", math.abs(o.Position.X - M.TrackX) <= hw, o:GetFullName())
 	if kind == "RockRow" then
 		local row = o:GetAttribute("Row")
 		check("rock row id", row ~= nil, o:GetFullName())
@@ -50,59 +89,61 @@ for _, o in ipairs(CS:GetTagged("Obstacle")) do
 		table.insert(rows[row or 0], o)
 	end
 end
-check("spinners", #CS:GetTagged("Spinner") == 0, #CS:GetTagged("Spinner"))
-check("swingers", #CS:GetTagged("Swinger") == 0, #CS:GetTagged("Swinger"))
-local M = Config.Map
 for row, rocks in pairs(rows) do
 	table.sort(rocks, function(a, b) return a.Position.X < b.Position.X end)
-	local edge, widest = M.TrackX - M.TrackWidth / 2, 0
+	local edge, widest = M.TrackX - hw, 0
 	for _, r in ipairs(rocks) do
 		widest = math.max(widest, r.Position.X - r.Size.X / 2 - edge)
 		edge = math.max(edge, r.Position.X + r.Size.X / 2)
 	end
-	widest = math.max(widest, M.TrackX + M.TrackWidth / 2 - edge)
+	widest = math.max(widest, M.TrackX + hw - edge)
 	check("rock row gap", widest >= 16, ("row %s widest clear span %.1f"):format(tostring(row), widest))
 end
 
--- cartoon look: smooth materials only (brainrot models on showcase pads are character art and keep theirs)
+-- cartoon look: smooth materials only, on the map and on the plots
 local smooth = { [Enum.Material.SmoothPlastic] = true, [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true }
-local brainrotNames = {}
-for _, b in ipairs(Config.Brainrots) do brainrotNames[b.Name] = true end
-local function isBrainrotArt(d)
-	local m = d:FindFirstAncestorWhichIsA("Model")
-	while m do
-		if brainrotNames[m.Name] then return true end
-		m = m.Parent and m.Parent:FindFirstAncestorWhichIsA("Model")
-	end
-	return false
-end
-for _, d in ipairs(map:GetDescendants()) do
-	if d:IsA("BasePart") and not smooth[d.Material] and not isBrainrotArt(d) then
-		check("material", false, d:GetFullName() .. " is " .. d.Material.Name)
+for _, root in ipairs({ map, workspace:FindFirstChild("Plots") }) do
+	for _, d in ipairs(root and root:GetDescendants() or {}) do
+		if d:IsA("BasePart") and not smooth[d.Material] then check("material", false, d:GetFullName() .. " is " .. d.Material.Name) end
 	end
 end
--- grandstands, crowd and floodlight towers are gone
-for _, d in ipairs(map:GetDescendants()) do
-	if d:IsA("BasePart") and ({ StandRow = true, StandBase = true, StandBack = true, Fan = true, LightPole = true, Floodlight = true })[d.Name] then
-		check("stands gone", false, d:GetFullName())
-	end
+
+-- eggs: 6 per zone (2 of each size), on that zone's stretch of path, clear of gates and obstacles, half an avatar tall
+local nearParams = OverlapParams.new()
+local function eggHeight(body)
+	local mesh = body:FindFirstChildOfClass("SpecialMesh")
+	if mesh then return body.Size.Y * mesh.Scale.Y end
+	local model = body.Parent:IsA("Model") and body.Parent
+	local _, size = (model or body):GetBoundingBox()
+	return size.Y
 end
--- the mountain is biome soil with grass on every walkable top
-for k = 1, #Config.Worlds do
-	local wf = map.Mountain:FindFirstChild("World" .. k)
-	local theme = Config.Themes[k]
-	for _, d in ipairs(wf and wf:GetChildren() or {}) do
-		if d.Name == "Slope" or d.Name == "Plateau" then
-			check("grass " .. k, d.Color == theme.Grass, d:GetFullName())
-		elseif d.Name == "Base" or d.Name == "Fill" or d.Name == "PlateauBody" then
-			check("soil " .. k, d.Color == theme.Soil, d:GetFullName())
+for k = 1, NW do
+	local count, sizes = 0, {}
+	for _, egg in ipairs(CS:GetTagged("EggPedestal")) do
+		if egg:GetAttribute("World") ~= k then continue end
+		count += 1
+		local size = tostring(egg:GetAttribute("Size"))
+		sizes[size] = (sizes[size] or 0) + 1
+		local p = egg.Position
+		check("egg in zone " .. k, p.Z <= zoneStart(k) and p.Z >= zoneStart(k + 1), egg:GetFullName())
+		check("egg on path " .. k, math.abs(p.X - M.TrackX) <= hw - 3 and math.abs(p.Y - Util.TrackY(p.Z)) < 6, egg:GetFullName())
+		check("egg clear of gate " .. k, math.abs(p.Z - zoneStart(k)) >= 12 and math.abs(p.Z - zoneStart(k + 1)) >= 12, egg:GetFullName())
+		check("egg never blocks " .. k, not egg.CanCollide, egg:GetFullName())
+		check("egg has a prompt " .. k, egg:FindFirstChildOfClass("ProximityPrompt") ~= nil, egg:GetFullName())
+		for _, q in ipairs(workspace:GetPartBoundsInRadius(p, 4, nearParams)) do
+			if CS:HasTag(q, "Obstacle") then check("egg clear of obstacles " .. k, false, egg:GetFullName() .. " near " .. q:GetFullName()) end
+		end
+		if size == "Medium" then
+			local h = eggHeight(egg)
+			check("egg half an avatar " .. k, h >= 2.3 and h <= 2.9, ("%s is %.2f tall"):format(egg:GetFullName(), h))
 		end
 	end
+	check("eggs zone " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
 end
 
 -- the map is walled in: no baseplate, nothing outside the wall loop, and walls in every escape direction
 check("baseplate", workspace:FindFirstChild("Baseplate") == nil, "workspace.Baseplate still exists")
-local LOOP = { { -310, 196 }, { 310, 196 }, { 310, -70 }, { 95, -70 }, { 95, -1505 }, { -105, -1505 }, { -105, -70 }, { -310, -70 } }
+local LOOP = { { -310, 196 }, { 310, 196 }, { 310, -70 }, { 55, -70 }, { 55, -1505 }, { -55, -1505 }, { -55, -70 }, { -310, -70 } }
 local function inside(x, z)
 	local hit, j = false, #LOOP
 	for i = 1, #LOOP do
@@ -125,69 +166,68 @@ params.FilterDescendantsInstances = { wallFolder or Instance.new("Folder") }
 local function wallHit(origin, dir) return workspace:Raycast(origin, dir * 2000, params) end
 local X, Z = Vector3.xAxis, Vector3.zAxis
 local samples = {}
-for k = 1, #Config.Worlds do table.insert(samples, { Vector3.new(-25, k * M.WorldHeight + 5, Util.PlateauCenterZ(k)), { X, -X } }) end
-for _, z in ipairs({ -200, -600, -1000, -1400 }) do table.insert(samples, { Vector3.new(M.TrackX, Util.TrackY(z) + 5, z), { X, -X } }) end
-for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-250, 5, 150), Vector3.new(250, 5, 150) }) do table.insert(samples, { p, { X, -X, Z, -Z } }) end
+for k = 1, NW do
+	for _, z in ipairs({ Util.ZoneCenterZ(k), zoneStart(k) - 40 }) do
+		table.insert(samples, { Vector3.new(M.TrackX, Util.TrackY(z) + 5, z), { X, -X } })
+	end
+end
+for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-250, 5, 150), Vector3.new(250, 5, 150), Vector3.new(225, 5, 5) }) do table.insert(samples, { p, { X, -X, Z, -Z } }) end
 for _, s in ipairs(samples) do
 	for _, dir in ipairs(s[2]) do check("wall ray", wallHit(s[1], dir), tostring(s[1]) .. " toward " .. tostring(dir)) end
 end
--- from Sky Peak (y 300) the side and back walls must top out at >= 340 (40 above the highest walkable surface)
-local peak = Vector3.new(-25, 5 * M.WorldHeight + 5, Util.PlateauCenterZ(5))
+-- at the summit the side and back walls must top out >= 40 above where a player stands
+local summitZ = Util.TopZ + 20
+local stand = Util.TrackY(summitZ)
 for _, dir in ipairs({ -Z, X, -X }) do
-	local hit = wallHit(peak, dir)
+	local hit = wallHit(Vector3.new(M.TrackX, stand + 5, summitZ), dir)
 	local down = hit and workspace:Raycast(Vector3.new(hit.Position.X, 1000, hit.Position.Z) + dir * 3, Vector3.new(0, -1000, 0), params)
-	check("sky peak wall", down and down.Position.Y >= 340, tostring(dir) .. " top " .. tostring(down and math.floor(down.Position.Y)))
+	check("summit wall", down and down.Position.Y >= stand + 40, tostring(dir) .. " top " .. tostring(down and math.floor(down.Position.Y)))
 end
 
--- eggs: 6 per world (2 of each size), on their plateau, clear of the START ROLL pad, the showcase pads and anything solid
-local function flat(v) return Vector3.new(v.X, 0, v.Z).Magnitude end
-for k = 1, #Config.Worlds do
-	local plateau = map.Mountain:FindFirstChild("World" .. k) and map.Mountain["World" .. k]:FindFirstChild("Plateau")
-	local pad
-	for _, sp in ipairs(CS:GetTagged("StartPad")) do if sp:GetAttribute("World") == k then pad = sp end end
-	local showcase = stadium and stadium:FindFirstChild("World" .. k)
-	local count, sizes = 0, {}
-	for _, egg in ipairs(CS:GetTagged("EggPedestal")) do
-		if egg:GetAttribute("World") ~= k then continue end
-		count += 1
-		local size = tostring(egg:GetAttribute("Size"))
-		sizes[size] = (sizes[size] or 0) + 1
-		local p, r = egg.Position, egg.Size.X / 2
-		check("egg on plateau " .. k, plateau and math.abs(p.X - plateau.Position.X) <= plateau.Size.X / 2 - r
-			and math.abs(p.Z - plateau.Position.Z) <= plateau.Size.Z / 2 - r, egg:GetFullName())
-		check("egg vs start pad " .. k, pad and flat(p - pad.Position) >= 12, egg:GetFullName())
-		for _, d in ipairs(showcase and showcase:GetDescendants() or {}) do
-			if d.Name == "ItemPad" then check("egg vs showcase " .. k, flat(p - d.Position) >= 10, egg:GetFullName() .. " near " .. d:GetFullName()) end
-		end
-		for _, hit in ipairs(workspace:GetPartsInPart(egg)) do
-			check("egg overlap " .. k, not hit.CanCollide, egg:GetFullName() .. " inside " .. hit:GetFullName())
-		end
-	end
-	check("eggs world " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
+-- running arena: one treadmill and one shop kiosk per tier
+local tiers = {}
+for _, t in ipairs(Config.Treadmills) do tiers[t.Name] = { belt = 0, shop = 0 } end
+for _, b in ipairs(CS:GetTagged("Treadmill")) do
+	local t = tiers[b:GetAttribute("Tier") or ""]
+	check("treadmill tier", t ~= nil, b:GetFullName())
+	if t then t.belt += 1 end
 end
--- the single pedestal and its hero pad are gone
-for _, d in ipairs(map:GetDescendants()) do
-	check("pedestal gone", d.Name ~= "PedestalBase" and d.Name ~= "PedestalEgg", d:GetFullName())
-	if d.Name == "ItemPad" then
-		for k = 1, #Config.Worlds do
-			local old = Vector3.new(-45, k * M.WorldHeight, Util.PlateauCenterZ(k))
-			check("hero pad gone", (d.Position - old).Magnitude > 3, d:GetFullName())
-		end
-	end
+for _, s in ipairs(CS:GetTagged("TreadmillShop")) do
+	local t = tiers[s:GetAttribute("Tier") or ""]
+	check("treadmill shop", t ~= nil and s:FindFirstChildOfClass("ProximityPrompt") ~= nil, s:GetFullName())
+	if t then t.shop += 1 end
 end
+for name, t in pairs(tiers) do check("arena " .. name, t.belt == 1 and t.shop == 1, ("%d belts, %d shops"):format(t.belt, t.shop)) end
 
--- plots: 8 bases 72 apart, 30 spots over 3 floors, upper floors ready to show, an upgrade sign, smooth materials
+-- plots: 6 bases 46 apart, each 30 x 35 (a quarter of the old 60 x 70), 10 spots per floor in two columns of five
+-- running front to back, upper floors and their spots hidden until bought, an upgrade sign, no treadmills
 local plotList = workspace:FindFirstChild("Plots") and workspace.Plots:GetChildren() or {}
-check("plots", #plotList == 8, #plotList .. " plots")
+check("plots", #plotList == 6, #plotList .. " plots")
 local function px(plot) return plot.PrimaryPart and plot.PrimaryPart.Position.X or math.huge end
 table.sort(plotList, function(a, b) return px(a) < px(b) end)
 for i, plot in ipairs(plotList) do
-	if i > 1 then check("plot spacing", math.abs(px(plot) - px(plotList[i - 1]) - 72) < 0.01, plot.Name) end
+	local floor = plot.PrimaryPart
+	check("plot size", floor and math.abs(floor.Size.X - 30) < 0.01 and math.abs(floor.Size.Z - 35) < 0.01, plot.Name)
+	if i > 1 then check("plot spacing", math.abs(px(plot) - px(plotList[i - 1]) - 46) < 0.01, plot.Name) end
+	check("plot treadmills gone", plot:FindFirstChild("TreadmillSpots") == nil and plot:FindFirstChild("Treadmills") == nil, plot.Name)
+	local xs, zs = {}, {}
 	for n = 1, Config.Slots.Max do
 		local pad = plot:FindFirstChild("Slots") and plot.Slots:FindFirstChild(tostring(n))
-		check("plot slot floor", pad and pad:GetAttribute("Floor") == math.ceil(n / Config.Floors.SlotsPerFloor), plot.Name .. " slot " .. n)
+		local f = math.ceil(n / Config.Floors.SlotsPerFloor)
+		check("plot slot floor", pad and pad:GetAttribute("Floor") == f, plot.Name .. " slot " .. n)
 		-- unowned plots never refresh, so upper floors (and their spots) must start hidden
-		check("upper spot hidden", not pad or n <= Config.Floors.SlotsPerFloor or pad.Transparency == 1, plot.Name .. " slot " .. n)
+		check("upper spot hidden", not pad or f == 1 or pad.Transparency == 1, plot.Name .. " slot " .. n)
+		if pad then
+			xs[f] = xs[f] or {}; zs[f] = zs[f] or {}
+			xs[f][math.round(pad.Position.X * 10)] = true; zs[f][math.round(pad.Position.Z * 10)] = true
+			check("spot on plot", math.abs(pad.Position.X - floor.Position.X) <= 15 - 2.8 and math.abs(pad.Position.Z - floor.Position.Z) <= 17.5 - 2.8, pad:GetFullName())
+		end
+	end
+	for f = 1, Config.Floors.Max do
+		local nx, nz = 0, 0
+		for _ in pairs(xs[f] or {}) do nx += 1 end
+		for _ in pairs(zs[f] or {}) do nz += 1 end
+		check("spots two columns of five", nx == 2 and nz == 5, ("%s floor %d: %d columns x %d rows"):format(plot.Name, f, nx, nz))
 	end
 	for f = 2, Config.Floors.Max do
 		local fl = plot:FindFirstChild("Floors") and plot.Floors:FindFirstChild("Floor" .. f)
@@ -201,9 +241,6 @@ for i, plot in ipairs(plotList) do
 	end
 	local sign = plot:FindFirstChild("UpgradeSign")
 	check("upgrade sign", sign and CS:HasTag(sign, "PlotUpgrade") and sign:FindFirstChildOfClass("ProximityPrompt") and sign:FindFirstChild("Label", true), plot.Name)
-	for _, d in ipairs(plot:GetDescendants()) do
-		if d:IsA("BasePart") and not smooth[d.Material] then check("plot material", false, d:GetFullName() .. " is " .. d.Material.Name) end
-	end
 end
 
 return failure or "PASS"

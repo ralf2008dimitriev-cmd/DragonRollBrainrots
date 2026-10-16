@@ -1,4 +1,4 @@
--- Rolling: grab an egg, ride it down the track, take damage, hatch at the finish. All checks run here.
+-- Rolling: grab an egg anywhere on the path and ride it down from there, take damage, hatch at the finish.
 -- The egg and the rider are server-owned physics, so the client only sends steering input.
 local Players = game:GetService("Players")
 local CS = game:GetService("CollectionService")
@@ -13,7 +13,6 @@ local Data = require(script.Parent.Data)
 local Plots = require(script.Parent.Plots)
 
 local Rolling = {}
-local carrying = {} -- [player] = { World = world index, Size = egg size }
 local rolls = {}    -- [player] = roll state
 local rng = Random.new()
 
@@ -27,11 +26,15 @@ local E, D, M = Config.Egg, Config.Damage, Config.Map
 local rollingFolder = Instance.new("Folder")
 rollingFolder.Name = "Rolling"
 rollingFolder.Parent = workspace
-local spawnsFolder = workspace:WaitForChild("Map"):WaitForChild("Track"):WaitForChild("Spawns")
 
-PhysicsService:RegisterCollisionGroup("Riders")
+-- Riders (pinned on their egg) touch nothing; rolling eggs pass through players, and players pass through each other
+for _, g in ipairs({ "Riders", "Eggs", "Players" }) do PhysicsService:RegisterCollisionGroup(g) end
 PhysicsService:CollisionGroupSetCollidable("Riders", "Default", false)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Riders", false)
+PhysicsService:CollisionGroupSetCollidable("Riders", "Eggs", false)
+PhysicsService:CollisionGroupSetCollidable("Riders", "Players", false)
+PhysicsService:CollisionGroupSetCollidable("Eggs", "Players", false)
+PhysicsService:CollisionGroupSetCollidable("Players", "Players", false)
 
 ---------------------------------------------------------------- damage math (pure, self-tested)
 function Rolling.DamageFor(impactSpeed, isWall)
@@ -70,20 +73,6 @@ local function say(player, text, color)
 	toast:FireClient(player, text, color)
 end
 
-local function eggMesh(part)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere; mesh.Scale = Vector3.new(1, 1.3, 1); mesh.Parent = part
-end
-
-local function clearHeldEgg(player)
-	carrying[player] = nil
-	player:SetAttribute("CarryingEgg", nil)
-	player:SetAttribute("CarryingSize", nil)
-	local char = player.Character
-	local held = char and char:FindFirstChild("HeldEgg")
-	if held then held:Destroy() end
-end
-
 local function weldTo(a, b)
 	local w = Instance.new("WeldConstraint"); w.Part0 = a; w.Part1 = b; w.Parent = b
 end
@@ -109,30 +98,6 @@ local function addCracks(ball, stage)
 			seg.Parent = ball
 		end
 	end
-end
-
----------------------------------------------------------------- pickup
-local function pickup(player, world, size)
-	local data = Data.Get(player)
-	local def = Config.Worlds[world]
-	size = Config.EggSizes[size] and size or "Medium"
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not (data and def and root) or rolls[player] then return end
-	if carrying[player] then return say(player, "You're already carrying an egg!") end
-	if data.Speed < def.MinSpeed then return say(player, "Need " .. def.MinSpeed .. " Speed for this egg!", Color3.fromRGB(255, 90, 90)) end
-	if #data.Brainrots >= data.Slots then return say(player, "Your base is full! Sell a brainrot or buy a slot.", Color3.fromRGB(255, 90, 90)) end
-	carrying[player] = { World = world, Size = size }
-	player:SetAttribute("CarryingSize", size) -- before CarryingEgg so the HUD hint reads both
-	player:SetAttribute("CarryingEgg", world)
-	local held = Instance.new("Part")
-	held.Name = "HeldEgg"; held.Size = Vector3.one * 3 * Config.EggSizes[size].Scale; held.Color = def.EggColor; held.Material = Enum.Material.SmoothPlastic
-	held.CanCollide = false; held.CanTouch = false; held.CanQuery = false; held.Massless = true
-	eggMesh(held)
-	held.CFrame = root.CFrame * CFrame.new(0, 7, 0)
-	weldTo(root, held)
-	held.Parent = char
-	say(player, "Got a " .. size .. " " .. def.Egg .. "! Step on START ROLL 🥚", def.EggColor)
 end
 
 ---------------------------------------------------------------- roll lifecycle
@@ -231,21 +196,20 @@ local function onTouched(player, s, part)
 	if s.hp <= 0 then shatter(player, s, "broke") end
 end
 
-local function startRoll(player, world)
+-- the ball appears 1 stud above the path where the egg lay (kept off the side walls) and rolls down from there
+local function startRoll(player, world, size, at)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local spawnPart = spawnsFolder:FindFirstChild("World" .. world)
-	if not (root and hum and hum.Health > 0 and spawnPart) or rolls[player] then return end
-	local size = carrying[player] and carrying[player].Size or "Medium"
+	if not (root and hum and hum.Health > 0) or rolls[player] then return end
 	local R = Util.EggBallSize(size) / 2
-	clearHeldEgg(player)
+	local x = math.clamp(at.X, M.TrackX - M.TrackWidth / 2 + R + 1, M.TrackX + M.TrackWidth / 2 - R - 1)
 
 	local def = Config.Worlds[world]
 	local ball = Instance.new("Part")
 	ball.Name = player.Name .. "_Egg"; ball.Shape = Enum.PartType.Ball; ball.Size = Vector3.one * R * 2
-	-- spawns sit 1 stud above a default egg; keep that gap for every size
-	ball.CFrame = spawnPart.CFrame * CFrame.new(0, R - E.BallSize / 2, 0); ball.Color = def.EggColor; ball.Material = Enum.Material.SmoothPlastic
+	ball.CFrame = Util.TrackFrame(x, at.Z) * CFrame.new(0, R + 1, 0); ball.Color = def.EggColor; ball.Material = Enum.Material.SmoothPlastic
+	ball.CollisionGroup = "Eggs"
 	ball.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.5, 0.15, 1, 1)
 	ball.TopSurface = Enum.SurfaceType.Smooth; ball.BottomSurface = Enum.SurfaceType.Smooth
 	ball.Anchored = true
@@ -298,6 +262,7 @@ local function startRoll(player, world)
 		if typeof(x) == "RBXScriptConnection" then s.trash[i] = { Destroy = function() x:Disconnect() end } end
 	end
 
+	say(player, ("%s %s! +%d%% luck 🥚"):format(size, def.Egg, math.round(Util.EggLuck(size) * 100)), def.EggColor)
 	rollStart:FireClient(player, ball, world, Config.Countdown)
 	task.delay(Config.Countdown + 0.3, function()
 		if rolls[player] ~= s or s.done then return end
@@ -358,9 +323,24 @@ local function onJump(player)
 	s.ball.AssemblyLinearVelocity += Vector3.new(0, E.JumpVelocity, 0)
 end
 
+---------------------------------------------------------------- grabbing an egg starts the roll
+-- `at` is where the egg lies; without one (dev hook) the roll starts mid-zone
+function Rolling.Pickup(player, world, size, at)
+	local data = Data.Get(player)
+	local def = Config.Worlds[world]
+	size = Config.EggSizes[size] and size or "Medium"
+	if not (data and def) or rolls[player] then return end
+	if data.Speed < def.MinSpeed then return say(player, "Need " .. def.MinSpeed .. " Speed for this egg!", Color3.fromRGB(255, 90, 90)) end
+	if #data.Brainrots >= data.Slots then return say(player, "Your base is full! Sell a brainrot or upgrade your plot.", Color3.fromRGB(255, 90, 90)) end
+	startRoll(player, world, size, at or Vector3.new(M.TrackX, 0, Util.ZoneCenterZ(world)))
+end
+
+-- what an egg's prompt does
+function Rolling.Grab(player, egg)
+	Rolling.Pickup(player, egg:GetAttribute("World"), egg:GetAttribute("Size"), egg.Position)
+end
+
 function Rolling.IsRolling(player) return rolls[player] ~= nil end
-Rolling.Pickup = pickup
-Rolling.StartRoll = startRoll
 function Rolling.State(player) return rolls[player] end
 
 function Rolling.Start()
@@ -371,40 +351,26 @@ function Rolling.Start()
 	local function bindPedestal(egg)
 		local prompt = egg:FindFirstChildOfClass("ProximityPrompt")
 		if prompt then
-			prompt.Triggered:Connect(function(player) pickup(player, egg:GetAttribute("World"), egg:GetAttribute("Size")) end)
+			prompt.Triggered:Connect(function(player) Rolling.Grab(player, egg) end)
 		end
 	end
 	for _, e in ipairs(CS:GetTagged("EggPedestal")) do bindPedestal(e) end
 	CS:GetInstanceAddedSignal("EggPedestal"):Connect(bindPedestal)
 
-	local function bindPad(pad)
-		pad.Touched:Connect(function(hit)
-			local char = hit.Parent
-			local player = Players:GetPlayerFromCharacter(char) or (char and Players:GetPlayerFromCharacter(char.Parent))
-			if not player or rolls[player] then return end
-			local world = pad:GetAttribute("World")
-			local egg = carrying[player]
-			if not egg then return say(player, "Grab an egg first!") end
-			if egg.World ~= world then
-				return say(player, "Use the START ROLL pad in " .. Config.Worlds[egg.World].Name .. "!", Color3.fromRGB(255, 200, 80))
-			end
-			startRoll(player, world)
-		end)
+	-- every character walks in the Players collision group (startRoll moves riders to Riders)
+	local function onCharacter(char)
+		local function join(d) if d:IsA("BasePart") then d.CollisionGroup = "Players" end end
+		for _, d in ipairs(char:GetDescendants()) do join(d) end
+		char.DescendantAdded:Connect(join)
 	end
-	for _, p in ipairs(CS:GetTagged("StartPad")) do bindPad(p) end
-	CS:GetInstanceAddedSignal("StartPad"):Connect(bindPad)
-
 	local function onPlayer(player)
-		player.CharacterAdded:Connect(function(char)
-			clearHeldEgg(player)
-			char:WaitForChild("Humanoid").Died:Connect(function() clearHeldEgg(player) end)
-		end)
+		if player.Character then onCharacter(player.Character) end
+		player.CharacterAdded:Connect(onCharacter)
 	end
 	Players.PlayerAdded:Connect(onPlayer)
 	for _, p in ipairs(Players:GetPlayers()) do onPlayer(p) end
 	Players.PlayerRemoving:Connect(function(p)
 		cleanup(p, false)
-		carrying[p] = nil
 		lastToast[p] = nil
 	end)
 end

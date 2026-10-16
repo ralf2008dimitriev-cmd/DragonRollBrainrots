@@ -4,7 +4,7 @@ Usage: playtest.py build/checks/a.luau [more.luau ...]
 Each check is a server snippet that must not yield (the bridge re-runs a call about every 0.5 s until it answers,
 so a yielding snippet runs several times at once). It returns "PASS ...", "FAIL ..." or "WAIT ...": WAIT means
 "not ready yet" and the same file runs again 1 s later, up to 60 times (for checks that poll background work).
-Starts a playtest, waits for one player, runs the checks 3 s apart, ends the test. Exits 1 if any check fails."""
+Starts a playtest, waits for one player, runs the checks 3 s apart, ends the test. Exits 1 unless every check returns PASS."""
 import json, pathlib, sys, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from push import call, luau
@@ -44,7 +44,7 @@ def main(files):
             else:
                 v = "FAIL still waiting: " + v
             print(f"{pathlib.Path(f).name}: {v}")
-            failed = failed or v.startswith("FAIL")
+            failed = failed or not v.startswith("PASS")  # anything else (nil, a stray string) is a failure too
         return 1 if failed else 0
     finally:
         try:

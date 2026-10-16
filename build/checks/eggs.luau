@@ -1,12 +1,18 @@
--- Eggs: a carried Large egg is remembered by size and rolls as a 13-stud ball.
+-- Eggs: grabbing a real egg (the same call its prompt makes) starts the roll right where it lies, as a ball sized
+-- by the egg: a Large egg rolls as a 13-stud ball.
 local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
 if not (p:GetAttribute("Plot") and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) then return "WAIT player loading" end
-hook:Invoke("pickup", p, 1, "Large")
-if p:GetAttribute("CarryingSize") ~= "Large" then return "FAIL CarryingSize: " .. tostring(p:GetAttribute("CarryingSize")) end
-hook:Invoke("roll", p, 1)
+if hook:Invoke("state", p) then return "WAIT player is rolling" end
+local egg
+for _, e in ipairs(game:GetService("CollectionService"):GetTagged("EggPedestal")) do
+	if e:GetAttribute("World") == 1 and e:GetAttribute("Size") == "Large" then egg = e; break end
+end
+if not egg then return "FAIL no Large egg in world 1" end
+hook:Invoke("grab", p, egg)
 local ball = workspace:FindFirstChild("Rolling") and workspace.Rolling:FindFirstChild(p.Name .. "_Egg")
-if not ball then return "FAIL no rolling egg" end
+if not ball then return "FAIL grabbing the egg did not start a roll" end
 if ball.Size.X ~= 13 then return "FAIL ball size: " .. ball.Size.X end
-if p:GetAttribute("CarryingSize") ~= nil then return "FAIL CarryingSize kept after roll" end
-return "PASS Large egg rolls as a 13-stud ball"
+local d = Vector3.new(ball.Position.X - egg.Position.X, 0, ball.Position.Z - egg.Position.Z).Magnitude
+if d > 8 then return ("FAIL roll started %.1f studs from the egg"):format(d) end
+return "PASS grabbing a Large egg starts a 13-stud roll where it lies"

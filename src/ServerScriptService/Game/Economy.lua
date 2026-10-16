@@ -1,4 +1,4 @@
--- Economy: income every second, treadmill speed gain, and the shop (treadmills, plot floors, selling).
+-- Economy: income every second, Speed training in the Running Arena, and the shop (treadmills, plot floors, selling).
 local Players = game:GetService("Players")
 local CS = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
@@ -16,18 +16,41 @@ for _, t in ipairs(Config.Treadmills) do treadmillDef[t.Name] = t end
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
+local streak = {} -- [player] = seconds of non-stop running on a treadmill they own
+local nagged = {} -- [player] = os.clock() of the last "buy it first" toast
 
--- Speed/s from the treadmill this player is standing on (only their own treadmills count)
-local function treadmillRate(player)
+-- the arena treadmill this player is running on: its Speed/s if they own that tier, else 0 (plus the tier name)
+local function treadmillRate(player, data)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root then return 0 end
 	rayParams.FilterDescendantsInstances = CS:GetTagged("Treadmill")
 	local hit = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), rayParams)
-	if hit and hit.Instance:GetAttribute("Owner") == player.UserId then
-		return hit.Instance:GetAttribute("SpeedPerSecond") or 0
+	local tier = hit and hit.Instance:GetAttribute("Tier")
+	local def = tier and treadmillDef[tier]
+	if not def then return 0 end
+	return data.Treadmills[tier] and def.SpeedPerSecond or 0, tier
+end
+
+local function train(player, data, dt)
+	local rate, tier = treadmillRate(player, data)
+	if rate > 0 then
+		streak[player] = (streak[player] or 0) + dt
+		local mult = 1 + math.min(1, streak[player] / Config.TrainStreakSeconds)
+		data.Speed += rate * mult * dt
+		player:SetAttribute("OnTreadmill", rate)
+		player:SetAttribute("TrainMult", math.floor(mult * 10) / 10)
+		return
 	end
-	return 0
+	streak[player] = nil
+	if player:GetAttribute("OnTreadmill") then
+		player:SetAttribute("OnTreadmill", nil)
+		player:SetAttribute("TrainMult", nil)
+	end
+	if tier and os.clock() - (nagged[player] or 0) > 4 then
+		nagged[player] = os.clock()
+		toast:FireClient(player, "Buy the " .. tier .. " at its shop to train on it!", Color3.fromRGB(255, 200, 80))
+	end
 end
 
 local function tick(dt)
@@ -35,29 +58,22 @@ local function tick(dt)
 		local data = Data.Get(player)
 		if data then
 			data.Money += Util.TotalIncome(data.Brainrots) * dt
-			local rate = treadmillRate(player)
-			if rate > 0 then
-				data.Speed += rate * dt
-				player:SetAttribute("OnTreadmill", rate)
-			elseif player:GetAttribute("OnTreadmill") then
-				player:SetAttribute("OnTreadmill", nil)
-			end
+			train(player, data, dt)
 			Data.Sync(player)
 		end
 	end
 end
 
-local function buyTreadmill(player, name)
+function Economy.BuyTreadmill(player, name)
 	local data = Data.Get(player)
 	local def = type(name) == "string" and treadmillDef[name]
 	if not (data and def) then return false, "Unknown treadmill" end
-	if data.Treadmills[name] then return false, "You already own this" end
+	if data.Treadmills[name] then return false, "You already own this — hop on and run!" end
 	if data.Money < def.Price then return false, "Not enough money" end
 	data.Money -= def.Price
 	data.Treadmills[name] = true
-	Plots.Refresh(player)
 	Data.Sync(player)
-	return true, def.Name .. " placed on your base!"
+	return true, def.Name .. " unlocked! Run on it in the Running Arena 🏃"
 end
 
 function Economy.BuyFloor(player)
@@ -103,7 +119,21 @@ local function sell(player, id)
 end
 
 function Economy.Start()
-	Net.Func("BuyTreadmill").OnServerInvoke = buyTreadmill
+	Net.Func("BuyTreadmill").OnServerInvoke = Economy.BuyTreadmill
+	-- arena belts push toward +Z (back to the kiosks), so you have to keep running to stay on
+	for _, belt in ipairs(CS:GetTagged("Treadmill")) do belt.AssemblyLinearVelocity = Vector3.new(0, 0, Config.TreadmillBeltSpeed) end
+	local function bindKiosk(counter)
+		local prompt = counter:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			prompt.Triggered:Connect(function(player)
+				local ok, msg = Economy.BuyTreadmill(player, counter:GetAttribute("Tier"))
+				toast:FireClient(player, msg, ok and Color3.fromRGB(110, 255, 110) or Color3.fromRGB(255, 90, 90))
+			end)
+		end
+	end
+	for _, k in ipairs(CS:GetTagged("TreadmillShop")) do bindKiosk(k) end
+	CS:GetInstanceAddedSignal("TreadmillShop"):Connect(bindKiosk)
+	Players.PlayerRemoving:Connect(function(p) streak[p] = nil; nagged[p] = nil end)
 	Net.Func("BuyFloor").OnServerInvoke = Economy.BuyFloor
 	local function bindSign(sign)
 		local prompt = sign:FindFirstChildOfClass("ProximityPrompt")

@@ -1,7 +1,6 @@
--- Movement: sprint + stamina, walk speed from the Speed stat, speed gates, and idle animation for brainrots on bases.
+-- Movement: walk speed from the Speed stat, speed gates, and idle animation for brainrots on bases.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local CAS = game:GetService("ContextActionService")
 local CS = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
@@ -9,49 +8,19 @@ local UI = require(script.Parent:WaitForChild("UIKit"))
 
 local player = Players.LocalPlayer
 local C = UI.Colors
-local ST = Config.Stamina
 
----------------------------------------------------------------- stamina bar
-local barBack = UI.Round(UI.new("Frame", { BackgroundColor3 = C.Panel, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -24),
-	Size = UDim2.fromOffset(340, 26), Parent = UI.Gui }), 13)
-UI.Stroke(barBack, Color3.new(0, 0, 0), 2)
-local barFill = UI.Round(UI.new("Frame", { BackgroundColor3 = Color3.fromRGB(255, 210, 60), Size = UDim2.fromScale(1, 1), Parent = barBack }), 13)
-local barText = UI.Label({ Text = "STAMINA", Size = UDim2.new(1, 0, 1, -6), Position = UDim2.fromOffset(0, 3), ZIndex = 2, Parent = barBack })
-
-local stamina = ST.Max
-local wantSprint, exhausted = false, false
-
-CAS:BindAction("Sprint", function(_, state)
-	if state == Enum.UserInputState.Begin then wantSprint = true
-	elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then wantSprint = false end
-	return Enum.ContextActionResult.Pass
-end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL3)
-CAS:SetTitle("Sprint", "Sprint")
-CAS:SetPosition("Sprint", UDim2.new(1, -170, 1, -90))
-
-RunService.RenderStepped:Connect(function(dt)
+---------------------------------------------------------------- walk speed (no sprint: running is the arena minigame)
+local function applyWalkSpeed()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.PlatformStand then
-		barBack.Visible = false
-		return
-	end
-	barBack.Visible = true
-	local moving = hum.MoveDirection.Magnitude > 0.1
-	local sprinting = wantSprint and moving and not exhausted and stamina > 0
-	if sprinting then
-		stamina = math.max(0, stamina - ST.DrainPerSecond * dt)
-		if stamina <= 0 then exhausted = true end
-	else
-		stamina = math.min(ST.Max, stamina + ST.RegenPerSecond * dt)
-		if exhausted and stamina >= ST.MinToSprint then exhausted = false end
-	end
-	local base = player:GetAttribute("WalkSpeed") or Config.Movement.BaseWalkSpeed
-	hum.WalkSpeed = base * (sprinting and Config.Movement.SprintMultiplier or 1)
-	barFill.Size = UDim2.fromScale(stamina / ST.Max, 1)
-	barFill.BackgroundColor3 = exhausted and C.Red or (sprinting and Color3.fromRGB(255, 150, 40) or Color3.fromRGB(255, 210, 60))
-	barText.Text = exhausted and "TIRED..." or (sprinting and "SPRINTING!" or "STAMINA  (hold Shift)")
+	if hum then hum.WalkSpeed = player:GetAttribute("WalkSpeed") or Config.Movement.BaseWalkSpeed end
+end
+player:GetAttributeChangedSignal("WalkSpeed"):Connect(applyWalkSpeed)
+player.CharacterAdded:Connect(function(char)
+	char:WaitForChild("Humanoid")
+	applyWalkSpeed()
 end)
+applyWalkSpeed()
 
 ---------------------------------------------------------------- speed gates (collision is local, so only you pass)
 local function refreshGates()

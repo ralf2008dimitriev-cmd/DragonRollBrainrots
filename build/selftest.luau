@@ -47,7 +47,9 @@ assert(worst == Config.Pity.Threshold, "worst miss streak " .. worst)
 
 assert(Util.TrackY(Config.Map.FootZ) == 0 and math.abs(Util.TrackY(Util.TopZ) - Util.TopY) < 1e-6, "track ends")
 for k = 1, #Config.Worlds do
-	assert(Util.WorldAt(Vector3.new(-25, k * Config.Map.WorldHeight + 3, Util.PlateauCenterZ(k))) == k, "WorldAt plateau " .. k)
+	local z = Util.ZoneCenterZ(k)
+	assert(Util.WorldAt(Vector3.new(0, Util.TrackY(z) + 3, z)) == k, "WorldAt zone " .. k)
+	assert(math.abs(Util.TrackY(Config.Map.FootZ - k * Config.Map.ZoneLength) - k * Config.Map.WorldHeight) < 1e-6, "zone " .. k .. " ends one world higher")
 end
 assert(Util.WorldAt(Vector3.new(0, 3, 85)) == 0, "WorldAt hub")
 -- plot floors: prices, and old slot counts round up to the floors that hold them

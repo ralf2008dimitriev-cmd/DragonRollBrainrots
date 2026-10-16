@@ -1,4 +1,4 @@
--- Plot walk: with 3 floors built, the player walks from the ground up ramp 2 onto floor 2, then up ramp 3 onto floor 3.
+-- Plot walk: with 3 floors built, the player walks from the spawn up ramp 2 onto floor 2, then up ramp 3 onto floor 3.
 -- The walk runs in the background (checks must not yield); this check WAITs until it reports.
 local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
@@ -15,16 +15,16 @@ end
 -- legs: target (X from the plot centre, Z from the plot front), then the root height range that proves which level
 -- we are on; each leg must also end within 2.5 studs of its target
 local LEGS = {
-	{ "landing 2", 26.5, 44, 17, 23 },
-	{ "floor 2", 12, 46, 17, 23 },
-	{ "landing 2, back from floor 2", 26.5, 44.5, 17, 23 }, -- ramp 3 starts at Z 44, flush with landing 2
-	{ "landing 3", 26.5, 64, 33, 39 },
-	{ "floor 3", 12, 64, 33, 39 },
+	{ "landing 2", 12, 31, 16.5, 21 },               -- up ramp 2 on the right strip
+	{ "floor 2", 3, 31, 16.5, 21 },                  -- one step left onto the deck
+	{ "landing at the foot of ramp 3", -12, 32, 16.5, 21 },
+	{ "landing 3", -12, 5, 30.5, 35 },               -- up ramp 3 toward the front
+	{ "floor 3", -3, 5, 30.5, 35 },
 }
 hook:Invoke("setfloors", p, 3)
 local cx, z0 = plot.PrimaryPart.Position.X, plot.PrimaryPart.Position.Z - plot.PrimaryPart.Size.Z / 2
 local hum, root = char.Humanoid, char.HumanoidRootPart
-root.CFrame = CFrame.new(cx + 26.5, 5, z0 + 12)
+root.CFrame = CFrame.new(cx + 12, 5, z0 + 4)
 p:SetAttribute("PlotWalk", "WAIT walking")
 task.spawn(function()
 	task.wait(1) -- land after the teleport
