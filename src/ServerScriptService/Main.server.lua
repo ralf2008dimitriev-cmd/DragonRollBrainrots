@@ -19,6 +19,14 @@ Data.Loaded.Event:Connect(function(player)
 end)
 Players.PlayerRemoving:Connect(Plots.Release)
 
+-- flying (Fly.client.lua) is for the place's owner, and for whoever tests in Studio; everyone else walks the gates
+local function grantFly(player)
+	local owner = game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId
+	if owner or game:GetService("RunService"):IsStudio() then player:SetAttribute("CanFly", true) end
+end
+Players.PlayerAdded:Connect(grantFly)
+for _, p in ipairs(Players:GetPlayers()) do grantFly(p) end
+
 Data.Start()
 Economy.Start()
 Mutations.Start()
@@ -28,6 +36,7 @@ Obstacles.Start()
 -- Studio-only test hook (ServerStorage.DevHook) so playtests can be driven from the command bar. Never exists live.
 if game:GetService("RunService"):IsStudio() then
 	local Config = require(game:GetService("ReplicatedStorage").Config)
+	local devFly = require(game:GetService("ReplicatedStorage").Net).Event("DevFly")
 	local hook = Instance.new("BindableFunction")
 	hook.Name = "DevHook"
 	hook.OnInvoke = function(cmd, player, ...)
@@ -39,6 +48,7 @@ if game:GetService("RunService"):IsStudio() then
 		elseif cmd == "pickup" or cmd == "roll" then Rolling.Pickup(player, ...)
 		elseif cmd == "grab" then Rolling.Grab(player, ...)
 		elseif cmd == "endroll" then Rolling.End(player)
+		elseif cmd == "fly" then devFly:FireClient(player, ...) -- (on, climbing): Fly.client.lua without a keyboard
 		elseif cmd == "buytreadmill" then return Economy.BuyTreadmill(player, ...)
 		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
 		elseif cmd == "setfloors" then

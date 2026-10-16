@@ -18,12 +18,14 @@ p:SetAttribute("TrainCheck", "WAIT training")
 local hum, root = char.Humanoid, char.HumanoidRootPart
 task.spawn(function()
 	local function speed() return hook:Invoke("give", p, 0).Speed end
+	local best = 0 -- highest streak multiplier seen while running (one read at the end can catch a stumble)
 	local function run(seconds) -- stand on the back of the belt and keep running at the console
 		root.CFrame = belt.CFrame * CFrame.new(0, 3.5, 3)
 		local t = os.clock()
 		while os.clock() - t < seconds do
 			hum:MoveTo((belt.CFrame * CFrame.new(0, 0, -12)).Position)
 			task.wait(0.3)
+			best = math.max(best, p:GetAttribute("TrainMult") or 0)
 		end
 	end
 	local s0 = speed()
@@ -35,9 +37,8 @@ task.spawn(function()
 	if not ok then return p:SetAttribute("TrainCheck", "FAIL buy: " .. tostring(msg)) end
 	run(6)
 	local s2 = speed()
-	local mult = p:GetAttribute("TrainMult")
 	if s2 - s1 < 4 then return p:SetAttribute("TrainCheck", ("FAIL only %.2f Speed in 6 s of running"):format(s2 - s1)) end
-	if not (mult and mult > 1) then return p:SetAttribute("TrainCheck", "FAIL streak never grew: " .. tostring(mult)) end
-	p:SetAttribute("TrainCheck", ("PASS +%.1f Speed in 6 s (streak x%.1f), nothing before buying"):format(s2 - s1, mult))
+	if best <= 1 then return p:SetAttribute("TrainCheck", "FAIL streak never grew: best x" .. best) end
+	p:SetAttribute("TrainCheck", ("PASS +%.1f Speed in 6 s (streak reached x%.1f), nothing before buying"):format(s2 - s1, best))
 end)
 return "WAIT training started"
