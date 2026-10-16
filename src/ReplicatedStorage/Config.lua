@@ -142,6 +142,14 @@ Config.Egg = {
 	HatchSeconds = 5,         -- hatch animation length before respawn
 }
 
+-- egg sizes found around each area: bigger eggs are luckier but roll as a bigger, harder-to-steer ball
+Config.EggSizes = {
+	Small  = { Scale = 0.8,  BallSize = 8,  Luck = 0 },
+	Medium = { Scale = 1,    BallSize = 10, Luck = 0.10 },
+	Large  = { Scale = 1.35, BallSize = 13, Luck = 0.25 },
+}
+Config.EggSizeOrder = { "Small", "Medium", "Large" }
+
 Config.Damage = {
 	MinImpactSpeed = 8,       -- below this, no damage
 	MaxImpactSpeed = 120,     -- at or above this, max damage

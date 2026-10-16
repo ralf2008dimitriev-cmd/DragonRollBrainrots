@@ -70,5 +70,11 @@ end
 assert(Config.HubMood.Contrast <= 0.10 and Config.HubMood.Saturation >= 0.15, "hub mood")
 assert(Config.Themes[4].Mood.ClockTime == 16.4, "volcano clock")
 
+-- egg sizes: bigger eggs are luckier and roll as a bigger ball; unknown sizes fall back to today's egg
+assert(Util.EggLuck("Small") == 0 and Util.EggLuck("Medium") == 0.10 and Util.EggLuck("Large") == 0.25, "egg luck")
+assert(Util.EggLuck(nil) == 0, "egg luck nil")
+assert(Util.EggBallSize("Large") == 13 and Util.EggBallSize("Medium") == Config.Egg.BallSize, "egg ball size")
+assert(Util.EggBallSize("Huge") == 10, "egg ball size unknown")
+
 table.insert(out, "PASS")
 return table.concat(out, "\n")

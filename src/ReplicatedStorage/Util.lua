@@ -32,6 +32,18 @@ function Util.SlotPrice(slots)
 	return math.floor(Config.Slots.BasePrice * Config.Slots.PriceGrowth ^ (slots - Config.Slots.Start))
 end
 
+-- bonus hatch luck of an egg size; 0 for nil or an unknown size
+function Util.EggLuck(size)
+	local s = size and Config.EggSizes[size]
+	return s and s.Luck or 0
+end
+
+-- rolling-ball diameter of an egg size; today's egg for nil or an unknown size
+function Util.EggBallSize(size)
+	local s = size and Config.EggSizes[size]
+	return s and s.BallSize or Config.Egg.BallSize
+end
+
 function Util.WalkSpeed(speed)
 	local mv = Config.Movement
 	return math.min(mv.MaxWalkSpeed, mv.BaseWalkSpeed + speed * mv.WalkSpeedPerSpeed)
