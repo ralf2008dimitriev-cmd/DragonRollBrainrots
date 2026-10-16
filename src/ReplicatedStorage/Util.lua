@@ -28,8 +28,12 @@ function Util.TotalIncome(brainrots)
 	return total
 end
 
-function Util.SlotPrice(slots)
-	return math.floor(Config.Slots.BasePrice * Config.Slots.PriceGrowth ^ (slots - Config.Slots.Start))
+-- price of building floor n (nil for floor 1 or past the top)
+function Util.FloorPrice(floor) return Config.Floors.Price[floor] end
+
+-- floors a save needs to hold its slots (old saves bought slots one by one)
+function Util.FloorsForSlots(slots)
+	return math.clamp(math.ceil((slots or Config.Floors.SlotsPerFloor) / Config.Floors.SlotsPerFloor), 1, Config.Floors.Max)
 end
 
 -- bonus hatch luck of an egg size; 0 for nil or an unknown size

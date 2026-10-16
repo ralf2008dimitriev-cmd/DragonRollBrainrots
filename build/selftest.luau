@@ -50,7 +50,13 @@ for k = 1, #Config.Worlds do
 	assert(Util.WorldAt(Vector3.new(-25, k * Config.Map.WorldHeight + 3, Util.PlateauCenterZ(k))) == k, "WorldAt plateau " .. k)
 end
 assert(Util.WorldAt(Vector3.new(0, 3, 85)) == 0, "WorldAt hub")
-assert(Util.SlotPrice(Config.Slots.Start) == Config.Slots.BasePrice, "slot price")
+-- plot floors: prices, and old slot counts round up to the floors that hold them
+assert(Util.FloorPrice(2) == 500000 and Util.FloorPrice(3) == 30000000 and Util.FloorPrice(4) == nil, "floor price")
+for slots, floors in pairs({ [10] = 1, [11] = 2, [13] = 2, [20] = 2, [21] = 3, [30] = 3 }) do
+	assert(Util.FloorsForSlots(slots) == floors, ("FloorsForSlots(%d) = %s"):format(slots, tostring(Util.FloorsForSlots(slots))))
+end
+assert(Util.FloorsForSlots(nil) == 1, "FloorsForSlots(nil)")
+assert(Config.Floors.Max * Config.Floors.SlotsPerFloor == Config.Slots.Max, "floors hold every slot")
 assert(Util.Income({ Name = "Imperatore Lasagnone", Mutation = "Celestial" }) == 2500 * 12, "income")
 assert(Util.Format(1234567) == "1.23M" and Util.Format(999) == "999", "format " .. Util.Format(1234567))
 assert(#RS.Brainrots:GetChildren() == #Config.Brainrots, "brainrot models missing")

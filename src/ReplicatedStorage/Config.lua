@@ -176,9 +176,10 @@ Config.IncomeTick = 1         -- seconds between payouts
 Config.Slots = {
 	Start = 10,
 	Max = 30,
-	BasePrice = 5000,
-	PriceGrowth = 1.5,        -- price = BasePrice * PriceGrowth ^ (slots bought so far)
 }
+
+-- plots grow upward: every floor adds 10 brainrot spots
+Config.Floors = { SlotsPerFloor = 10, Max = 3, Price = { [2] = 500000, [3] = 30000000 } }
 
 Config.SellValueSeconds = 60  -- selling gives 60 seconds of that brainrot's income
 
