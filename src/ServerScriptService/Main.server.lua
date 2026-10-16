@@ -37,6 +37,12 @@ if game:GetService("RunService"):IsStudio() then
 			Data.Sync(player)
 		elseif cmd == "pickup" then Rolling.Pickup(player, ...)
 		elseif cmd == "roll" then Rolling.StartRoll(player, ...)
+		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
+		elseif cmd == "signupgrade" then Economy.UpgradeFromSign(player, workspace.Plots:FindFirstChild((...)))
+		elseif cmd == "reconcile" then return Data.Reconcile(...)
+		elseif cmd == "addbrainrot" then
+			table.insert(data.Brainrots, { Id = Data.NewId(data), Name = (...) })
+			Plots.Refresh(player); Data.Sync(player)
 		elseif cmd == "state" then
 			local s = Rolling.State(player)
 			return s and { hp = s.hp, active = s.active, pos = s.ball and s.ball.Position, vel = s.ball and s.ball.AssemblyLinearVelocity }, data

@@ -25,7 +25,8 @@ local function default()
 		Speed = Config.Movement.StartSpeed,
 		Brainrots = {},      -- { {Id = "b1", Name = "...", Mutation = "Gold" | nil} }
 		Treadmills = {},     -- { ["Wooden Treadmill"] = true }
-		Slots = Config.Slots.Start,
+		Slots = Config.Slots.Start, -- always Floors * Config.Floors.SlotsPerFloor
+		Floors = 1,
 		Pity = 0,
 		NextId = 1,
 	}
@@ -33,6 +34,8 @@ end
 
 -- fill in any fields added to default() after the profile was first saved
 local function reconcile(data)
+	-- saves from before floors bought slots one by one: round up to the floors that hold them
+	if data.Floors == nil then data.Floors = Util.FloorsForSlots(data.Slots) end
 	for k, v in pairs(default()) do
 		if data[k] == nil then data[k] = v end
 	end
@@ -40,8 +43,10 @@ local function reconcile(data)
 	for _, entry in ipairs(data.Brainrots) do
 		entry.Name = Config.RenamedBrainrots[entry.Name] or entry.Name
 	end
+	data.Slots = data.Floors * Config.Floors.SlotsPerFloor
 	return data
 end
+Data.Reconcile = reconcile
 
 local function withRetries(fn)
 	local ok, result
@@ -80,6 +85,7 @@ function Data.Sync(player)
 		Brainrots = data.Brainrots,
 		Treadmills = data.Treadmills,
 		Slots = data.Slots,
+		Floors = data.Floors,
 		Pity = data.Pity,
 		Income = Util.TotalIncome(data.Brainrots),
 	})

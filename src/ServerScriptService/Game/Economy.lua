@@ -1,4 +1,4 @@
--- Economy: income every second, treadmill speed gain, and the shop (treadmills, slots, selling).
+-- Economy: income every second, treadmill speed gain, and the shop (treadmills, plot floors, selling).
 local Players = game:GetService("Players")
 local CS = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
@@ -60,17 +60,28 @@ local function buyTreadmill(player, name)
 	return true, def.Name .. " placed on your base!"
 end
 
-local function buySlot(player)
+function Economy.BuyFloor(player)
 	local data = Data.Get(player)
 	if not data then return false, "Loading" end
-	if data.Slots >= Config.Slots.Max then return false, "Max slots reached" end
-	local price = Util.SlotPrice(data.Slots)
+	if data.Floors >= Config.Floors.Max then return false, "Max floors reached" end
+	local floor = data.Floors + 1
+	local price = Util.FloorPrice(floor)
 	if data.Money < price then return false, "Not enough money" end
 	data.Money -= price
-	data.Slots += 1
+	data.Floors = floor
+	data.Slots = floor * Config.Floors.SlotsPerFloor
 	Plots.Refresh(player)
 	Data.Sync(player)
-	return true, "Slot unlocked! (" .. data.Slots .. "/" .. Config.Slots.Max .. ")"
+	return true, "Floor " .. floor .. " built!"
+end
+
+-- a plot's upgrade sign builds a floor for that plot's owner only
+function Economy.UpgradeFromSign(player, plot)
+	if not plot or plot:GetAttribute("Owner") ~= player.UserId then
+		return toast:FireClient(player, "This isn't your base", Color3.fromRGB(255, 90, 90))
+	end
+	local ok, msg = Economy.BuyFloor(player)
+	toast:FireClient(player, msg, ok and Color3.fromRGB(110, 255, 110) or Color3.fromRGB(255, 90, 90))
 end
 
 function Economy.SellValue(entry)
@@ -93,7 +104,15 @@ end
 
 function Economy.Start()
 	Net.Func("BuyTreadmill").OnServerInvoke = buyTreadmill
-	Net.Func("BuySlot").OnServerInvoke = buySlot
+	Net.Func("BuyFloor").OnServerInvoke = Economy.BuyFloor
+	local function bindSign(sign)
+		local prompt = sign:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			prompt.Triggered:Connect(function(player) Economy.UpgradeFromSign(player, sign:FindFirstAncestorWhichIsA("Model")) end)
+		end
+	end
+	for _, s in ipairs(CS:GetTagged("PlotUpgrade")) do bindSign(s) end
+	CS:GetInstanceAddedSignal("PlotUpgrade"):Connect(bindSign)
 	Net.Func("Sell").OnServerInvoke = sell
 	task.spawn(function()
 		local last = os.clock()
