@@ -1,10 +1,7 @@
 -- Floors: old saves migrate to floors, a floor costs its price, floors stop at 3, and only the plot's owner can build from its sign.
 local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
-for _ = 1, 25 do
-	if p:GetAttribute("Plot") then break end
-	task.wait(0.2)
-end
+if not p:GetAttribute("Plot") then return "WAIT player loading" end
 
 -- saves from before floors keep at least the spots they bought
 for _, c in ipairs({ { 13, 2 }, { 10, 1 }, { 30, 3 }, { nil, 1 } }) do
@@ -15,6 +12,7 @@ for _, c in ipairs({ { 13, 2 }, { 10, 1 }, { 30, 3 }, { nil, 1 } }) do
 end
 
 local function money() return hook:Invoke("give", p, 0).Money end
+hook:Invoke("setfloors", p, 1) -- other checks in the same playtest may have built floors
 hook:Invoke("give", p, -money())
 local ok, msg = hook:Invoke("buyfloor", p)
 if ok ~= false or msg ~= "Not enough money" then return "FAIL broke buy: " .. tostring(ok) .. " " .. tostring(msg) end

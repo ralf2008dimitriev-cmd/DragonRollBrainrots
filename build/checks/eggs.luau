@@ -1,10 +1,7 @@
 -- Eggs: a carried Large egg is remembered by size and rolls as a 13-stud ball.
 local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
-for _ = 1, 25 do
-	if p:GetAttribute("Plot") and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then break end
-	task.wait(0.2)
-end
+if not (p:GetAttribute("Plot") and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) then return "WAIT player loading" end
 hook:Invoke("pickup", p, 1, "Large")
 if p:GetAttribute("CarryingSize") ~= "Large" then return "FAIL CarryingSize: " .. tostring(p:GetAttribute("CarryingSize")) end
 hook:Invoke("roll", p, 1)
