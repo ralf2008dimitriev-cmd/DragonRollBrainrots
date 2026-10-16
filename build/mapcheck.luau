@@ -139,5 +139,41 @@ for _, dir in ipairs({ -Z, X, -X }) do
 	check("sky peak wall", down and down.Position.Y >= 340, tostring(dir) .. " top " .. tostring(down and math.floor(down.Position.Y)))
 end
 
-local _ = Util -- later checks use Util
+-- eggs: 6 per world (2 of each size), on their plateau, clear of the START ROLL pad, the showcase pads and anything solid
+local function flat(v) return Vector3.new(v.X, 0, v.Z).Magnitude end
+for k = 1, #Config.Worlds do
+	local plateau = map.Mountain:FindFirstChild("World" .. k) and map.Mountain["World" .. k]:FindFirstChild("Plateau")
+	local pad
+	for _, sp in ipairs(CS:GetTagged("StartPad")) do if sp:GetAttribute("World") == k then pad = sp end end
+	local showcase = stadium and stadium:FindFirstChild("World" .. k)
+	local count, sizes = 0, {}
+	for _, egg in ipairs(CS:GetTagged("EggPedestal")) do
+		if egg:GetAttribute("World") ~= k then continue end
+		count += 1
+		local size = tostring(egg:GetAttribute("Size"))
+		sizes[size] = (sizes[size] or 0) + 1
+		local p, r = egg.Position, egg.Size.X / 2
+		check("egg on plateau " .. k, plateau and math.abs(p.X - plateau.Position.X) <= plateau.Size.X / 2 - r
+			and math.abs(p.Z - plateau.Position.Z) <= plateau.Size.Z / 2 - r, egg:GetFullName())
+		check("egg vs start pad " .. k, pad and flat(p - pad.Position) >= 12, egg:GetFullName())
+		for _, d in ipairs(showcase and showcase:GetDescendants() or {}) do
+			if d.Name == "ItemPad" then check("egg vs showcase " .. k, flat(p - d.Position) >= 10, egg:GetFullName() .. " near " .. d:GetFullName()) end
+		end
+		for _, hit in ipairs(workspace:GetPartsInPart(egg)) do
+			check("egg overlap " .. k, not hit.CanCollide, egg:GetFullName() .. " inside " .. hit:GetFullName())
+		end
+	end
+	check("eggs world " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
+end
+-- the single pedestal and its hero pad are gone
+for _, d in ipairs(map:GetDescendants()) do
+	check("pedestal gone", d.Name ~= "PedestalBase" and d.Name ~= "PedestalEgg", d:GetFullName())
+	if d.Name == "ItemPad" then
+		for k = 1, #Config.Worlds do
+			local old = Vector3.new(-45, k * M.WorldHeight, Util.PlateauCenterZ(k))
+			check("hero pad gone", (d.Position - old).Magnitude > 3, d:GetFullName())
+		end
+	end
+end
+
 return failure or "PASS"

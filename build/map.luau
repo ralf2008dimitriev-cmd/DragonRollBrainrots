@@ -88,6 +88,12 @@ local W = M.PlateauMaxX - M.PlateauMinX
 local midX = (M.PlateauMaxX + M.PlateauMinX) / 2
 local function zFront(k) return M.FootZ - k * M.SlopeLength - (k - 1) * M.PlateauDepth end
 local function zBack(k) return zFront(k) - M.PlateauDepth end
+-- eggs on every plateau: size, X, Z offset from the plateau centre (two of each size, clear of the pad, stairs and showcase)
+local EGG_SPOTS = {
+	{ "Small", -50, -24 }, { "Small", -12, 26 },
+	{ "Medium", -30, -6 }, { "Medium", 2, 8 },
+	{ "Large", -50, 24 }, { "Large", -12, -28 },
+}
 
 for k, world in ipairs(Config.Worlds) do
 	local wf = folder("World" .. k, mountain)
@@ -131,24 +137,6 @@ for k, world in ipairs(Config.Worlds) do
 	top:SetAttribute("World", k)
 	local zc = Util.PlateauCenterZ(k)
 
-	-- egg pedestal
-	part({ Name = "PedestalBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 8, 8), CFrame = CFrame.new(-45, y1 + 1.5, zc) * A(0, 0, rad(90)),
-		Color = C(240, 240, 240), Parent = wf })
-	local egg = part({ Name = "PedestalEgg", Shape = Enum.PartType.Ball, Size = Vector3.one * 4.5, CFrame = CFrame.new(-45, y1 + 6, zc),
-		Color = world.EggColor, Material = Enum.Material.SmoothPlastic, Parent = wf, Tags = { "EggPedestal" }, Attrs = { World = k } })
-	local mesh = Instance.new("SpecialMesh"); mesh.MeshType = Enum.MeshType.Sphere; mesh.Scale = Vector3.new(1, 1.3, 1); mesh.Parent = egg
-	local glow = Instance.new("PointLight"); glow.Color = world.EggColor; glow.Range = 14; glow.Brightness = 2; glow.Parent = egg
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Grab Egg"; prompt.ObjectText = world.Egg; prompt.HoldDuration = 0.3; prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false; prompt.Parent = egg
-	local lines = { { text = world.Egg:upper(), h = 0.28, color = world.EggColor } }
-	for _, r in ipairs(Config.RarityOrder) do
-		if world.Odds[r] then
-			table.insert(lines, { text = ("%s %d%%"):format(r:upper(), world.Odds[r]), h = 0.12, color = Config.Rarities[r].Color })
-		end
-	end
-	billboard(egg, UDim2.fromScale(8, 9), Vector3.new(0, 7.5, 0), lines)
-
 	-- start roll pad, on the track side of the plateau
 	local pad = part({ Name = "StartPad", Size = Vector3.new(14, 1, 14), CFrame = CFrame.new(18, y1 + 0.5, zc),
 		Color = C(60, 230, 110), Material = Enum.Material.Neon, Parent = wf, Tags = { "StartPad" }, Attrs = { World = k } })
@@ -175,34 +163,39 @@ for k, world in ipairs(Config.Worlds) do
 	end
 	for i = 1, 10 do
 		local x, z = decorPos()
-		if math.abs(x + 45) < 8 and math.abs(z - zc) < 8 then continue end
+		if math.abs(x + 45) < 8 and math.abs(z - zc) < 8 then continue end -- the old pedestal spot; kept so rng draws stay identical
 		if math.abs(x - 18) < 10 and math.abs(z - zc) < 10 then continue end
 		local base = Vector3.new(x, y1, z)
+		-- decor too close to an egg is still drawn from rng (so the obstacle layout stays the same) but never placed
+		local place = part
+		for _, e in ipairs(EGG_SPOTS) do
+			if math.abs(x - e[2]) < 9 and math.abs(z - zc - e[3]) < 9 then place = function() end end
+		end
 		if k == 1 then
-			part({ Name = "Bush", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(3, 5), CFrame = CFrame.new(base + Vector3.new(0, 1.2, 0)), Color = C(80, 185, 70), Parent = decor })
-			part({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = CFrame.new(base + Vector3.new(1.5, 0.5, 1)), Color = ({ C(255, 90, 120), C(255, 230, 80), C(150, 120, 255) })[i % 3 + 1], Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = decor })
+			place({ Name = "Bush", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(3, 5), CFrame = CFrame.new(base + Vector3.new(0, 1.2, 0)), Color = C(80, 185, 70), Parent = decor })
+			place({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.9, CFrame = CFrame.new(base + Vector3.new(1.5, 0.5, 1)), Color = ({ C(255, 90, 120), C(255, 230, 80), C(150, 120, 255) })[i % 3 + 1], Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = decor })
 		elseif k == 2 then
 			local h = rng:NextNumber(10, 16)
-			part({ Name = "Trunk", Size = Vector3.new(1.5, h * 0.4, 1.5), CFrame = CFrame.new(base + Vector3.new(0, h * 0.2, 0)), Color = C(130, 85, 50), Parent = decor })
+			place({ Name = "Trunk", Size = Vector3.new(1.5, h * 0.4, 1.5), CFrame = CFrame.new(base + Vector3.new(0, h * 0.2, 0)), Color = C(130, 85, 50), Parent = decor })
 			for j = 0, 2 do
 				local s = (3 - j) * h * 0.18
-				part({ Name = "Pine", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(base + Vector3.new(0, h * (0.45 + j * 0.2), 0)), Color = C(60, 165, 80), Parent = decor })
+				place({ Name = "Pine", Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = CFrame.new(base + Vector3.new(0, h * (0.45 + j * 0.2), 0)), Color = C(60, 165, 80), Parent = decor })
 			end
 		elseif k == 3 then
 			local h = rng:NextNumber(5, 11)
-			part({ Name = "Crystal", Size = Vector3.new(2, h, 2), CFrame = CFrame.new(base + Vector3.new(0, h / 2 - 0.5, 0)) * A(rad(rng:NextNumber(-15, 15)), rad(45), rad(rng:NextNumber(-15, 15))), Color = C(150, 210, 255), Material = Enum.Material.Glass, Transparency = 0.2, Parent = decor })
-			part({ Name = "Snow", Shape = Enum.PartType.Ball, Size = Vector3.one * 4, CFrame = CFrame.new(base + Vector3.new(2, -0.8, 1)), Color = C(250, 250, 255), Parent = decor })
+			place({ Name = "Crystal", Size = Vector3.new(2, h, 2), CFrame = CFrame.new(base + Vector3.new(0, h / 2 - 0.5, 0)) * A(rad(rng:NextNumber(-15, 15)), rad(45), rad(rng:NextNumber(-15, 15))), Color = C(150, 210, 255), Material = Enum.Material.Glass, Transparency = 0.2, Parent = decor })
+			place({ Name = "Snow", Shape = Enum.PartType.Ball, Size = Vector3.one * 4, CFrame = CFrame.new(base + Vector3.new(2, -0.8, 1)), Color = C(250, 250, 255), Parent = decor })
 		elseif k == 4 then
-			local pool = part({ Name = "LavaPool", Size = Vector3.new(rng:NextNumber(4, 8), 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.new(base + Vector3.new(0, 0.1, 0)), Color = C(255, 100, 20), Material = Enum.Material.Neon, CanCollide = false, Parent = decor })
+			local pool = place({ Name = "LavaPool", Size = Vector3.new(rng:NextNumber(4, 8), 0.3, rng:NextNumber(4, 8)), CFrame = CFrame.new(base + Vector3.new(0, 0.1, 0)), Color = C(255, 100, 20), Material = Enum.Material.Neon, CanCollide = false, Parent = decor })
 			if i % 3 == 0 then
 				local f = Instance.new("Fire"); f.Size = 6; f.Heat = 8; f.Parent = pool
 			end
-			part({ Name = "VolcanicRock", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.2, CFrame = CFrame.new(base + Vector3.new(4, 1, 2)), Color = C(75, 58, 58), Parent = decor })
+			place({ Name = "VolcanicRock", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.2, CFrame = CFrame.new(base + Vector3.new(4, 1, 2)), Color = C(75, 58, 58), Parent = decor })
 		else
 			for j = 1, 4 do
-				part({ Name = "Cloud", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(4, 7), CFrame = CFrame.new(base + Vector3.new(j * 3 - 6, 14 + rng:NextNumber(0, 2), rng:NextNumber(-2, 2))), Color = C(255, 255, 255), Material = Enum.Material.SmoothPlastic, CanCollide = false, Transparency = 0.1, Parent = decor })
+				place({ Name = "Cloud", Shape = Enum.PartType.Ball, Size = Vector3.one * rng:NextNumber(4, 7), CFrame = CFrame.new(base + Vector3.new(j * 3 - 6, 14 + rng:NextNumber(0, 2), rng:NextNumber(-2, 2))), Color = C(255, 255, 255), Material = Enum.Material.SmoothPlastic, CanCollide = false, Transparency = 0.1, Parent = decor })
 			end
-			part({ Name = "GoldPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 2, 2), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)), Color = C(255, 210, 80), Parent = decor })
+			place({ Name = "GoldPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 2, 2), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)), Color = C(255, 210, 80), Parent = decor })
 		end
 	end
 end
@@ -383,13 +376,30 @@ local function itemPad(sf, pos, diameter, color)
 	return disc(sf, "ItemRing", pos + Vector3.new(0, 0.09, 0), diameter + 1.4, 0.16, color, Enum.Material.Neon)
 end
 
--- The egg is the level's hero item: pad and ring in the best rarity it can hatch, plus a light column.
-local function buildHeroPad(sf, world, y1, zc)
-	local best = "Common"
-	for _, r in ipairs(Config.RarityOrder) do if world.Odds[r] then best = r end end
-	local pos = Vector3.new(-45, y1, zc) -- where the egg pedestal stands (see MOUNTAIN)
-	local ring = itemPad(sf, pos, 15, Config.Rarities[best].Color)
-	skyBeam(ring, pos + Vector3.new(0, 1, 0), pos + Vector3.new(0, 60, 0), world.EggColor, 3)
+-- Six eggs per plateau (EGG_SPOTS): an egg-shaped ball on a pad ringed in its size colour, with a grab prompt and a label.
+local eggsFolder = folder("Eggs")
+local EGG_RING = { Small = C(200, 200, 200), Medium = C(80, 200, 255), Large = C(255, 200, 40) }
+local function buildEggs(k, world)
+	local ef = folder("World" .. k, eggsFolder)
+	local y1, zc = k * M.WorldHeight, Util.PlateauCenterZ(k)
+	for _, e in ipairs(EGG_SPOTS) do
+		local size, def = e[1], Config.EggSizes[e[1]]
+		local d = 4.5 * def.Scale
+		local luck = ("+%d%%"):format(math.round(def.Luck * 100))
+		local pos = Vector3.new(e[2], y1, zc + e[3])
+		itemPad(ef, pos, d + 3, EGG_RING[size])
+		-- the sphere mesh stretches the egg 1.3x tall; its bottom rests on the pad
+		local egg = part({ Name = size .. "Egg", Shape = Enum.PartType.Ball, Size = Vector3.one * d, CFrame = CFrame.new(pos + Vector3.new(0, 0.2 + d * 0.65, 0)),
+			Color = world.EggColor, Parent = ef, Tags = { "EggPedestal" }, Attrs = { World = k, Size = size } })
+		local mesh = Instance.new("SpecialMesh"); mesh.MeshType = Enum.MeshType.Sphere; mesh.Scale = Vector3.new(1, 1.3, 1); mesh.Parent = egg
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Grab Egg"; prompt.ObjectText = ("%s %s (%s luck)"):format(size, world.Egg, luck)
+		prompt.HoldDuration = 0.3; prompt.MaxActivationDistance = 10; prompt.RequiresLineOfSight = false; prompt.Parent = egg
+		billboard(egg, UDim2.fromScale(7, 2.4), Vector3.new(0, d * 0.65 + 2, 0), {
+			{ text = (size .. " " .. world.Egg):upper(), h = 0.6, color = world.EggColor },
+			{ text = luck .. " LUCK", h = 0.4, color = EGG_RING[size] },
+		})
+	end
 end
 
 -- Display only: one pad per rarity this world's egg can hatch, showing the first brainrot of that rarity,
@@ -447,7 +457,7 @@ for k, world in ipairs(Config.Worlds) do
 	buildBanner(sf, k, world, theme, zF + 0.5, y1)
 	buildProps(sf, theme, y1, zF, buildLines(sf, world, theme, y1, zF))
 	buildParticles(sf, theme, y1, zF)
-	buildHeroPad(sf, world, y1, Util.PlateauCenterZ(k))
+	buildEggs(k, world)
 	buildShowcase(sf, world, y1, zF)
 end
 
