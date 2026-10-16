@@ -15,4 +15,5 @@ if not ball then return "FAIL grabbing the egg did not start a roll" end
 if ball.Size.X ~= 13 then return "FAIL ball size: " .. ball.Size.X end
 local d = Vector3.new(ball.Position.X - egg.Position.X, 0, ball.Position.Z - egg.Position.Z).Magnitude
 if d > 8 then return ("FAIL roll started %.1f studs from the egg"):format(d) end
+hook:Invoke("endroll", p) -- don't leave an unsteered egg rolling for the checks after this one
 return "PASS grabbing a Large egg starts a 13-stud roll where it lies"

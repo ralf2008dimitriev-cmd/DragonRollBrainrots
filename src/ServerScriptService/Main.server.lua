@@ -38,6 +38,7 @@ if game:GetService("RunService"):IsStudio() then
 			Data.Sync(player)
 		elseif cmd == "pickup" or cmd == "roll" then Rolling.Pickup(player, ...)
 		elseif cmd == "grab" then Rolling.Grab(player, ...)
+		elseif cmd == "endroll" then Rolling.End(player)
 		elseif cmd == "buytreadmill" then return Economy.BuyTreadmill(player, ...)
 		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
 		elseif cmd == "setfloors" then

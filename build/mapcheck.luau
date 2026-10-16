@@ -110,12 +110,10 @@ end
 
 -- eggs: 6 per zone (2 of each size), on that zone's stretch of path, clear of gates and obstacles, half an avatar tall
 local nearParams = OverlapParams.new()
+-- the egg itself (the tagged body), not what sits on it (sprout, halo, wings)
 local function eggHeight(body)
 	local mesh = body:FindFirstChildOfClass("SpecialMesh")
-	if mesh then return body.Size.Y * mesh.Scale.Y end
-	local model = body.Parent:IsA("Model") and body.Parent
-	local _, size = (model or body):GetBoundingBox()
-	return size.Y
+	return body.Size.Y * (mesh and mesh.Scale.Y or 1)
 end
 for k = 1, NW do
 	local count, sizes = 0, {}

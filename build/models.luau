@@ -41,6 +41,32 @@ if next(groups) == nil then return "nothing imported: no MeshPart named <Model>_
 local byLook = {}
 for _, def in ipairs(Config.Brainrots) do byLook[def.Look] = def end
 
+-- Import 3D keeps Blender's Z-up axes: every MeshPart arrives at Orientation (-90, 0, 0) with X mirrored. Standing a
+-- model upright with its front toward +Z leaves every one of its MeshParts at this rotation:
+local UPRIGHT = CFrame.Angles(0, math.pi, 0)
+
+-- move every part of a model by T (world space); no pivots involved, so a PrimaryPart can't skew it
+local function transform(m, T)
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then p.CFrame = T * p.CFrame end
+	end
+end
+-- world-axis box around every part of a model: centre and size
+local function box(m)
+	local lo, hi = Vector3.one * math.huge, Vector3.one * -math.huge
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			local h = p.Size / 2
+			for _, c in ipairs({ Vector3.new(-1, -1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, 1, 1),
+				Vector3.new(1, -1, -1), Vector3.new(1, -1, 1), Vector3.new(1, 1, -1), Vector3.new(1, 1, 1) }) do
+				local w = p.CFrame:PointToWorldSpace(c * h)
+				lo = lo:Min(w); hi = hi:Max(w)
+			end
+		end
+	end
+	return (lo + hi) / 2, hi - lo
+end
+
 local function weld(a, b)
 	local w = Instance.new("WeldConstraint"); w.Part0 = a; w.Part1 = b; w.Parent = b
 end
@@ -49,8 +75,8 @@ end
 local function rig(m, info, pivots, fix)
 	local def = byLook[m.Name:sub(#"Brainrot_" + 1)]
 	if not def then return nil, "no brainrot uses look " .. m.Name end
-	local cf, size = m:GetBoundingBox()
-	local bottom = cf.Position - Vector3.new(0, size.Y / 2, 0)
+	local centre, size = box(m)
+	local bottom = centre - Vector3.new(0, size.Y / 2, 0)
 	local root = Instance.new("Part")
 	root.Name = "Root"; root.Size = Vector3.new(0.5, 0.5, 0.5); root.CFrame = CFrame.new(bottom); root.Transparency = 1
 	root.Anchored = true; root.CanCollide = false; root.CanTouch = false; root.CanQuery = false; root.Massless = true
@@ -98,7 +124,7 @@ local function rig(m, info, pivots, fix)
 	if rarity.Particles > 0 then
 		local box = Instance.new("Part")
 		box.Name = "Aura"; box.Transparency = 1; box.CanCollide = false; box.CanTouch = false; box.CanQuery = false
-		box.Massless = true; box.Size = size; box.CFrame = cf
+		box.Massless = true; box.Size = size; box.CFrame = CFrame.new(centre)
 		box:SetAttribute("Prop", true)
 		weld(root, box)
 		box.Parent = m
@@ -142,10 +168,18 @@ for name, parts in pairs(groups) do
 		p.Parent = m
 		table.insert(info, { part = p, group = group })
 	end
+	-- stand the model up, front toward +Z, turning it about its centre; the turn is measured from a part's current
+	-- rotation, so models that were already converted once come out the same
+	local centre = box(m)
+	transform(m, CFrame.new(centre) * UPRIGHT * info[1].part.CFrame.Rotation:Inverse() * CFrame.new(-centre))
 	-- undo the importer's unit scaling: Blender recorded each model's height
-	local _, size = m:GetBoundingBox()
+	local _, size = box(m)
 	local fix = look._size and look._size[2] / size.Y or 1
-	if math.abs(fix - 1) > 0.01 then m:ScaleTo(m:GetScale() * fix) end
+	if math.abs(fix - 1) > 0.01 then
+		m.PrimaryPart = nil
+		m.WorldPivot = CFrame.new(centre)
+		m:ScaleTo(m:GetScale() * fix)
+	end
 	if isBrainrot then
 		local def, err = rig(m, info, look._pivots, 1)
 		if def then
@@ -162,9 +196,10 @@ for name, parts in pairs(groups) do
 	else
 		m.PrimaryPart = m:FindFirstChild("Body") or m:FindFirstChild("Rock") or m:FindFirstChild("Frame") or m:FindFirstChild("Base")
 			or m:FindFirstChild("Trunk") or m:FindFirstChild("Counter") or m:FindFirstChild("Bark") or m:FindFirstChildWhichIsA("BasePart")
-		local cf, s = m:GetBoundingBox()
-		m.WorldPivot = CFrame.new(cf.Position - Vector3.new(0, s.Y / 2, 0))
-		m:PivotTo(CFrame.new())
+		-- bottom centre to the origin, and make that the pivot (PivotOffset, since a PrimaryPart overrides WorldPivot)
+		local c, s = box(m)
+		transform(m, CFrame.new(-(c - Vector3.new(0, s.Y / 2, 0))))
+		m.PrimaryPart.PivotOffset = m.PrimaryPart.CFrame:Inverse()
 		local folder = bucket(name:match("^Egg_") and "Eggs" or "Props")
 		local old = folder:FindFirstChild(name)
 		if old then old:Destroy() end

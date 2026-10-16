@@ -342,6 +342,7 @@ def export_fbx(col, path):
     bpy.ops.object.select_all(action="DESELECT")
     for o in col.all_objects:
         o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE",
+    # FBX stores centimetres and Studio reads 1 unit as 1 stud, so scale by 0.01 to land 1 Blender unit on 1 stud
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_NONE", global_scale=0.01,
                              axis_forward="-Z", axis_up="Y", object_types={"EMPTY", "MESH"}, use_mesh_modifiers=True,
                              mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, path_mode="AUTO")

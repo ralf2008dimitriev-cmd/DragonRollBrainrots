@@ -360,6 +360,8 @@ function Rolling.Grab(player, egg)
 end
 
 function Rolling.IsRolling(player) return rolls[player] ~= nil end
+-- end a roll at once and send the player home (dev hook: lets a test finish what it started)
+function Rolling.End(player) cleanup(player, true) end
 function Rolling.State(player) return rolls[player] end
 
 function Rolling.Start()
