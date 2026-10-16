@@ -60,15 +60,19 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------- carrying hint
-local carry = UI.Round(UI.new("Frame", { BackgroundColor3 = C.Panel, BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.fromOffset(440, 40), Visible = false, Parent = gui }), 20)
+local carry = UI.Round(UI.new("Frame", { BackgroundColor3 = C.Panel, BackgroundTransparency = 0.1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 66), Size = UDim2.fromOffset(540, 40), Visible = false, Parent = gui }), 20)
 UI.Stroke(carry, C.Gold, 2.5)
 local carryText = UI.Label({ Size = UDim2.new(1, -20, 1, -8), Position = UDim2.fromOffset(10, 4), TextColor3 = C.Gold, Parent = carry })
 local function refreshCarry()
 	local w = player:GetAttribute("CarryingEgg")
+	local size = player:GetAttribute("CarryingSize") or "Medium"
 	carry.Visible = w ~= nil
-	if w then carryText.Text = "🥚 Carrying " .. Config.Worlds[w].Egg .. " → step on START ROLL" end
+	if w then
+		carryText.Text = ("🥚 Carrying %s %s (+%d%% luck) → step on START ROLL"):format(size, Config.Worlds[w].Egg, math.round(Util.EggLuck(size) * 100))
+	end
 end
 player:GetAttributeChangedSignal("CarryingEgg"):Connect(refreshCarry)
+player:GetAttributeChangedSignal("CarryingSize"):Connect(refreshCarry)
 
 ---------------------------------------------------------------- side buttons
 local side = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.55, 0), Size = UDim2.fromOffset(80, 260), Parent = gui },

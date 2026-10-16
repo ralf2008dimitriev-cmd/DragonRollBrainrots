@@ -13,7 +13,7 @@ local Data = require(script.Parent.Data)
 local Plots = require(script.Parent.Plots)
 
 local Rolling = {}
-local carrying = {} -- [player] = world index
+local carrying = {} -- [player] = { World = world index, Size = egg size }
 local rolls = {}    -- [player] = roll state
 local rng = Random.new()
 
@@ -24,7 +24,6 @@ local eggBroke = Net.Event("EggBroke")
 local hatched = Net.Event("Hatched")
 
 local E, D, M = Config.Egg, Config.Damage, Config.Map
-local R = E.BallSize / 2
 local rollingFolder = Instance.new("Folder")
 rollingFolder.Name = "Rolling"
 rollingFolder.Parent = workspace
@@ -79,6 +78,7 @@ end
 local function clearHeldEgg(player)
 	carrying[player] = nil
 	player:SetAttribute("CarryingEgg", nil)
+	player:SetAttribute("CarryingSize", nil)
 	local char = player.Character
 	local held = char and char:FindFirstChild("HeldEgg")
 	if held then held:Destroy() end
@@ -90,6 +90,7 @@ end
 
 local function addCracks(ball, stage)
 	-- each stage adds a few zigzag cracks on the shell
+	local R = ball.Size.X / 2
 	for c = 1, 2 + stage do
 		local dir = rng:NextUnitVector()
 		local tangent = dir:Cross(Vector3.yAxis).Magnitude > 0.1 and dir:Cross(Vector3.yAxis).Unit or dir:Cross(Vector3.xAxis).Unit
@@ -111,25 +112,27 @@ local function addCracks(ball, stage)
 end
 
 ---------------------------------------------------------------- pickup
-local function pickup(player, world)
+local function pickup(player, world, size)
 	local data = Data.Get(player)
 	local def = Config.Worlds[world]
+	size = Config.EggSizes[size] and size or "Medium"
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not (data and def and root) or rolls[player] then return end
 	if carrying[player] then return say(player, "You're already carrying an egg!") end
 	if data.Speed < def.MinSpeed then return say(player, "Need " .. def.MinSpeed .. " Speed for this egg!", Color3.fromRGB(255, 90, 90)) end
 	if #data.Brainrots >= data.Slots then return say(player, "Your base is full! Sell a brainrot or buy a slot.", Color3.fromRGB(255, 90, 90)) end
-	carrying[player] = world
+	carrying[player] = { World = world, Size = size }
+	player:SetAttribute("CarryingSize", size) -- before CarryingEgg so the HUD hint reads both
 	player:SetAttribute("CarryingEgg", world)
 	local held = Instance.new("Part")
-	held.Name = "HeldEgg"; held.Size = Vector3.one * 3; held.Color = def.EggColor; held.Material = Enum.Material.SmoothPlastic
+	held.Name = "HeldEgg"; held.Size = Vector3.one * 3 * Config.EggSizes[size].Scale; held.Color = def.EggColor; held.Material = Enum.Material.SmoothPlastic
 	held.CanCollide = false; held.CanTouch = false; held.CanQuery = false; held.Massless = true
 	eggMesh(held)
 	held.CFrame = root.CFrame * CFrame.new(0, 7, 0)
 	weldTo(root, held)
 	held.Parent = char
-	say(player, "Got the " .. def.Egg .. "! Step on START ROLL 🥚", def.EggColor)
+	say(player, "Got a " .. size .. " " .. def.Egg .. "! Step on START ROLL 🥚", def.EggColor)
 end
 
 ---------------------------------------------------------------- roll lifecycle
@@ -151,7 +154,7 @@ local function shatter(player, s, reason)
 		local f = Instance.new("Part")
 		f.Size = Vector3.new(rng:NextNumber(1, 2.5), rng:NextNumber(0.3, 0.6), rng:NextNumber(1, 2.5))
 		f.Color = i % 3 == 0 and Color3.fromRGB(255, 220, 90) or color
-		f.CFrame = CFrame.new(ball.Position + rng:NextUnitVector() * R * 0.7) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
+		f.CFrame = CFrame.new(ball.Position + rng:NextUnitVector() * s.r * 0.7) * CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 		f.AssemblyLinearVelocity = ball.AssemblyLinearVelocity * 0.5 + rng:NextUnitVector() * 30 + Vector3.new(0, 25, 0)
 		f.CollisionGroup = "Riders"
 		f.Parent = rollingFolder
@@ -175,7 +178,7 @@ local function finish(player, s)
 	s.force.Force = Vector3.zero
 	local data = Data.Get(player)
 	local world = Config.Worlds[s.world]
-	local luck = Rolling.LuckFor(s.hp)
+	local luck = Rolling.LuckFor(s.hp) + Util.EggLuck(s.size)
 	local rarity = Util.PickRarity(world.Odds, luck, rng)
 	local def = Util.PickBrainrot(rarity, rng)
 	local mutation = rng:NextNumber() < Config.HatchMutationChance and Util.RollMutation(1, rng) or nil
@@ -193,7 +196,7 @@ local function finish(player, s)
 	player:SetAttribute("LastRoll", "hatched " .. def.Name)
 	hatched:FireClient(player, {
 		Name = def.Name, Rarity = rarity, Mutation = mutation, Luck = luck,
-		HP = s.hp, Placed = placed, Ball = ball, World = s.world,
+		HP = s.hp, Placed = placed, Ball = ball, World = s.world, Size = s.size,
 	})
 	task.delay(E.HatchSeconds * 0.6, function()
 		if player.Parent then Plots.Refresh(player); Data.Sync(player) end
@@ -234,12 +237,15 @@ local function startRoll(player, world)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local spawnPart = spawnsFolder:FindFirstChild("World" .. world)
 	if not (root and hum and hum.Health > 0 and spawnPart) or rolls[player] then return end
+	local size = carrying[player] and carrying[player].Size or "Medium"
+	local R = Util.EggBallSize(size) / 2
 	clearHeldEgg(player)
 
 	local def = Config.Worlds[world]
 	local ball = Instance.new("Part")
-	ball.Name = player.Name .. "_Egg"; ball.Shape = Enum.PartType.Ball; ball.Size = Vector3.one * E.BallSize
-	ball.CFrame = spawnPart.CFrame; ball.Color = def.EggColor; ball.Material = Enum.Material.SmoothPlastic
+	ball.Name = player.Name .. "_Egg"; ball.Shape = Enum.PartType.Ball; ball.Size = Vector3.one * R * 2
+	-- spawns sit 1 stud above a default egg; keep that gap for every size
+	ball.CFrame = spawnPart.CFrame * CFrame.new(0, R - E.BallSize / 2, 0); ball.Color = def.EggColor; ball.Material = Enum.Material.SmoothPlastic
 	ball.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.5, 0.15, 1, 1)
 	ball.TopSurface = Enum.SurfaceType.Smooth; ball.BottomSurface = Enum.SurfaceType.Smooth
 	ball.Anchored = true
@@ -279,7 +285,7 @@ local function startRoll(player, world)
 	ao.CFrame = facing; ao.Parent = root
 
 	local s = {
-		ball = ball, world = world, hp = E.MaxHP, lastHit = 0, lastJump = 0, prevVel = Vector3.zero,
+		ball = ball, world = world, size = size, r = R, hp = E.MaxHP, lastHit = 0, lastJump = 0, prevVel = Vector3.zero,
 		input = Vector3.zero, started = os.clock(), active = false, done = false,
 		force = force, ap = ap, ao = ao, riderOffset = riderOffset, facing = facing,
 		mass = ball.AssemblyMass, trash = { ap, ao, att },
@@ -347,7 +353,7 @@ local function onJump(player)
 	local now = os.clock()
 	if now - s.lastJump < E.JumpCooldown then return end
 	groundParams.FilterDescendantsInstances = { rollingFolder, player.Character }
-	if not workspace:Raycast(s.ball.Position, Vector3.new(0, -(R + 2), 0), groundParams) then return end
+	if not workspace:Raycast(s.ball.Position, Vector3.new(0, -(s.r + 2), 0), groundParams) then return end
 	s.lastJump = now
 	s.ball.AssemblyLinearVelocity += Vector3.new(0, E.JumpVelocity, 0)
 end
@@ -365,7 +371,7 @@ function Rolling.Start()
 	local function bindPedestal(egg)
 		local prompt = egg:FindFirstChildOfClass("ProximityPrompt")
 		if prompt then
-			prompt.Triggered:Connect(function(player) pickup(player, egg:GetAttribute("World")) end)
+			prompt.Triggered:Connect(function(player) pickup(player, egg:GetAttribute("World"), egg:GetAttribute("Size")) end)
 		end
 	end
 	for _, e in ipairs(CS:GetTagged("EggPedestal")) do bindPedestal(e) end
@@ -378,9 +384,9 @@ function Rolling.Start()
 			if not player or rolls[player] then return end
 			local world = pad:GetAttribute("World")
 			local egg = carrying[player]
-			if not egg then return say(player, "Grab the egg from the pedestal first!") end
-			if egg ~= world then
-				return say(player, "Use the START ROLL pad in " .. Config.Worlds[egg].Name .. "!", Color3.fromRGB(255, 200, 80))
+			if not egg then return say(player, "Grab an egg first!") end
+			if egg.World ~= world then
+				return say(player, "Use the START ROLL pad in " .. Config.Worlds[egg.World].Name .. "!", Color3.fromRGB(255, 200, 80))
 			end
 			startRoll(player, world)
 		end)

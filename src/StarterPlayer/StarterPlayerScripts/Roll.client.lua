@@ -249,7 +249,12 @@ Net.Event("Hatched").OnClientEvent:Connect(function(info)
 	local mut = Util.Mutation(info.Mutation)
 	hatchMut.Text = mut and ("✨ " .. mut.Name .. " mutation! x" .. mut.Multiplier) or ""
 	hatchMut.TextColor3 = mut and mut.Color or C.Text
-	hatchLuck.Text = info.Luck > 0 and (("🍀 +%d%% Luck — %s run!"):format(info.Luck * 100, info.HP >= Config.Egg.MaxHP and "Perfect" or "Clean")) or ""
+	-- luck comes from the egg's size, a clean run, or both
+	local sizeLuck = Util.EggLuck(info.Size)
+	local why = {}
+	if sizeLuck > 0 then table.insert(why, info.Size .. " egg") end
+	if info.Luck > sizeLuck then table.insert(why, (info.HP >= Config.Egg.MaxHP and "Perfect" or "Clean") .. " run") end
+	hatchLuck.Text = info.Luck > 0 and ("🍀 +%d%% Luck — %s!"):format(math.round(info.Luck * 100), table.concat(why, " + ")) or ""
 	local entry = { Name = info.Name, Mutation = info.Mutation }
 	hatchNote.Text = info.Placed and ("Sent to your base!  " .. Util.Money(Util.Income(entry)) .. "/s")
 		or ("Base full — sold for " .. Util.Money(Util.Income(entry) * Config.SellValueSeconds))
