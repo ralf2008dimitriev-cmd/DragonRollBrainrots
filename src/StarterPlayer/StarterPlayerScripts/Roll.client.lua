@@ -14,19 +14,9 @@ local player = Players.LocalPlayer
 local cam = workspace.CurrentCamera
 local C = UI.Colors
 local UserInputService = game:GetService("UserInputService")
-local controls
-task.spawn(function()
-	local pm = player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 30)
-	if pm then controls = require(pm):GetControls() else
-		local names = {}
-		for _, c in ipairs(player.PlayerScripts:GetChildren()) do table.insert(names, c.Name) end
-		warn("[Roll] PlayerModule missing, using keyboard/gamepad fallback. PlayerScripts: " .. table.concat(names, ", "))
-	end
-end)
 
--- x = right, z = back (camera space), like ControlModule:GetMoveVector(); keyboard/gamepad fallback if PlayerModule is missing
+-- x = right, z = back (camera space): keys and gamepad straight from input, for when the default controls give nothing
 local function moveVector()
-	if controls then return controls:GetMoveVector() end
 	local v = Vector3.zero
 	local K = Enum.KeyCode
 	if UserInputService:IsKeyDown(K.W) or UserInputService:IsKeyDown(K.Up) then v += Vector3.new(0, 0, -1) end
@@ -134,10 +124,16 @@ RunService.RenderStepped:Connect(function(dt)
 	cam.CFrame = cf
 
 	if roll.active then
-		local mv = moveVector()
-		local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
-		local right = Vector3.new(cf.RightVector.X, 0, cf.RightVector.Z).Unit
-		local dir = right * mv.X - look * mv.Z
+		-- the default controls' move direction covers every device (touch thumbstick too), already relative to this camera;
+		-- the game can't reach their PlayerModule (it isn't in PlayerScripts), so keys and gamepad are read as a fallback
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local dir = hum and Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z) or Vector3.zero
+		if dir.Magnitude < 0.05 then
+			local mv = moveVector()
+			local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z).Unit
+			local right = Vector3.new(cf.RightVector.X, 0, cf.RightVector.Z).Unit
+			dir = right * mv.X - look * mv.Z
+		end
 		roll.sendT += dt
 		if (dir - roll.lastSent).Magnitude > 0.05 or roll.sendT > 0.25 then
 			roll.lastSent = dir; roll.sendT = 0
