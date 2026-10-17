@@ -52,6 +52,9 @@ if game:GetService("RunService"):IsStudio() then
 		elseif cmd == "fly" then devFly:FireClient(player, ...) -- (on, climbing): Fly.client.lua without a keyboard
 		elseif cmd == "buytreadmill" then return Economy.BuyTreadmill(player, ...)
 		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
+		elseif cmd == "sell" then return Economy.Sell(player, ...)
+		elseif cmd == "spin" then return Mutations.Spin(player, ...)
+		elseif cmd == "choose" then return Mutations.Choose(player, ...)
 		elseif cmd == "setfloors" then
 			data.Floors = ...; data.Slots = data.Floors * Config.Floors.SlotsPerFloor
 			Plots.Refresh(player); Data.Sync(player)

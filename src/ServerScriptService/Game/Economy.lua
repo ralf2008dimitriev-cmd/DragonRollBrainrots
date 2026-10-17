@@ -105,7 +105,7 @@ function Economy.SellValue(entry)
 	return Util.Income(entry) * Config.SellValueSeconds
 end
 
-local function sell(player, id)
+function Economy.Sell(player, id)
 	local data = Data.Get(player)
 	if not data or type(id) ~= "string" then return false, "Invalid" end
 	if player:GetAttribute("MachineBusy") == id then return false, "That brainrot is in the mutation machine" end
@@ -144,7 +144,7 @@ function Economy.Start()
 	end
 	for _, s in ipairs(CS:GetTagged("PlotUpgrade")) do bindSign(s) end
 	CS:GetInstanceAddedSignal("PlotUpgrade"):Connect(bindSign)
-	Net.Func("Sell").OnServerInvoke = sell
+	Net.Func("Sell").OnServerInvoke = Economy.Sell
 	task.spawn(function()
 		local last = os.clock()
 		while true do

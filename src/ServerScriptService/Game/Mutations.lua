@@ -28,7 +28,7 @@ local function apply(player, id, mutation)
 	Data.Sync(player)
 end
 
-local function spin(player, id)
+function Mutations.Spin(player, id)
 	local data = Data.Get(player)
 	if not data or type(id) ~= "string" then return { ok = false, msg = "Invalid" } end
 	if pending[player] then return { ok = false, msg = "Choose Keep Old or Take New first" } end
@@ -53,7 +53,7 @@ local function spin(player, id)
 	return { ok = true, result = result, old = old, needsChoice = worse, pity = data.Pity, guaranteed = wasGuaranteed }
 end
 
-local function choose(player, takeNew)
+function Mutations.Choose(player, takeNew)
 	local p = pending[player]
 	if not p then return false end
 	pending[player] = nil
@@ -63,8 +63,8 @@ local function choose(player, takeNew)
 end
 
 function Mutations.Start()
-	Net.Func("SpinMutation").OnServerInvoke = spin
-	Net.Func("ChooseMutation").OnServerInvoke = choose
+	Net.Func("SpinMutation").OnServerInvoke = Mutations.Spin
+	Net.Func("ChooseMutation").OnServerInvoke = Mutations.Choose
 	Players.PlayerRemoving:Connect(function(p) pending[p] = nil end) -- leaving = Keep Old
 end
 
