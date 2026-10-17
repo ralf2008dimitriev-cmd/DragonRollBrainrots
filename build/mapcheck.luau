@@ -168,6 +168,23 @@ for k = 1, NW do
 	check("eggs zone " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
 end
 
+-- Blender structures (once imported): every zone arch is its theme's model, with no part-built arch left behind it,
+-- and the hub shop wears the Shop model over its counter, which keeps the prompt and still blocks
+local props = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Props")
+for k = 1, NW do
+	local name = Config.Themes[k].ArchModel
+	if props and props:FindFirstChild(name) then
+		local sf = map:FindFirstChild("Stadium") and map.Stadium:FindFirstChild("World" .. k)
+		check("zone arch model " .. k, sf and sf:FindFirstChild(name) and not sf:FindFirstChild("Arch"), name)
+	end
+end
+if props and props:FindFirstChild("Shop") then
+	local hub = map:FindFirstChild("Hub")
+	local counter = hub and hub:FindFirstChild("ShopCounter")
+	check("shop model", hub and hub:FindFirstChild("Shop") and not hub:FindFirstChild("ShopRoof") and not hub:FindFirstChild("ShopPost"), "Map.Hub")
+	check("shop counter", counter and counter.CanCollide and counter.Transparency == 1 and counter:FindFirstChildOfClass("ProximityPrompt"), "Map.Hub.ShopCounter")
+end
+
 -- the canyon takes each zone's colours: beside zone k the cliffs lean to its soil and the tufts wear its grass
 local HUB_ROCK = Color3.fromRGB(150, 120, 95)
 local function rgbDist(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude end

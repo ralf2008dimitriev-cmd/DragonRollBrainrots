@@ -163,6 +163,11 @@ end
 -- Arch across the path (posts just outside its walls).
 local archHalf = hw + 3.5
 local function buildArch(sf, theme, z, y1)
+	if theme.ArchModel and prop(theme.ArchModel) then
+		-- the zone's Blender arch: posts / ring feet 2 studs below the path, like the part-built one; visual only
+		placeProp(prop(theme.ArchModel), CFrame.new(M.TrackX, y1 - 2, z), 1, sf)
+		return
+	end
 	local look = { Name = "Arch", Color = theme.ArchColor, Material = theme.ArchMaterial, Transparency = theme.ArchMaterial == Enum.Material.Glass and 0.15 or 0, Parent = sf }
 	local glow = { Name = "ArchGlow", Color = theme.Neon, Material = Enum.Material.Neon, CastShadow = false, Parent = sf }
 	if theme.Arch == "Ring" then
@@ -531,15 +536,23 @@ if spawn then
 end
 -- shop (plot upgrades + treadmills from the menu)
 local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(80, 2, 60), Color = C(200, 130, 75), Parent = hub, Tags = { "ShopStand" } })
-part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(80, 11, 62), Color = C(240, 85, 85), Parent = hub })
-for _, x in ipairs({ 73, 87 }) do
-	part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, 65), Color = C(200, 130, 75), Parent = hub })
+if prop("Shop") then
+	-- the Blender stall brings counter, shelves, awning and posts (front toward the path); the counter part stays as the
+	-- collider and prompt holder, lined up under the stall's own counter
+	local m = placeProp(prop("Shop"), CFrame.new(80, 0, 60) * A(0, math.pi, 0), 1, hub)
+	m:PivotTo(m:GetPivot() + (shop.Position - m.Counter.Position) * Vector3.new(1, 0, 1))
+	shop.Transparency = 1
+else
+	part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(80, 11, 62), Color = C(240, 85, 85), Parent = hub })
+	for _, x in ipairs({ 73, 87 }) do
+		part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, 65), Color = C(200, 130, 75), Parent = hub })
+	end
+	deco({ Name = "RoofGlow", Size = Vector3.new(16.2, 0.4, 0.4), CFrame = CFrame.new(80, 10.6, 57.4), Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = folder("Hub", stadium) })
 end
 local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(80, 13, 58), Color = C(14, 14, 24), Parent = hub })
 local SHOP_LOOK = { Font = "FredokaOne", Title = C(255, 220, 90), TitleStroke = C(70, 35, 0) }
 bannerFace(shopSign, Enum.NormalId.Front, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP_LOOK, 20)
 bannerFace(shopSign, Enum.NormalId.Back, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP_LOOK, 20)
-deco({ Name = "RoofGlow", Size = Vector3.new(16.2, 0.4, 0.4), CFrame = CFrame.new(80, 10.6, 57.4), Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = folder("Hub", stadium) })
 local sp = Instance.new("ProximityPrompt"); sp.ActionText = "Open Shop"; sp.ObjectText = "Plot upgrades & treadmills"; sp.MaxActivationDistance = 12; sp.RequiresLineOfSight = false; sp.Parent = shop
 
 -- mutation machine
