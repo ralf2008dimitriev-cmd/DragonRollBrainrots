@@ -225,7 +225,7 @@ end
 
 -- LEVEL banner high above the arch, readable from below on the way up.
 local function buildBanner(sf, k, world, theme, z, y1)
-	local panel = deco({ Name = "Banner", Size = Vector3.new(64, 15, 1), CFrame = CFrame.new(M.TrackX, y1 + 33, z), Color = C(14, 14, 24),
+	local panel = deco({ Name = "Banner", Size = Vector3.new(90, 16, 1), CFrame = CFrame.new(M.TrackX, y1 + 33, z), Color = C(14, 14, 24),
 		Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
 	local title = (theme.Icon and theme.Icon .. " " or "") .. world.Name:upper()
 	bannerFace(panel, Enum.NormalId.Back, "LEVEL " .. k, title, theme)
@@ -365,18 +365,31 @@ local function dressRock(p, ground, s, k)
 	p.Transparency = 1
 	placeProp(t, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles, { Cap = Config.Themes[k].Grass })
 end
+-- a few loose stones around an obstacle, so it sits in the ground rather than on it (decoration only)
+local function pebbles(ground, reach, k)
+	local t = prop("Rock")
+	if not t then return end
+	for _ = 1, drng:NextInteger(2, 4) do
+		local a, d = drng:NextNumber(0, math.pi * 2), reach * drng:NextNumber(0.7, 1.2)
+		placeProp(t, ground * CFrame.new(math.cos(a) * d, -0.15, math.sin(a) * d) * A(0, drng:NextNumber(0, math.pi * 2), 0),
+			drng:NextNumber(0.35, 0.75), obstacles, { Cap = Config.Themes[k].Grass })
+	end
+end
 function builders.Rock(z, k)
-	local s = rng:NextNumber(5, 8)
+	local s = rng:NextNumber(4, 9)
 	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z)
-	local p = stone("Rock", s, ground * CFrame.new(0, s * 0.35, 0))
+	local p = stone("Rock", s, ground * CFrame.new(0, s * 0.3, 0))
 	obstacleTags(p, "Rock")
 	dressRock(p, ground, s, k)
+	pebbles(ground, s * 0.6 + 1, k)
 end
+-- a fallen log lying at an angle across part of the path
 function builders.Log(z)
-	local len = M.TrackWidth * 0.55
-	local side = rng:NextNumber() < 0.5 and -1 or 1
-	local ground = Util.TrackFrame(M.TrackX + side * (hw - len / 2), z)
-	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.2, 3.2), CFrame = ground * CFrame.new(0, 1.6, 0),
+	local len = 36
+	local yaw = rad(rng:NextNumber(12, 32)) * (rng:NextNumber() < 0.5 and -1 or 1)
+	local reach = math.cos(yaw) * len / 2 + 2
+	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + reach, hw - reach), z) * A(0, yaw, 0)
+	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.4, 3.4), CFrame = ground * CFrame.new(0, 1.7, 0),
 		Color = C(150, 95, 55), Parent = obstacles })
 	obstacleTags(p, "Log")
 	if prop("Log") then
@@ -387,14 +400,15 @@ function builders.Log(z)
 end
 -- only the trunk is an obstacle; the canopy is decoration (no collide/touch/query) tinted like the world's grass
 function builders.Tree(z, k)
+	local s = rng:NextNumber(0.85, 1.3) -- trees of different sizes
 	local base = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 4, hw - 4), z).Position
-	local trunk = part({ Name = "TreeTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10, 3, 3), CFrame = CFrame.new(base + Vector3.new(0, 5, 0)) * A(0, 0, rad(90)),
-		Color = C(130, 85, 50), Parent = obstacles })
+	local trunk = part({ Name = "TreeTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10 * s, 3 * s, 3 * s),
+		CFrame = CFrame.new(base + Vector3.new(0, 5 * s, 0)) * A(0, 0, rad(90)), Color = C(130, 85, 50), Parent = obstacles })
 	obstacleTags(trunk, "Tree")
 	local model = prop(Config.Themes[k].Tree)
 	if model then
 		trunk.Transparency = 1
-		placeProp(model, CFrame.new(base) * A(0, drng:NextNumber(0, math.pi * 2), 0), 1, obstacles)
+		placeProp(model, CFrame.new(base) * A(0, drng:NextNumber(0, math.pi * 2), 0), s, obstacles)
 		return
 	end
 	local leaf = Config.Themes[k].Grass:Lerp(C(0, 0, 0), 0.15)
@@ -404,25 +418,30 @@ function builders.Tree(z, k)
 		ball.CanTouch = false; ball.CanQuery = false
 	end
 end
--- a line of round rocks with one gap; skipping every rock within 11 studs of the gap centre leaves >= 16 studs clear
+-- a ragged band of mixed stones across the path with one gap: no stone (<= 7 across) within 12 studs of the gap
+-- centre leaves >= 17 studs clear
 local rowId = 0
 function builders.RockRow(z, k)
 	rowId += 1
-	local gapCenter = rng:NextNumber(-hw + 9, hw - 9)
-	for x = -hw + 2.5, hw - 2.5, 5 do
-		if math.abs(x - gapCenter) < 11 then continue end
-		local s = rng:NextNumber(4.5, 5.5)
-		local ground = Util.TrackFrame(M.TrackX + x, z)
-		local p = stone("RowRock", s, ground * CFrame.new(0, s * 0.35, 0))
-		obstacleTags(p, "RockRow")
-		p:SetAttribute("Row", rowId)
-		dressRock(p, ground, s, k)
+	local gapCenter = rng:NextNumber(-hw + 12, hw - 12)
+	local x = -hw + 2
+	while x < hw - 2 do
+		local s = rng:NextNumber(3.5, 7)
+		if math.abs(x - gapCenter) >= 12 then
+			local ground = Util.TrackFrame(M.TrackX + x, z + rng:NextNumber(-2.5, 2.5))
+			local p = stone("RowRock", s, ground * CFrame.new(0, s * 0.3, 0))
+			obstacleTags(p, "RockRow")
+			p:SetAttribute("Row", rowId)
+			dressRock(p, ground, s, k)
+		end
+		x += rng:NextNumber(4.5, 7)
 	end
 end
 function builders.RollingBoulder(z)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 4.5, 0)
 	local p = stone("Boulder", 9, cf)
-	p:SetAttribute("BaseCF", cf); p:SetAttribute("Range", hw - 5); p:SetAttribute("Freq", rng:NextNumber(0.8, 1.4)); p:SetAttribute("Phase", rng:NextNumber(0, 6.28))
+	p:SetAttribute("BaseCF", cf); p:SetAttribute("Range", hw - 5); p:SetAttribute("Freq", rng:NextNumber(0.8, 1.4) * 25 / (hw - 5)); p:SetAttribute("Phase", rng:NextNumber(0, 6.28))
+	-- (Freq is scaled so a boulder crosses the 120-wide path as fast as it crossed the old 60-wide one)
 	CS:AddTag(p, "Slider")
 	obstacleTags(p, "RollingBoulder", true)
 	-- the boulder is moved by Obstacles.lua, so its look is welded on (unanchored) and rides along
@@ -462,15 +481,22 @@ local erng = Random.new(13) -- eggs have their own stream, so moving eggs never 
 local EGG_H = 2.6
 local eggModels = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Eggs")
 local nearParams = OverlapParams.new()
-local function clearSpot(x, z, placed)
+-- clear for the egg and for the ball a grab spawns there (Rolling: R + 1 above the path, kept off the side walls)
+local function clearSpot(x, z, placed, size)
 	for _, q in ipairs(placed) do
 		if (q - Vector2.new(x, z)).Magnitude < 10 then return false end
 	end
-	for _, b in ipairs(CS:GetTagged("Slider")) do
-		if math.abs(b:GetAttribute("BaseCF").Position.Z - z) < 9 then return false end -- boulders sweep the whole width
+	local R = Util.EggBallSize(size) / 2
+	local ball = (Util.TrackFrame(math.clamp(x, M.TrackX - hw + R + 1, M.TrackX + hw - R - 1), z) * CFrame.new(0, R + 1, 0)).Position
+	for _, b in ipairs(CS:GetTagged("Slider")) do -- boulders sweep the whole width
+		local lp = b:GetAttribute("BaseCF"):PointToObjectSpace(ball)
+		local range = b:GetAttribute("Range")
+		if (lp - Vector3.new(math.clamp(lp.X, -range, range), 0, 0)).Magnitude < R + b.Size.X / 2 + 1 then return false end
 	end
-	for _, p in ipairs(workspace:GetPartBoundsInRadius(Util.TrackFrame(x, z).Position, 5, nearParams)) do
-		if CS:HasTag(p, "Obstacle") then return false end
+	for _, at in ipairs({ { Util.TrackFrame(x, z).Position, 5 }, { ball, R + 1 } }) do
+		for _, p in ipairs(workspace:GetPartBoundsInRadius(at[1], at[2], nearParams)) do
+			if CS:HasTag(p, "Obstacle") then return false end
+		end
 	end
 	return true
 end
@@ -483,7 +509,7 @@ for k, world in ipairs(Config.Worlds) do
 		for _ = 1, 400 do
 			x = erng:NextNumber(M.TrackX - hw + 5, M.TrackX + hw - 5)
 			z = erng:NextNumber(zoneStart(k + 1) + 14, zoneStart(k) - (k == 1 and 45 or 14))
-			if clearSpot(x, z, placed) then break end
+			if clearSpot(x, z, placed, size) then break end
 		end
 		table.insert(placed, Vector2.new(x, z))
 		local def = Config.EggSizes[size]
@@ -657,28 +683,29 @@ end
 
 ---------------------------------------------------------------- WALL & GROUND
 -- One cliff wall around hub, plots, arena and path. Inside gets its own grass ground; outside is void.
-local WALL_LOOP = { Vector2.new(-310, 196), Vector2.new(310, 196), Vector2.new(310, -70), Vector2.new(55, -70),
-	Vector2.new(55, -1505), Vector2.new(-55, -1505), Vector2.new(-55, -70), Vector2.new(-310, -70) }
+-- the hub's walls hug what is in it (30% less area than before); the canyon is 220 wide around the 120-wide path
+local WALL_LOOP = { Vector2.new(-172, 170), Vector2.new(310, 170), Vector2.new(310, -70), Vector2.new(110, -70),
+	Vector2.new(110, -1505), Vector2.new(-110, -1505), Vector2.new(-110, -70), Vector2.new(-172, -70) }
 local CLIFF = { C(150, 120, 95), C(130, 105, 85), C(165, 135, 105), C(120, 100, 90) }
 local wall, ground = folder("Wall"), folder("Ground")
 -- 70 around the hub; along the path 70 above it, which keeps it >= 40 above anywhere a player can stand
 local function wallHeight(z) return z > -70 and 70 or math.max(70, Util.TrackY(z) + 70) end
--- beside the path the cliffs lean to that zone's soil and their tufts wear its grass; the hub keeps brown and green
+-- beside the path the cliffs lean to that zone's soil and their grass wears its colour; the hub keeps brown and green
+local function zoneTheme(x, z) return Config.Themes[Util.WorldAt(Vector3.new(x, 0, z))] end
+-- chunks stacked with 8% overlap (no cracks) to exactly the wall's height; the top one barely tilts, so the top is level
 local function cliffColumn(pos, along)
-	local H, y, top = wallHeight(pos.Y), 0, 0
-	local theme = Config.Themes[Util.WorldAt(Vector3.new(pos.X, 0, pos.Y))]
+	local H = wallHeight(pos.Y)
+	local theme = zoneTheme(pos.X, pos.Y)
 	local function tint(c) return theme and c:Lerp(theme.Soil, 0.6) or c end
-	repeat
-		local h = drng:NextNumber(70, 80)
-		local cf = CFrame.fromMatrix(Vector3.new(pos.X, y + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
-			* A(rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-8, 8)))
+	local n = math.max(1, math.ceil(H / 75))
+	local h = H / (n - (n - 1) * 0.08)
+	for i = 0, n - 1 do
+		local tilt = i == n - 1 and 1.5 or 8
+		local cf = CFrame.fromMatrix(Vector3.new(pos.X, i * h * 0.92 + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
+			* A(rad(drng:NextNumber(-tilt, tilt)), rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-tilt, tilt)))
 		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, drng:NextNumber(18, 26)), CFrame = cf,
 			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = { "MapWall" } })
-		top = y + h
-		y += h * 0.92 -- stacked chunks overlap, so the face has no cracks
-	until top >= H
-	deco({ Name = "CliffTuft", Shape = Enum.PartType.Ball, Size = Vector3.one * drng:NextNumber(14, 20), CFrame = CFrame.new(pos.X, top, pos.Y),
-		Color = theme and theme.Grass or C(110, 210, 80), CastShadow = false, Parent = wall })
+	end
 end
 -- columns every 24 studs; chunks are >= 26 wide, so neighbours always overlap
 for i, a in ipairs(WALL_LOOP) do
@@ -686,7 +713,18 @@ for i, a in ipairs(WALL_LOOP) do
 	local steps = math.ceil((b - a).Magnitude / 24)
 	for s = 0, steps - 1 do cliffColumn(a:Lerp(b, s / steps), (b - a).Unit) end
 end
-for _, g in ipairs({ { Vector3.new(620, 2, 266), Vector3.new(0, -1.05, 63) }, { Vector3.new(110, 2, 1435), Vector3.new(0, -1.05, -787.5) } }) do
+-- grass along every wall top: tufts all the same size, evenly spaced (<= 11 apart), half sunk into the level top
+for i, a in ipairs(WALL_LOOP) do
+	local b = WALL_LOOP[i % #WALL_LOOP + 1]
+	local n = math.ceil((b - a).Magnitude / 11)
+	for s = 0, n - 1 do
+		local p = a:Lerp(b, s / n)
+		local theme = zoneTheme(p.X, p.Y)
+		deco({ Name = "CliffTuft", Shape = Enum.PartType.Ball, Size = Vector3.one * 14, CFrame = CFrame.new(p.X, wallHeight(p.Y) - 2, p.Y),
+			Color = theme and theme.Grass or C(110, 210, 80), CastShadow = false, Parent = wall })
+	end
+end
+for _, g in ipairs({ { Vector3.new(482, 2, 240), Vector3.new(69, -1.05, 50) }, { Vector3.new(220, 2, 1435), Vector3.new(0, -1.05, -787.5) } }) do
 	part({ Name = "Ground", Size = g[1], CFrame = CFrame.new(g[2]), Color = C(110, 210, 80), Parent = ground })
 end
 

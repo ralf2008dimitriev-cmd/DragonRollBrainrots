@@ -185,6 +185,42 @@ if props and props:FindFirstChild("Shop") then
 	check("shop counter", counter and counter.CanCollide and counter.Transparency == 1 and counter:FindFirstChildOfClass("ProximityPrompt"), "Map.Hub.ShopCounter")
 end
 
+-- cliff tops are level and their grass evenly spread: every tuft the same size, 9-12.5 studs from the nearest one,
+-- half sunk into the top of the wall it sits on
+local function wallTop(z) return z > -70 and 70 or math.max(70, Util.TrackY(z) + 70) end
+local tufts = {}
+for _, d in ipairs(map.Wall:GetChildren()) do if d.Name == "CliffTuft" then table.insert(tufts, d) end end
+check("cliff tufts", #tufts > 100, #tufts .. " tufts")
+for _, t in ipairs(tufts) do
+	local near = math.huge
+	for _, o in ipairs(tufts) do
+		if o ~= t then near = math.min(near, flat(o.Position - t.Position)) end
+	end
+	check("tufts evenly spread", near >= 9 and near <= 12.5 and math.abs(t.Size.X - tufts[1].Size.X) < 0.01,
+		("%s: nearest %.1f, size %.1f"):format(t:GetFullName(), near, t.Size.X))
+	check("tufts on the wall top", math.abs(t.Position.Y - wallTop(t.Position.Z)) < 3,
+		("%s at y %.1f, wall top %.1f"):format(t:GetFullName(), t.Position.Y, wallTop(t.Position.Z)))
+end
+
+-- obstacles look natural: rock rows are ragged bands of mixed stones, not a straight line of equal balls, and most
+-- logs lie at an angle across the path (a Log collider is a cylinder along its own X axis)
+local rows, logs, angled = {}, 0, 0
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	if o:GetAttribute("Kind") == "RockRow" then
+		local r = rows[o:GetAttribute("Row") or 0] or { zmin = math.huge, zmax = -math.huge, smin = math.huge, smax = -math.huge }
+		r.zmin = math.min(r.zmin, o.Position.Z); r.zmax = math.max(r.zmax, o.Position.Z)
+		r.smin = math.min(r.smin, o.Size.X); r.smax = math.max(r.smax, o.Size.X)
+		rows[o:GetAttribute("Row") or 0] = r
+	elseif o:GetAttribute("Kind") == "Log" then
+		logs += 1
+		if math.abs(o.CFrame.RightVector:Dot(Vector3.xAxis)) < math.cos(math.rad(8)) then angled += 1 end
+	end
+end
+for id, r in pairs(rows) do
+	check("rock rows ragged", r.zmax - r.zmin >= 2.5 and r.smax - r.smin >= 1.5, ("row %s: z spread %.1f, sizes %.1f-%.1f"):format(tostring(id), r.zmax - r.zmin, r.smin, r.smax))
+end
+check("logs at angles", logs == 0 or angled >= logs * 0.6, ("%d of %d logs angled"):format(angled, logs))
+
 -- the canyon takes each zone's colours: beside zone k the cliffs lean to its soil and the tufts wear its grass
 local HUB_ROCK = Color3.fromRGB(150, 120, 95)
 local function rgbDist(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude end
@@ -230,7 +266,7 @@ end
 
 -- the map is walled in: no baseplate, nothing outside the wall loop, and walls in every escape direction
 check("baseplate", workspace:FindFirstChild("Baseplate") == nil, "workspace.Baseplate still exists")
-local LOOP = { { -310, 196 }, { 310, 196 }, { 310, -70 }, { 55, -70 }, { 55, -1505 }, { -55, -1505 }, { -55, -70 }, { -310, -70 } }
+local LOOP = { { -172, 170 }, { 310, 170 }, { 310, -70 }, { 110, -70 }, { 110, -1505 }, { -110, -1505 }, { -110, -70 }, { -172, -70 } }
 local function inside(x, z)
 	local hit, j = false, #LOOP
 	for i = 1, #LOOP do
@@ -258,7 +294,7 @@ for k = 1, NW do
 		table.insert(samples, { Vector3.new(M.TrackX, Util.TrackY(z) + 5, z), { X, -X } })
 	end
 end
-for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-250, 5, 150), Vector3.new(250, 5, 150), Vector3.new(225, 5, 5) }) do table.insert(samples, { p, { X, -X, Z, -Z } }) end
+for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-150, 5, 150), Vector3.new(250, 5, 150), Vector3.new(225, 5, 5) }) do table.insert(samples, { p, { X, -X, Z, -Z } }) end
 for _, s in ipairs(samples) do
 	for _, dir in ipairs(s[2]) do check("wall ray", wallHit(s[1], dir), tostring(s[1]) .. " toward " .. tostring(dir)) end
 end

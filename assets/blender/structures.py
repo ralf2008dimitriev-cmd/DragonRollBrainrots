@@ -1,7 +1,7 @@
 # Batch 4: the hub shop and one entrance arch per zone. Run inside Blender after kit.py.
 # Conventions as props.py: 1 unit = 1 stud, Z up, pivot at the bottom centre (z = 0), Blender -Y is the model's front
-# (Roblox +Z). Arches span the path (which runs along Y): their posts / feet stand at x = +-HALF, and z = 0 is
-# 2 studs below the path surface, where the map puts them. Text (level banners, the shop sign) stays game parts.
+# (Roblox +Z). Arches span the 120-wide path (which runs along Y): their posts / feet stand at x = +-HALF, and z = 0
+# is 2 studs below the path surface, where the map puts them. Text (level banners, the shop sign) stays game parts.
 import math
 import random
 import bmesh
@@ -10,22 +10,28 @@ from mathutils import Vector, Matrix
 col = clear_collection("Structures")
 R = Matrix.Rotation
 T = Matrix.Translation
-HALF = 33.5   # post / ring centre-line distance from the path's centre (the map's archHalf)
+HALF = 63.5   # post / foot centre-line distance from the path's centre (the map's archHalf: 120-wide path + 3.5)
+RISE = 38.0   # ring arches are half ellipses this tall at the centre line, so the level banner still hangs under the top
 PATH = 2.0    # path surface above the model's z = 0
 
 
-def arc(radius, n, a0=0.0, a1=math.pi):
-    """n points (x, z) on the half circle of `radius` around (0, PATH), from angle a0 to a1."""
-    return [(radius * math.cos(a0 + (a1 - a0) * i / (n - 1)), PATH + radius * math.sin(a0 + (a1 - a0) * i / (n - 1))) for i in range(n)]
+def ellipse(n, a0=0.0, a1=math.pi, out=0.0):
+    """n points along the half ellipse (semi-axes HALF across, RISE up) around (0, PATH), pushed `out` along its
+    outward normal: [(x, z, normal)]."""
+    pts = []
+    for i in range(n):
+        t = a0 + (a1 - a0) * i / (n - 1)
+        nrm = Vector((RISE * math.cos(t), 0, HALF * math.sin(t))).normalized()
+        c = Vector((HALF * math.cos(t), 0, PATH + RISE * math.sin(t))) + nrm * out
+        pts.append((c.x, c.z, nrm))
+    return pts
 
 
-def half_ring(bm, rad, r, y0=0.0, u=40, v=12):
-    """Half a torus standing in the XZ plane around (0, y0, PATH): tube radius r, ends capped flat at z = PATH."""
+def half_tube(bm, r, y0=0.0, out=0.0, u=64, v=12):
+    """A tube of radius r along the half ellipse (pushed `out` along its normal) at depth y0; ends capped flat at z = PATH."""
     rings = []
-    for i in range(u + 1):
-        a = math.pi * i / u
-        radial = Vector((math.cos(a), 0, math.sin(a)))
-        rings.append([bm.verts.new(radial * (rad + r * math.cos(2 * math.pi * j / v)) + Vector((0, y0 + r * math.sin(2 * math.pi * j / v), PATH)))
+    for x, z, nrm in ellipse(u + 1, out=out):
+        rings.append([bm.verts.new(Vector((x, y0, z)) + nrm * (r * math.cos(2 * math.pi * j / v)) + Vector((0, r * math.sin(2 * math.pi * j / v), 0)))
                       for j in range(v)])
     for a, b in zip(rings, rings[1:]):
         for j in range(v):
@@ -55,6 +61,12 @@ def done(root, name, bm, color, **kw):
     return finish(col, root, name, bm, color, **kw)
 
 
+def spread(lo, hi, step):
+    """Evenly spaced values from lo to hi, about `step` apart."""
+    n = max(1, round((hi - lo) / step))
+    return [lo + (hi - lo) * i / n for i in range(n + 1)]
+
+
 # ---------------------------------------------------------------- Grassy Base: white garden gate under a flowering garland
 def arch_grassy(root):
     rr = random.Random(7)
@@ -68,7 +80,8 @@ def arch_grassy(root):
         rbox(bm, T((x, 0, 41.9)) @ scale(2.8, 2.8, 0.7), 0.3)
     rbox(bm, T((0, 0, 43.4)) @ scale(HALF + 4.5, 1.9, 1.1), 0.3)
     rbox(bm, T((0, 0, 39.2)) @ scale(HALF - 2.0, 1.3, 0.6), 0.25)
-    for x in (-24, -12, 0, 12, 24):
+    balusters = spread(-HALF + 12, HALF - 12, 12)
+    for x in balusters:
         rbox(bm, T((x, 0, 41.0)) @ scale(0.45, 0.9, 1.6), 0.15)
     done(root, "Frame", bm, rgb(240, 248, 255))
     bm = bmesh.new()
@@ -77,11 +90,10 @@ def arch_grassy(root):
     box(bm, T((0, 0, 38.45)) @ scale(HALF - 2.6, 1.5, 0.15))
     done(root, "Glow", bm, rgb(0, 225, 255), emit=2.0)
     leaves, petals, centres, grass = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
-    for i in range(34):
-        x = -HALF - 4 + i * (2 * HALF + 8) / 33
+    for i, x in enumerate(spread(-HALF - 4, HALF + 4, 2.1)):
         lump(leaves, T((x, rr.uniform(-1.4, 1.4), 45.0 + rr.uniform(-0.2, 0.8))) @ scale(2.6, 2.1, 1.4), 40 + i, 0.25, 1, 0.5)
     swags = []  # leafy swags sagging between the balusters, front and back
-    xs = (-HALF + 2.3, -24, -12, 0, 12, 24, HALF - 2.3)
+    xs = [-HALF + 2.3] + balusters + [HALF - 2.3]
     for side in (-1, 1):
         for a, b in zip(xs, xs[1:]):
             for j in range(1, 8):
@@ -95,7 +107,7 @@ def arch_grassy(root):
         for k in range(6):
             a = 2 * math.pi * k / 6
             lump(grass, T((s * HALF + 3.7 * math.cos(a), 3.7 * math.sin(a), 0.6)) @ scale(1.7, 1.7, 1.0), 200 + k + (s > 0) * 10, 0.3, 1, 0.5)
-    blooms = [(-HALF + i * 2 * HALF / 15 + rr.uniform(-1, 1), rr.choice((-1, 1)) * 3.3, 45.2 + rr.uniform(-0.3, 0.7)) for i in range(16)]
+    blooms = [(x + rr.uniform(-1, 1), rr.choice((-1, 1)) * 3.3, 45.2 + rr.uniform(-0.3, 0.7)) for x in spread(-HALF, HALF, 4.4)]
     blooms += [(x, y * 1.35, z) for (x, y, z) in swags[3::4]]
     for x, y, z in blooms:
         sgn = 1 if y > 0 else -1
@@ -123,16 +135,17 @@ def arch_forest(root):
             torus(rings, T((x + (0.09 if x > 0 else -0.09), 0, 44.5)) @ R(math.pi / 2, 4, "Y"), k, 0.05, 28, 4)
     done(root, "Ends", ends, rgb(225, 185, 135))
     done(root, "Rings", rings, rgb(170, 120, 75))
+    lanterns = (-(HALF - 12), HALF - 12)  # outside the level banner hanging in the middle
     rope = bmesh.new()
     for x in (-HALF, HALF):
         for z in (39.6, 40.5, 41.4):
             torus(rope, T((x, 0, z)), 2.8, 0.28, 28, 6)
-    for x in (-18, 18):
+    for x in lanterns:
         tube(rope, (x, 0, 42.4), (x, 0, 37.4), 0.12, 6)
     done(root, "Rope", rope, rgb(205, 175, 115))
     moss = bmesh.new()
-    for i in range(14):
-        lump(moss, T((-L + 3 + i * (2 * L - 6) / 13, rr.uniform(-0.8, 0.8), 46.5)) @ scale(2.8, 2.0, 0.9), 300 + i, 0.25, 1, 0.6)
+    for i, x in enumerate(spread(-L + 3, L - 3, 5)):
+        lump(moss, T((x, rr.uniform(-0.8, 0.8), 46.5)) @ scale(2.8, 2.0, 0.9), 300 + i, 0.25, 1, 0.6)
     for s in (-1, 1):
         for k in range(4):
             a = 2 * math.pi * k / 4 + 0.4
@@ -150,7 +163,7 @@ def arch_forest(root):
     done(root, "MushroomCap", caps, rgb(230, 60, 60))
     done(root, "MushroomStem", stems, rgb(250, 240, 220))
     frame_, glow = bmesh.new(), bmesh.new()
-    for x in (-18, 18):
+    for x in lanterns:
         rbox(frame_, T((x, 0, 37.4)) @ scale(1.8, 1.8, 0.3), 0.3)
         lathe(frame_, T((x, 0, 37.6)), [(1.6, 0), (0.9, 0.9), (0.2, 1.3), (0.01, 1.35)], 4)
         rbox(frame_, T((x, 0, 32.0)) @ scale(2.0, 2.0, 0.35), 0.3)
@@ -159,10 +172,12 @@ def arch_forest(root):
         sphere(glow, T((x, 0, 34.7)) @ scale(1.25, 1.25, 1.9), 16, 10)
     done(root, "LanternFrame", frame_, rgb(60, 45, 30))
     pines = bmesh.new()
-    for i, x in enumerate((-30, -19, -7, 6, 17, 29)):
+    for i, x in enumerate(spread(-HALF + 4, HALF - 4, 11)):
         h = rr.uniform(3.2, 4.4)
-        for k, (r, z0, z1) in enumerate(((1.7, 0.0, 0.55), (1.3, 0.35, 0.8), (0.85, 0.65, 1.0))):
-            cylinder(pines, T((x + rr.uniform(-1, 1), rr.uniform(-0.6, 0.6), 46.4 + h * (z0 + z1) / 2)) @ scale(1, 1, h * (z1 - z0) / 2), 12, True, r, 0.05)
+        x += rr.uniform(-1.5, 1.5)
+        y = rr.uniform(-0.6, 0.6)
+        for (r, z0, z1) in ((1.7, 0.0, 0.55), (1.3, 0.35, 0.8), (0.85, 0.65, 1.0)):
+            cylinder(pines, T((x, y, 46.4 + h * (z0 + z1) / 2)) @ scale(1, 1, h * (z1 - z0) / 2), 12, True, r, 0.05)
     done(root, "Needles", pines, rgb(55, 135, 70))
     done(root, "LanternGlow", glow, rgb(255, 200, 110), emit=3.0)
 
@@ -171,33 +186,30 @@ def arch_forest(root):
 def arch_ice(root):
     rr = random.Random(11)
     ice = bmesh.new()
-    half_ring(ice, HALF, 2.7)
+    half_tube(ice, 2.7)
     for x in (-HALF, HALF):
         rbox(ice, T((x, 0, 1.9)) @ scale(3.8, 3.4, 1.9), 0.5)
     done(root, "Ice", ice, rgb(185, 230, 255), glass=True)
     crys = bmesh.new()
-    for x, z in arc(HALF + 1.0, 15, 0.14, math.pi - 0.14):
-        out = Vector((x, 0, z - PATH)).normalized()
+    for x, z, out in ellipse(26, 0.12, math.pi - 0.12, out=1.0):
         for c in range(rr.choice((2, 3))):
             d = (out + Vector((rr.uniform(-0.4, 0.4), rr.uniform(-0.6, 0.6), rr.uniform(-0.4, 0.4)))).normalized()
             s = rr.uniform(1.0, 1.7)
             crystal(crys, frame(Vector((x, rr.uniform(-1.0, 1.0), z)) - out * 1.4, d) @ scale(1.0 * s, 1.0 * s, 3.8 * s), 6, 0.7)
     done(root, "Crystals", crys, rgb(170, 225, 255))
     icicles = bmesh.new()
-    for x, z in arc(HALF - 1.9, 15, 0.32, math.pi - 0.32):
-        n = Vector((x, 0, z - PATH)).normalized()
-        if n.z < 0.35:
+    for x, z, out in ellipse(30, 0.25, math.pi - 0.25, out=-2.2):
+        if out.z < 0.35:
             continue  # only hang from the upper part of the ring
         L = rr.uniform(3.2, 6.8)
         cylinder(icicles, T((x, rr.uniform(-1.2, 1.2), z - L / 2 + 0.4)) @ scale(0.6, 0.6, L / 2), 8, True, 0.04, 1.0)
     done(root, "Icicles", icicles, rgb(225, 245, 255), glass=True)
     snow = bmesh.new()
-    for i, (x, z) in enumerate(arc(HALF + 1.4, 11, 0.55, math.pi - 0.55)):
-        n = Vector((x, 0, z - PATH)).normalized()
-        lump(snow, frame(Vector((x, 0, z)) + n * 0.6, n) @ scale(2.7, 2.3, 0.95), 700 + i, 0.3, 1, 0.55)
+    for i, (x, z, out) in enumerate(ellipse(18, 0.45, math.pi - 0.45, out=2.0)):
+        lump(snow, frame(Vector((x, 0, z)), out) @ scale(2.7, 2.3, 0.95), 700 + i, 0.3, 1, 0.55)
     done(root, "Snow", snow, rgb(250, 252, 255))
     glow = bmesh.new()
-    half_ring(glow, HALF - 2.5, 0.3, u=48, v=8)
+    half_tube(glow, 0.3, out=-2.5, u=72, v=8)
     done(root, "Glow", glow, rgb(140, 235, 255), emit=2.0)
 
 
@@ -205,7 +217,7 @@ def arch_ice(root):
 def arch_lava(root):
     rr = random.Random(13)
     rock = bmesh.new()
-    for i, (x, z) in enumerate(arc(HALF, 22, 0.16, math.pi - 0.16)):
+    for i, (x, z, out) in enumerate(ellipse(40, 0.12, math.pi - 0.12)):
         s = rr.uniform(2.6, 3.3)
         lump(rock, T((x, rr.uniform(-0.3, 0.3), z)) @ scale(s, s * 0.95, s), 500 + i, 0.3, 2, 2.0)
     for i, x in enumerate((-HALF, HALF)):
@@ -213,20 +225,18 @@ def arch_lava(root):
     done(root, "Basalt", rock, rgb(55, 40, 38))
     magma = bmesh.new()
     for side in (-1, 1):
-        pts = [(x, z) for x, z in arc(HALF, 26, 0.2, math.pi - 0.2)]
         prev = None
-        for x, z in pts:
-            n = Vector((x, 0, z - PATH)).normalized()
-            p = Vector((x, side * 2.55, z)) + n * rr.uniform(-1.4, 1.4)
+        for x, z, out in ellipse(46, 0.16, math.pi - 0.16):
+            p = Vector((x, side * 2.55, z)) + out * rr.uniform(-1.4, 1.4)
             if prev:
                 tube(magma, prev, p, 0.24, 6)
             prev = p
-    for x, z in arc(HALF - 2.6, 7, 0.6, math.pi - 0.6):
+    for x, z, out in ellipse(11, 0.5, math.pi - 0.5, out=-2.6):
         L = rr.uniform(1.2, 2.4)
         sphere(magma, T((x, rr.uniform(-1, 1), z - L)) @ scale(0.45, 0.45, L), 10, 6)
     done(root, "Magma", magma, rgb(255, 110, 20), emit=3.0)
     glow = bmesh.new()
-    half_ring(glow, HALF - 3.3, 0.3, u=48, v=8)
+    half_tube(glow, 0.3, out=-3.3, u=72, v=8)
     done(root, "Glow", glow, rgb(255, 120, 20), emit=2.0)
 
 
@@ -234,16 +244,16 @@ def arch_lava(root):
 def arch_sky(root):
     rr = random.Random(17)
     marble = bmesh.new()
-    half_ring(marble, HALF, 2.4)
+    half_tube(marble, 2.4)
     for x in (-HALF, HALF):
         rbox(marble, T((x, 0, 1.9)) @ scale(3.7, 3.5, 1.9), 0.3)
         cylinder(marble, T((x, 0, 4.15)) @ scale(3.1, 3.1, 0.35), 28)
     done(root, "Marble", marble, rgb(248, 246, 240))
     gold = bmesh.new()
     for y0 in (-2.15, 2.15):
-        half_ring(gold, HALF + 1.2, 0.3, y0=y0, u=48, v=8)
-        half_ring(gold, HALF - 1.2, 0.3, y0=y0, u=48, v=8)
-    top = PATH + HALF + 2.4
+        half_tube(gold, 0.3, y0=y0, out=1.2, u=72, v=8)
+        half_tube(gold, 0.3, y0=y0, out=-1.2, u=72, v=8)
+    top = PATH + RISE + 2.4
     star(gold, T((0, 0, top + 2.6)) @ R(math.pi / 2, 4, "X") @ scale(2.6, 2.6, 2.4), 5, 0.45, 0.5)
     done(root, "Gold", gold, rgb(255, 205, 80))
     wings = bmesh.new()
@@ -263,7 +273,7 @@ def arch_sky(root):
             lump(clouds, T((s * HALF + 4.2 * math.cos(a), 3.6 * math.sin(a), r * 0.6)) @ scale(r, r, r * 0.75), 900 + k + (s > 0) * 10, 0.15, 2, 0.8)
     done(root, "Clouds", clouds, rgb(255, 255, 255))
     glow = bmesh.new()
-    half_ring(glow, HALF - 2.6, 0.3, u=48, v=8)
+    half_tube(glow, 0.3, out=-2.6, u=72, v=8)
     done(root, "Glow", glow, rgb(255, 215, 80), emit=2.0)
 
 
@@ -326,7 +336,7 @@ MODELS = [("Shop", shop), ("Arch_Grassy", arch_grassy), ("Arch_Forest", arch_for
           ("Arch_Lava", arch_lava), ("Arch_Sky", arch_sky)]
 x = 0.0
 for name, build in MODELS:
-    build(model_root(col, name, (x, -120, 0)))
-    x += 90.0
+    build(model_root(col, name, (x, -160, 0)))
+    x += 150.0
 print("structures:", len(MODELS), "meshes:", sum(1 for o in col.objects if o.type == "MESH"),
       "tris:", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in col.objects if o.type == "MESH"))

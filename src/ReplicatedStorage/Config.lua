@@ -106,7 +106,7 @@ Config.Map = {
 	ZoneLength = 280,     -- flat distance of each world's stretch
 	WorldHeight = 60,     -- height gained per world
 	TrackX = 0,           -- centre line of the path
-	TrackWidth = 60,
+	TrackWidth = 120,
 	FinishZ = -95,        -- crossing this (rolling toward +Z) hatches the egg
 }
 
