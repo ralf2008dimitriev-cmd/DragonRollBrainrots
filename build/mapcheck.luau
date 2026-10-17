@@ -115,6 +115,15 @@ local function eggHeight(body)
 	local mesh = body:FindFirstChildOfClass("SpecialMesh")
 	return body.Size.Y * (mesh and mesh.Scale.Y or 1)
 end
+-- the top of an egg and whatever sits on it (sprout, halo), above the body's centre
+local function eggTop(body)
+	local m = body.Parent
+	if m:IsA("Model") then
+		local cf, size = m:GetBoundingBox()
+		return cf.Position.Y + size.Y / 2 - body.Position.Y
+	end
+	return eggHeight(body) / 2
+end
 for k = 1, NW do
 	local count, sizes = 0, {}
 	for _, egg in ipairs(CS:GetTagged("EggPedestal")) do
@@ -128,6 +137,10 @@ for k = 1, NW do
 		check("egg clear of gate " .. k, math.abs(p.Z - zoneStart(k)) >= 12 and math.abs(p.Z - zoneStart(k + 1)) >= 12, egg:GetFullName())
 		check("egg never blocks " .. k, not egg.CanCollide, egg:GetFullName())
 		check("egg has a prompt " .. k, egg:FindFirstChildOfClass("ProximityPrompt") ~= nil, egg:GetFullName())
+		-- the label's bottom edge sits on its anchor (SizeOffset), above the egg, so the egg never covers it at any distance
+		local label = egg:FindFirstChildOfClass("BillboardGui")
+		check("egg label above the egg " .. k, label and label.SizeOffset.Y >= 0.5 and label.StudsOffsetWorldSpace.Y >= eggTop(egg),
+			egg:GetFullName())
 		for _, q in ipairs(workspace:GetPartBoundsInRadius(p, 4, nearParams)) do
 			if CS:HasTag(q, "Obstacle") then check("egg clear of obstacles " .. k, false, egg:GetFullName() .. " near " .. q:GetFullName()) end
 		end

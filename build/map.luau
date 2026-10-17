@@ -485,6 +485,7 @@ for k, world in ipairs(Config.Worlds) do
 		local h = EGG_H * def.Scale
 		local cf = Util.TrackFrame(x, z) * A(0, erng:NextNumber(0, math.pi * 2), 0)
 		local body
+		local top = h / 2 -- the egg's highest point (sprout, halo) above its body's centre
 		local template = eggModels and eggModels:FindFirstChild(world.EggModel)
 		if template then
 			local m = template:Clone()
@@ -495,6 +496,8 @@ for k, world in ipairs(Config.Worlds) do
 			end
 			m.Name = size .. "Egg"; m.Parent = ef
 			body = m.PrimaryPart
+			local mcf, msize = m:GetBoundingBox()
+			top = mcf.Position.Y + msize.Y / 2 - body.Position.Y
 		else
 			body = part({ Name = size .. "Egg", Shape = Enum.PartType.Ball, Size = Vector3.one * (h / 1.3), CFrame = cf * CFrame.new(0, h / 2, 0),
 				Color = world.EggColor, CanCollide = false, CanTouch = false, Parent = ef })
@@ -507,7 +510,8 @@ for k, world in ipairs(Config.Worlds) do
 		prompt.ActionText = "Grab & Roll"; prompt.ObjectText = ("%s %s (%s luck)"):format(size, world.Egg, luck)
 		prompt.HoldDuration = 0.3; prompt.MaxActivationDistance = 8; prompt.RequiresLineOfSight = false; prompt.Parent = body
 		local b = Instance.new("BillboardGui")
-		b.Size = UDim2.fromOffset(210, 44); b.StudsOffsetWorldSpace = Vector3.new(0, h * 0.5 + 1.2, 0); b.MaxDistance = 60; b.LightInfluence = 0
+		b.Size = UDim2.fromOffset(210, 44); b.StudsOffsetWorldSpace = Vector3.new(0, top + 0.3, 0); b.MaxDistance = 60; b.LightInfluence = 0
+		b.SizeOffset = Vector2.new(0, 0.5) -- bottom edge on the anchor: at any distance the label clears the egg
 		b.Adornee = body; b.Parent = body
 		local list = Instance.new("UIListLayout"); list.HorizontalAlignment = Enum.HorizontalAlignment.Center; list.Parent = b
 		for i, l in ipairs({ { (size .. " " .. world.Egg):upper(), world.EggColor, 22 }, { luck .. " LUCK", SIZE_COLOR[size], 18 } }) do
