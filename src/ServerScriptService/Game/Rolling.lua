@@ -27,12 +27,14 @@ local rollingFolder = Instance.new("Folder")
 rollingFolder.Name = "Rolling"
 rollingFolder.Parent = workspace
 
--- Riders (pinned on their egg) touch nothing; rolling eggs pass through players, and players pass through each other
+-- Riders (pinned on their egg) touch nothing; rolling eggs pass through players and each other (two players grabbing
+-- one egg get two balls in one spot), and players pass through each other
 for _, g in ipairs({ "Riders", "Eggs", "Players" }) do PhysicsService:RegisterCollisionGroup(g) end
 PhysicsService:CollisionGroupSetCollidable("Riders", "Default", false)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Riders", false)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Eggs", false)
 PhysicsService:CollisionGroupSetCollidable("Riders", "Players", false)
+PhysicsService:CollisionGroupSetCollidable("Eggs", "Eggs", false)
 PhysicsService:CollisionGroupSetCollidable("Eggs", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Players", "Players", false)
 

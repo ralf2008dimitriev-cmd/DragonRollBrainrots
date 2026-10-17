@@ -131,6 +131,22 @@ for k = 1, NW do
 		for _, q in ipairs(workspace:GetPartBoundsInRadius(p, 4, nearParams)) do
 			if CS:HasTag(q, "Obstacle") then check("egg clear of obstacles " .. k, false, egg:GetFullName() .. " near " .. q:GetFullName()) end
 		end
+		-- the ball a grab spawns (Rolling startRoll: R + 1 above the path, kept off the side walls) starts clear of
+		-- every obstacle and of every boulder's sweep, so a roll never begins inside a collider
+		local R = Util.EggBallSize(size) / 2
+		local bx = math.clamp(p.X, M.TrackX - hw + R + 1, M.TrackX + hw - R - 1)
+		local ballAt = (Util.TrackFrame(bx, p.Z) * CFrame.new(0, R + 1, 0)).Position
+		for _, q in ipairs(workspace:GetPartBoundsInRadius(ballAt, R + 0.5, nearParams)) do
+			if CS:HasTag(q, "Obstacle") then
+				check("egg ball clear of obstacles " .. k, false, ("%s's %g-stud ball overlaps %s"):format(egg:GetFullName(), R * 2, q:GetFullName()))
+			end
+		end
+		for _, b in ipairs(CS:GetTagged("Slider")) do
+			local lp = b:GetAttribute("BaseCF"):PointToObjectSpace(ballAt)
+			local range = b:GetAttribute("Range")
+			local gap = (lp - Vector3.new(math.clamp(lp.X, -range, range), 0, 0)).Magnitude - R - b.Size.X / 2
+			check("egg ball clear of boulders " .. k, gap >= 0.5, ("%s's %g-stud ball is %.1f from %s's sweep"):format(egg:GetFullName(), R * 2, gap, b:GetFullName()))
+		end
 		if size == "Medium" then
 			local h = eggHeight(egg)
 			check("egg half an avatar " .. k, h >= 2.3 and h <= 2.9, ("%s is %.2f tall"):format(egg:GetFullName(), h))

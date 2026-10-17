@@ -4,6 +4,8 @@ local p = game:GetService("Players"):GetPlayers()[1]
 local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
 if not (p:GetAttribute("Plot") and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) then return "WAIT player loading" end
 if hook:Invoke("state", p) then return "WAIT player is rolling" end
+-- two players grabbing the same egg get two balls in one spot: they must pass through each other, not fling apart
+if game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Eggs", "Eggs") then return "FAIL rolling eggs collide with each other" end
 local egg
 for _, e in ipairs(game:GetService("CollectionService"):GetTagged("EggPedestal")) do
 	if e:GetAttribute("World") == 1 and e:GetAttribute("Size") == "Large" then egg = e; break end
