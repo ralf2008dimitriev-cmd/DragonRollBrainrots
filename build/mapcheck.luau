@@ -168,6 +168,20 @@ for k = 1, NW do
 	check("eggs zone " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
 end
 
+-- the canyon takes each zone's colours: beside zone k the cliffs lean to its soil and the tufts wear its grass
+local HUB_ROCK = Color3.fromRGB(150, 120, 95)
+local function rgbDist(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude end
+for _, d in ipairs(map.Wall:GetChildren()) do
+	local k = Util.WorldAt(d.Position)
+	if k > 1 then
+		local theme = Config.Themes[k]
+		if d.Name == "CliffTuft" then check("cliff tufts in zone colours", d.Color == theme.Grass, d:GetFullName() .. " in zone " .. k) end
+		if d.Name == "Cliff" then
+			check("cliffs in zone colours", rgbDist(d.Color, theme.Soil) < rgbDist(HUB_ROCK, theme.Soil), d:GetFullName() .. " in zone " .. k)
+		end
+	end
+end
+
 -- flying never uses a prompt's key: holding a fly key by an egg or a kiosk must not grab it or buy
 local promptKey = {}
 for _, d in ipairs(workspace:GetDescendants()) do

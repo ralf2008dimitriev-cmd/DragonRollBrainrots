@@ -650,19 +650,22 @@ local CLIFF = { C(150, 120, 95), C(130, 105, 85), C(165, 135, 105), C(120, 100, 
 local wall, ground = folder("Wall"), folder("Ground")
 -- 70 around the hub; along the path 70 above it, which keeps it >= 40 above anywhere a player can stand
 local function wallHeight(z) return z > -70 and 70 or math.max(70, Util.TrackY(z) + 70) end
+-- beside the path the cliffs lean to that zone's soil and their tufts wear its grass; the hub keeps brown and green
 local function cliffColumn(pos, along)
 	local H, y, top = wallHeight(pos.Y), 0, 0
+	local theme = Config.Themes[Util.WorldAt(Vector3.new(pos.X, 0, pos.Y))]
+	local function tint(c) return theme and c:Lerp(theme.Soil, 0.6) or c end
 	repeat
 		local h = drng:NextNumber(70, 80)
 		local cf = CFrame.fromMatrix(Vector3.new(pos.X, y + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
 			* A(rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-8, 8)))
 		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, drng:NextNumber(18, 26)), CFrame = cf,
-			Color = CLIFF[drng:NextInteger(1, #CLIFF)], Parent = wall, Tags = { "MapWall" } })
+			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = { "MapWall" } })
 		top = y + h
 		y += h * 0.92 -- stacked chunks overlap, so the face has no cracks
 	until top >= H
 	deco({ Name = "CliffTuft", Shape = Enum.PartType.Ball, Size = Vector3.one * drng:NextNumber(14, 20), CFrame = CFrame.new(pos.X, top, pos.Y),
-		Color = C(110, 210, 80), CastShadow = false, Parent = wall })
+		Color = theme and theme.Grass or C(110, 210, 80), CastShadow = false, Parent = wall })
 end
 -- columns every 24 studs; chunks are >= 26 wide, so neighbours always overlap
 for i, a in ipairs(WALL_LOOP) do
