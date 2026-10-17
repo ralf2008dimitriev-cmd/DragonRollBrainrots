@@ -28,7 +28,7 @@ local function applyFloors(plot, floors)
 		local folder = plot.Floors:FindFirstChild("Floor" .. f)
 		for _, p in ipairs(folder and folder:GetDescendants() or {}) do
 			if not p:IsA("BasePart") then continue end
-			if f <= floors then
+			if f <= floors and floors < (p:GetAttribute("HideFrom") or math.huge) then
 				p.Transparency = p:GetAttribute("ShownTransparency") or 0
 				p.CanQuery = true; p.CanCollide = true
 			else

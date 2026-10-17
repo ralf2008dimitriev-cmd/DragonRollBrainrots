@@ -6,6 +6,9 @@ if not (p:GetAttribute("Plot") and p.Character and p.Character:FindFirstChild("H
 if hook:Invoke("state", p) then return "WAIT player is rolling" end
 -- two players grabbing the same egg get two balls in one spot: they must pass through each other, not fling apart
 if game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Eggs", "Eggs") then return "FAIL rolling eggs collide with each other" end
+-- walkers share the path with rolling eggs: eggs pass through every character
+if game:GetService("PhysicsService"):CollisionGroupsAreCollidable("Eggs", "Players") then return "FAIL rolling eggs collide with players" end
+if p.Character.HumanoidRootPart.CollisionGroup ~= "Players" then return "FAIL a walking character is not in the Players collision group" end
 local egg
 for _, e in ipairs(game:GetService("CollectionService"):GetTagged("EggPedestal")) do
 	if e:GetAttribute("World") == 1 and e:GetAttribute("Size") == "Large" then egg = e; break end

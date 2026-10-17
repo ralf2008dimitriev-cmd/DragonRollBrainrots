@@ -738,6 +738,9 @@ for i = 1, #plotColors do
 		if f == 2 then
 			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 28), CFrame = CFrame.new(cx + 8.8, ry, PZ0 + 15), Color = white, Parent = fl })
 			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 28), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 15), Color = white, Parent = fl })
+			-- the back-left gap leads to floor 3's landing: closed until floor 3 is bought (Plots hides it from then on)
+			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 6), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 32), Color = white, Parent = fl,
+				Attrs = { HideFrom = 3 } })
 			floorPart({ Class = "WedgePart", Name = "Ramp", Size = Vector3.new(6, top - below, 21), CFrame = CFrame.new(cx + 12, below + (top - below) / 2, PZ0 + 18.5) * wedgeUpPlusZ,
 				Color = deck, Parent = fl })
 			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx + 12, y, PZ0 + 32), Color = deck, Parent = fl })

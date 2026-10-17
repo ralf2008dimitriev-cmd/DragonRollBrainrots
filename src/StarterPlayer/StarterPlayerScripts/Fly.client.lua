@@ -1,17 +1,18 @@
 -- Fly: press F to fly and F again to land (only if the server set CanFly: the owner, or anyone testing in Studio).
--- Steer with WASD or the thumbstick toward where the camera looks; Space/E rise, Q/Ctrl sink. Riding an egg ends it.
+-- Steer with WASD or the thumbstick toward where the camera looks; Config.Fly keys climb and sink. Riding an egg ends it.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local CAS = game:GetService("ContextActionService")
 local UI = require(script.Parent:WaitForChild("UIKit"))
+local Fly = require(game:GetService("ReplicatedStorage"):WaitForChild("Config")).Fly
 
 local player = Players.LocalPlayer
-local SPEED = 80
 local KEYS = { [Enum.KeyCode.W] = Vector3.new(0, 0, -1), [Enum.KeyCode.S] = Vector3.new(0, 0, 1),
 	[Enum.KeyCode.A] = Vector3.new(-1, 0, 0), [Enum.KeyCode.D] = Vector3.new(1, 0, 0) }
 local flying -- { hum, root, att, lv, ao } while in the air
 local testClimb = false -- Studio checks can't press Space
+local function held(keys) for _, k in ipairs(keys) do if UIS:IsKeyDown(k) then return true end end return false end
 
 local function land()
 	if not flying then return end
@@ -40,7 +41,7 @@ CAS:BindAction("Fly", function(_, state)
 	if state ~= Enum.UserInputState.Begin or not player:GetAttribute("CanFly") then return Enum.ContextActionResult.Pass end
 	if flying then land(); UI.Toast("Landed", UI.Colors.Blue) else takeOff(); if flying then UI.Toast("Flying ✈  (F to land)", UI.Colors.Blue) end end
 	return Enum.ContextActionResult.Sink
-end, false, Enum.KeyCode.F)
+end, false, Fly.Toggle)
 
 RunService.Heartbeat:Connect(function() -- physics rate, so flying works even when the window isn't drawing
 	if not flying then return end
@@ -53,9 +54,9 @@ RunService.Heartbeat:Connect(function() -- physics rate, so flying works even wh
 		for key, v in pairs(KEYS) do if UIS:IsKeyDown(key) then move += v end end
 		dir = cam.RightVector * move.X - cam.LookVector * move.Z
 	end
-	if testClimb or UIS:IsKeyDown(Enum.KeyCode.Space) or UIS:IsKeyDown(Enum.KeyCode.E) then dir += Vector3.yAxis end
-	if UIS:IsKeyDown(Enum.KeyCode.Q) or UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.yAxis end
-	flying.lv.VectorVelocity = dir.Magnitude > 0 and dir.Unit * SPEED or Vector3.zero
+	if testClimb or held(Fly.Up) then dir += Vector3.yAxis end
+	if held(Fly.Down) then dir -= Vector3.yAxis end
+	flying.lv.VectorVelocity = dir.Magnitude > 0 and dir.Unit * Fly.Speed or Vector3.zero
 	local flat = Vector3.new(cam.LookVector.X, 0, cam.LookVector.Z)
 	if flat.Magnitude > 0.01 then flying.ao.CFrame = CFrame.lookAt(Vector3.zero, flat) end
 end)

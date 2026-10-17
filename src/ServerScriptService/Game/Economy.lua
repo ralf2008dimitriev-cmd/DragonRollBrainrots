@@ -16,6 +16,7 @@ for _, t in ipairs(Config.Treadmills) do treadmillDef[t.Name] = t end
 
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
+local BELT_REACH = 14 -- from the root down to the belt, even at the top of a jump (3 standing + JumpHeight 7.2)
 local streak = {} -- [player] = seconds of non-stop running on a treadmill they own
 local nagged = {} -- [player] = os.clock() of the last "buy it first" toast
 
@@ -25,7 +26,7 @@ local function treadmillRate(player, data)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not root then return 0 end
 	rayParams.FilterDescendantsInstances = CS:GetTagged("Treadmill")
-	local hit = workspace:Raycast(root.Position, Vector3.new(0, -8, 0), rayParams)
+	local hit = workspace:Raycast(root.Position, Vector3.new(0, -BELT_REACH, 0), rayParams)
 	local tier = hit and hit.Instance:GetAttribute("Tier")
 	local def = tier and treadmillDef[tier]
 	if not def then return 0 end

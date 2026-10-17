@@ -11,6 +11,7 @@ local Util = require(RS.Util)
 local Net = require(RS.Net)
 local Data = require(script.Parent.Data)
 local Plots = require(script.Parent.Plots)
+local EggLook = require(script.Parent.EggLook)
 
 local Rolling = {}
 local rolls = {}    -- [player] = roll state
@@ -73,33 +74,6 @@ local function say(player, text, color)
 	if lastToast[player] and now - lastToast[player] < 1.5 then return end
 	lastToast[player] = now
 	toast:FireClient(player, text, color)
-end
-
-local function weldTo(a, b)
-	local w = Instance.new("WeldConstraint"); w.Part0 = a; w.Part1 = b; w.Parent = b
-end
-
-local function addCracks(ball, stage)
-	-- each stage adds a few zigzag cracks on the shell
-	local R = ball.Size.X / 2
-	for c = 1, 2 + stage do
-		local dir = rng:NextUnitVector()
-		local tangent = dir:Cross(Vector3.yAxis).Magnitude > 0.1 and dir:Cross(Vector3.yAxis).Unit or dir:Cross(Vector3.xAxis).Unit
-		local p = ball.Position + dir * (R - 0.05)
-		for s = 1, 3 do
-			local seg = Instance.new("Part")
-			seg.Name = "Crack"; seg.Size = Vector3.new(0.18, 0.18, 1.6); seg.Color = Color3.fromRGB(40, 25, 15)
-			seg.Material = Enum.Material.SmoothPlastic; seg.CanCollide = false; seg.CanTouch = false; seg.CanQuery = false
-			seg.Massless = true
-			local turn = CFrame.fromAxisAngle(dir, (s % 2 == 0 and 1 or -1) * math.rad(40))
-			local t = turn:VectorToWorldSpace(tangent)
-			seg.CFrame = CFrame.lookAt(p + t * 0.8, p + t * 1.6)
-			p += t * 1.5
-			p = ball.Position + (p - ball.Position).Unit * (R - 0.05)
-			weldTo(ball, seg)
-			seg.Parent = ball
-		end
-	end
 end
 
 ---------------------------------------------------------------- roll lifecycle
@@ -178,21 +152,16 @@ local function onTouched(player, s, part)
 	if not (isObstacle or isWall) then return end
 	local now = os.clock()
 	if now - s.lastHit < D.HitCooldown then return end
-	local dmg
-	if part:GetAttribute("Kind") == "Lava" then
-		dmg = D.LavaDamage
-	else
-		local speed = impactSpeed(s.ball.Position, part, s.prevVel)
-		if part:GetAttribute("Moving") then speed = math.max(speed, D.MovingObstacleMinImpact) end
-		dmg = Rolling.DamageFor(speed, isWall and not isObstacle)
-	end
+	local speed = impactSpeed(s.ball.Position, part, s.prevVel)
+	if part:GetAttribute("Moving") then speed = math.max(speed, D.MovingObstacleMinImpact) end
+	local dmg = Rolling.DamageFor(speed, isWall and not isObstacle)
 	if dmg <= 0 then return end
 	s.lastHit = now
 	local before = s.hp
 	s.hp = math.max(0, math.floor((s.hp - dmg) * 10 + 0.5) / 10)
 	s.ball:SetAttribute("HP", s.hp)
 	for i, stage in ipairs(E.CrackStages) do
-		if before > stage and s.hp <= stage and s.hp > 0 then addCracks(s.ball, i) end
+		if before > stage and s.hp <= stage and s.hp > 0 then EggLook.Crack(s.ball, i) end
 	end
 	eggHit:FireClient(player, s.hp, dmg)
 	if s.hp <= 0 then shatter(player, s, "broke") end
@@ -216,35 +185,7 @@ local function startRoll(player, world, size, at)
 	ball.TopSurface = Enum.SurfaceType.Smooth; ball.BottomSurface = Enum.SurfaceType.Smooth
 	ball.Anchored = true
 	ball:SetAttribute("Owner", player.UserId); ball:SetAttribute("HP", E.MaxHP); ball:SetAttribute("World", world)
-	local eggs = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Eggs")
-	local look = eggs and eggs:FindFirstChild(def.EggModel)
-	if look then
-		-- the world's Blender egg, as wide as the ball, welded on so it tumbles with it; the ball itself goes invisible
-		local m = look:Clone()
-		local _, size = m:GetBoundingBox()
-		m:ScaleTo(m:GetScale() * R * 2 / math.max(size.X, size.Z))
-		local _, scaled = m:GetBoundingBox()
-		m:PivotTo(CFrame.new(ball.Position - Vector3.new(0, scaled.Y / 2, 0)))
-		for _, q in ipairs(m:GetDescendants()) do
-			if q:IsA("BasePart") then
-				q.Anchored = false; q.Massless = true; q.CanCollide = false; q.CanTouch = false; q.CanQuery = false
-				weldTo(ball, q)
-			end
-		end
-		m.Parent = ball
-		ball.Transparency = 1
-	else
-		-- egg spots
-		for i = 1, 7 do
-			local spot = Instance.new("Part")
-			spot.Name = "Spot"; spot.Shape = Enum.PartType.Ball; spot.Size = Vector3.one * rng:NextNumber(1.6, 2.6)
-			spot.Color = def.EggColor:Lerp(Color3.new(0, 0, 0), 0.25); spot.Material = Enum.Material.SmoothPlastic
-			spot.CanCollide = false; spot.CanTouch = false; spot.CanQuery = false; spot.Massless = true
-			spot.CFrame = CFrame.new(ball.Position + rng:NextUnitVector() * (R - 0.75))
-			weldTo(ball, spot)
-			spot.Parent = ball
-		end
-	end
+	EggLook.Dress(ball, world)
 	local ballAtt = Instance.new("Attachment"); ballAtt.Parent = ball
 	local force = Instance.new("VectorForce")
 	force.Attachment0 = ballAtt; force.RelativeTo = Enum.ActuatorRelativeTo.World; force.ApplyAtCenterOfMass = true
@@ -333,7 +274,8 @@ end
 
 local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Exclude
-local function onJump(player)
+-- the egg jumps only off the ground: the ray reaches 2 studs past the ball's bottom
+function Rolling.Jump(player)
 	local s = rolls[player]
 	if not (s and s.active and not s.done) then return end
 	local now = os.clock()
@@ -368,7 +310,7 @@ function Rolling.State(player) return rolls[player] end
 
 function Rolling.Start()
 	Net.Event("RollInput").OnServerEvent:Connect(onInput)
-	Net.Event("RollJump").OnServerEvent:Connect(onJump)
+	Net.Event("RollJump").OnServerEvent:Connect(Rolling.Jump)
 	RunService.Heartbeat:Connect(step)
 
 	local function bindPedestal(egg)

@@ -117,6 +117,13 @@ Config.Movement = {
 	WalkSpeedPerSpeed = 0.03, -- WalkSpeed = Base + Speed * this
 	MaxWalkSpeed = 90,
 }
+-- flying (the place's owner and Studio testers): F toggles; keys held to climb and sink (never E: every prompt's key)
+Config.Fly = {
+	Speed = 80,
+	Toggle = Enum.KeyCode.F,
+	Up = { Enum.KeyCode.Space },
+	Down = { Enum.KeyCode.Q, Enum.KeyCode.LeftControl },
+}
 
 
 ---------------------------------------------------------------- ROLLING & DAMAGE
@@ -139,7 +146,6 @@ Config.EggSizes = {
 	Medium = { Scale = 1,    BallSize = 10, Luck = 0.10 },
 	Large  = { Scale = 1.35, BallSize = 13, Luck = 0.25 },
 }
-Config.EggSizeOrder = { "Small", "Medium", "Large" }
 
 Config.Damage = {
 	MinImpactSpeed = 8,       -- below this, no damage
@@ -148,7 +154,6 @@ Config.Damage = {
 	ObstacleMax = 60,
 	WallMultiplier = 0.35,    -- walls do 35% of obstacle damage
 	MovingObstacleMinImpact = 30, -- spinning bars, axes, boulders always hit at least this hard
-	LavaDamage = 25,          -- flat damage per lava touch
 	HitCooldown = 0.5,
 }
 
@@ -218,21 +223,21 @@ Config.HubMood = { ClockTime = 14.5, Brightness = 2.4, OutdoorAmbient = Color3.f
 Config.Themes = {
 	{ Tree = "Tree_Grassy", Font = "FredokaOne", Title = Color3.fromRGB(140,255,90), TitleStroke = Color3.fromRGB(15,70,25),
 	  Arch = "Frame", ArchColor = Color3.fromRGB(240,248,255), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(0,225,255),
-	  Stand = Color3.fromRGB(45,95,205), Lines = Color3.fromRGB(255,255,255), Beam = Color3.fromRGB(215,240,255),
+	  Lines = Color3.fromRGB(255,255,255), Beam = Color3.fromRGB(215,240,255),
 	  Particles = "Pollen", Props = "Flags",
 	  Soil = Color3.fromRGB(150,100,60), Grass = Color3.fromRGB(110,210,80),
 	  Mood = { ClockTime = 13.5, Brightness = 2.6, OutdoorAmbient = Color3.fromRGB(150,155,140), TintColor = Color3.fromRGB(250,255,245),
 	    Saturation = 0.28, Contrast = 0.08, Bloom = 0.8, AtmosphereColor = Color3.fromRGB(200,230,255), Decay = Color3.fromRGB(120,170,220), Density = 0.18, Haze = 0.2, Glare = 0 } },
 	{ Tree = "Tree_Forest", Font = "LuckiestGuy", Title = Color3.fromRGB(255,225,120), TitleStroke = Color3.fromRGB(75,40,15),
 	  Arch = "Log", ArchColor = Color3.fromRGB(125,82,45), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(120,255,90),
-	  Stand = Color3.fromRGB(150,100,60), Lines = Color3.fromRGB(255,240,200), Beam = Color3.fromRGB(255,215,150),
+	  Lines = Color3.fromRGB(255,240,200), Beam = Color3.fromRGB(255,215,150),
 	  Particles = "Fireflies", Props = "Lanterns",
 	  Soil = Color3.fromRGB(115,75,45), Grass = Color3.fromRGB(60,165,80),
 	  Mood = { ClockTime = 16.9, Brightness = 2.3, OutdoorAmbient = Color3.fromRGB(175,135,100), TintColor = Color3.fromRGB(255,232,200),
 	    Saturation = 0.15, Contrast = 0.08, Bloom = 1.1, AtmosphereColor = Color3.fromRGB(255,200,150), Decay = Color3.fromRGB(170,110,80), Density = 0.3, Haze = 1.2, Glare = 0.4 } },
 	{ Tree = "Tree_Ice", Font = "Michroma", Icon = "❄", Title = Color3.fromRGB(205,245,255), TitleStroke = Color3.fromRGB(25,85,150),
 	  Arch = "Ring", ArchColor = Color3.fromRGB(185,230,255), ArchMaterial = Enum.Material.Glass, Neon = Color3.fromRGB(140,235,255),
-	  Stand = Color3.fromRGB(215,232,250), Lines = Color3.fromRGB(110,215,255), Beam = Color3.fromRGB(190,240,255),
+	  Lines = Color3.fromRGB(110,215,255), Beam = Color3.fromRGB(190,240,255),
 	  Particles = "Snow",
 	  Soil = Color3.fromRGB(120,140,170), Grass = Color3.fromRGB(235,245,255),
 	  Mood = { ClockTime = 12, Brightness = 2.4, OutdoorAmbient = Color3.fromRGB(170,190,215), TintColor = Color3.fromRGB(225,240,255),
@@ -240,7 +245,7 @@ Config.Themes = {
 	{ Tree = "Tree_Lava", Font = "Bangers", Title = Color3.fromRGB(255,170,40), TitleStroke = Color3.fromRGB(95,10,0),
 	  TitleGradient = { Color3.fromRGB(255,235,90), Color3.fromRGB(255,60,20) },
 	  Arch = "Ring", ArchColor = Color3.fromRGB(55,40,38), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,120,20),
-	  Stand = Color3.fromRGB(62,48,45), Lines = Color3.fromRGB(255,105,20), LinesNeon = true, Beam = Color3.fromRGB(255,150,60),
+	  Lines = Color3.fromRGB(255,105,20), LinesNeon = true, Beam = Color3.fromRGB(255,150,60),
 	  Particles = "Embers", Props = "Cracks",
 	  Soil = Color3.fromRGB(90,50,45), Grass = Color3.fromRGB(105,120,55),
 	  Mood = { ClockTime = 16.4, Brightness = 2.6, OutdoorAmbient = Color3.fromRGB(215,115,75), TintColor = Color3.fromRGB(255,185,150),
@@ -248,7 +253,7 @@ Config.Themes = {
 	{ Tree = "Tree_Sky", Font = "Merriweather", Title = Color3.fromRGB(255,225,110), TitleStroke = Color3.fromRGB(120,80,10),
 	  TitleGradient = { Color3.fromRGB(255,255,235), Color3.fromRGB(255,200,60) },
 	  Arch = "Ring", ArchColor = Color3.fromRGB(248,246,240), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,215,80),
-	  Stand = Color3.fromRGB(245,240,228), Lines = Color3.fromRGB(255,210,70), LinesNeon = true, Beam = Color3.fromRGB(255,230,140),
+	  Lines = Color3.fromRGB(255,210,70), LinesNeon = true, Beam = Color3.fromRGB(255,230,140),
 	  Particles = "Sparkles", Props = "SkyBeams",
 	  Soil = Color3.fromRGB(235,205,150), Grass = Color3.fromRGB(175,240,170),
 	  Mood = { ClockTime = 15, Brightness = 2.6, OutdoorAmbient = Color3.fromRGB(190,175,150), TintColor = Color3.fromRGB(255,246,225),

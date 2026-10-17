@@ -155,6 +155,35 @@ for k = 1, NW do
 	check("eggs zone " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
 end
 
+-- flying never uses a prompt's key: holding a fly key by an egg or a kiosk must not grab it or buy
+local promptKey = {}
+for _, d in ipairs(workspace:GetDescendants()) do
+	if d:IsA("ProximityPrompt") then promptKey[d.KeyboardKeyCode] = d:GetFullName() end
+end
+for _, keys in ipairs({ { Config.Fly.Toggle }, Config.Fly.Up, Config.Fly.Down }) do
+	for _, k in ipairs(keys) do
+		check("fly keys clear of prompts", not promptKey[k], ("%s is also the key of %s"):format(k.Name, tostring(promptKey[k])))
+	end
+end
+
+-- brainrot rigs: each wing pivot sits by the meshes it moves, not by the other wing's (a mirrored import swaps them)
+for _, m in ipairs(RS.Brainrots:GetChildren()) do
+	local wing = {}
+	for _, side in ipairs({ "WingL", "WingR" }) do
+		local pv = m:FindFirstChild("Pivot_" .. side)
+		local sum, n = Vector3.zero, 0
+		for _, w in ipairs(m:GetDescendants()) do
+			if pv and w:IsA("WeldConstraint") and w.Part0 == pv then sum += w.Part1.Position; n += 1 end
+		end
+		wing[side] = n > 0 and { pv = pv.Position, mesh = sum / n }
+	end
+	local L, R = wing.WingL, wing.WingR
+	if L and R then
+		check("wing pivots by their wings", (L.pv - L.mesh).Magnitude < (L.pv - R.mesh).Magnitude
+			and (R.pv - R.mesh).Magnitude < (R.pv - L.mesh).Magnitude, m.Name)
+	end
+end
+
 -- the map is walled in: no baseplate, nothing outside the wall loop, and walls in every escape direction
 check("baseplate", workspace:FindFirstChild("Baseplate") == nil, "workspace.Baseplate still exists")
 local LOOP = { { -310, 196 }, { 310, 196 }, { 310, -70 }, { 55, -70 }, { 55, -1505 }, { -55, -1505 }, { -55, -70 }, { -310, -70 } }

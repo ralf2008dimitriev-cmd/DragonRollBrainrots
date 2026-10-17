@@ -104,7 +104,7 @@ local function refreshInventory()
 	invHeader.Text = ("%d / %d slots  •  %s/s total"):format(#s.Brainrots, s.Slots, Util.Money(s.Income))
 	for _, c in ipairs(invList:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
 	if #s.Brainrots == 0 then
-		UI.Label({ Text = "No brainrots yet! Grab an egg on the mountain and roll it down 🥚", TextColor3 = C.Sub, Size = UDim2.new(1, -12, 0, 30), Parent = invList })
+		UI.Label({ Text = "No brainrots yet! Grab an egg on the path and roll it down 🥚", TextColor3 = C.Sub, Size = UDim2.new(1, -12, 0, 30), Parent = invList })
 	end
 	for i, entry in ipairs(sortedBrainrots()) do
 		local row = brainrotRow(invList, entry, i, 140)

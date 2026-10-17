@@ -207,8 +207,8 @@ for name, parts in pairs(groups) do
 		table.insert(report, ("%s %.1fx%.1fx%.1f (%d meshes, scale fix x%.3f)"):format(name, s.X, s.Y, s.Z, #parts, fix))
 	end
 end
-for top in pairs(containers) do
-	if top.Parent and not top:FindFirstChildWhichIsA("BasePart", true) then top:Destroy() end
+for top in pairs(containers) do -- emptied importer groups; a lone MeshPart that was its own container is in a template now
+	if top.Parent == workspace and not top:FindFirstChildWhichIsA("BasePart", true) then top:Destroy() end
 end
 
 -- orientation check on the treadmill: its console must sit up top and toward -Z (as in the game)

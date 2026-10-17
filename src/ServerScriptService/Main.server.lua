@@ -48,6 +48,7 @@ if game:GetService("RunService"):IsStudio() then
 		elseif cmd == "pickup" or cmd == "roll" then Rolling.Pickup(player, ...)
 		elseif cmd == "grab" then Rolling.Grab(player, ...)
 		elseif cmd == "endroll" then Rolling.End(player)
+		elseif cmd == "jump" then Rolling.Jump(player)
 		elseif cmd == "fly" then devFly:FireClient(player, ...) -- (on, climbing): Fly.client.lua without a keyboard
 		elseif cmd == "buytreadmill" then return Economy.BuyTreadmill(player, ...)
 		elseif cmd == "buyfloor" then return Economy.BuyFloor(player)
