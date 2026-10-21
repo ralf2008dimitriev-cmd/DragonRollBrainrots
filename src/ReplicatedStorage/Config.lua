@@ -5,14 +5,14 @@ local Config = {}
 Config.RarityOrder = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 
 Config.Rarities = {
-	-- Income = $/s. Scale/Glow/Particles drive the look. SpinCost = mutation machine price.
+	-- Income = $/s. Scale/Glow/Particles/SparkleSize drive the look: glow and sparkles start at Epic. SpinCost = mutation machine price.
 	Common    = { Income = 1,    Color = Color3.fromRGB(170,170,170), Scale = 1.0,  Glow = 0,   Particles = 0,  SpinCost = 50 },
-	Uncommon  = { Income = 3,    Color = Color3.fromRGB(85,200,85),   Scale = 1.1,  Glow = 0.5, Particles = 2,  SpinCost = 200 },
-	Rare      = { Income = 10,   Color = Color3.fromRGB(60,140,255),  Scale = 1.2,  Glow = 1,   Particles = 4,  SpinCost = 1000 },
-	Epic      = { Income = 35,   Color = Color3.fromRGB(170,80,255),  Scale = 1.35, Glow = 2,   Particles = 8,  SpinCost = 5000 },
-	Legendary = { Income = 120,  Color = Color3.fromRGB(255,150,30),  Scale = 1.5,  Glow = 3,   Particles = 14, SpinCost = 25000 },
-	Mythic    = { Income = 500,  Color = Color3.fromRGB(255,50,50),   Scale = 1.7,  Glow = 4,   Particles = 22, SpinCost = 150000 },
-	Secret    = { Income = 2500, Color = Color3.fromRGB(255,255,255), Scale = 2.0,  Glow = 6,   Particles = 35, SpinCost = 1000000, Rainbow = true },
+	Uncommon  = { Income = 3,    Color = Color3.fromRGB(85,200,85),   Scale = 1.1,  Glow = 0,   Particles = 0,  SpinCost = 200 },
+	Rare      = { Income = 10,   Color = Color3.fromRGB(60,140,255),  Scale = 1.2,  Glow = 0,   Particles = 0,  SpinCost = 1000 },
+	Epic      = { Income = 35,   Color = Color3.fromRGB(170,80,255),  Scale = 1.35, Glow = 2,   Particles = 10, SparkleSize = 0.5,  SpinCost = 5000 },
+	Legendary = { Income = 120,  Color = Color3.fromRGB(255,150,30),  Scale = 1.5,  Glow = 3,   Particles = 18, SparkleSize = 0.6, SpinCost = 25000 },
+	Mythic    = { Income = 500,  Color = Color3.fromRGB(255,50,50),   Scale = 1.7,  Glow = 4,   Particles = 28, SparkleSize = 0.75, SpinCost = 150000 },
+	Secret    = { Income = 2500, Color = Color3.fromRGB(255,255,255), Scale = 2.0,  Glow = 6,   Particles = 60, SparkleSize = 1.0, SpinCost = 1000000, Rainbow = true },
 }
 
 ---------------------------------------------------------------- BRAINROTS

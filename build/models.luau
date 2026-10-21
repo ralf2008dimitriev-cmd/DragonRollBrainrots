@@ -12,8 +12,11 @@ local RS = game:GetService("ReplicatedStorage")
 local tmp = Instance.new("Folder")
 RS.ModelPalette:Clone().Parent = tmp
 RS.Config:Clone().Parent = tmp
+RS.Util:Clone().Parent = tmp
+RS.BrainrotVisuals:Clone().Parent = tmp
 local Palette = require(tmp.ModelPalette)
 local Config = require(tmp.Config)
+local Visuals = require(tmp.BrainrotVisuals)
 tmp:Destroy()
 
 local models = RS:FindFirstChild("Models") or Instance.new("Folder")
@@ -130,9 +133,10 @@ local function rig(m, info, pivots, fix)
 		box.Parent = m
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "RarityAura"; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		e.Shape = Enum.ParticleEmitterShape.Box; e.Color = ColorSequence.new(rarity.Color); e.Rate = rarity.Particles
-		e.LightEmission = 1; e.Size = NumberSequence.new(0.5, 0); e.Speed = NumberRange.new(0.5, 1.5)
-		e.Lifetime = NumberRange.new(1, 2); e.Parent = box
+		e.Shape = Enum.ParticleEmitterShape.Box; e.Rate = rarity.Particles
+		e.Color = rarity.Rainbow and Visuals.Rainbow or ColorSequence.new(rarity.Color)
+		e.LightEmission = 1; e.Size = NumberSequence.new(rarity.SparkleSize or 0.5, 0); e.Speed = NumberRange.new(0.5, 1.5)
+		e.Lifetime = rarity.Rainbow and NumberRange.new(1.5, 3) or NumberRange.new(1, 2); e.Parent = box
 	end
 	local label = Instance.new("Attachment")
 	label.Name = "LabelAnchor"; label.Parent = root
