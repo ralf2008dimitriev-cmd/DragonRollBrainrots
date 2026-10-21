@@ -274,11 +274,41 @@ local function buildProps(sf, theme, k, z, y1)
 				local l = Instance.new("PointLight"); l.Range = 18; l.Brightness = 1.2; l.Color = C(255, 190, 110); l.Parent = lamp
 			end
 		end
-	elseif theme.Props == "Cracks" then
-		for _ = 1, 24 do
-			local cf = Util.TrackFrame(M.TrackX + drng:NextNumber(-hw + 3, hw - 3), drng:NextNumber(zTop + 10, zBottom - 10))
-			deco({ Name = "LavaCrack", Size = Vector3.new(0.5, 0.06, drng:NextNumber(5, 10)), CFrame = cf * CFrame.new(0, 0.04, 0) * A(0, drng:NextNumber(0, math.pi), 0),
-				Color = theme.Lines, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+	elseif theme.Props == "Lava" then
+		-- natural lava: streams winding over the ground, each a chain of short glowing pieces on a dark crust that turns
+		-- a little at every step and swells and thins as it goes; about half end in a small pool
+		local CRUST = C(45, 28, 26)
+		local function piece(name, x, z, w, len, yaw, h)
+			local cf = Util.TrackFrame(x, z) * CFrame.new(0, h, 0) * A(0, yaw, 0)
+			local flow = deco({ Name = name, Size = Vector3.new(w, 0.12, len), CFrame = cf, Color = theme.Lines, Material = Enum.Material.Neon,
+				CastShadow = false, Parent = sf })
+			deco({ Name = "Crust", Size = Vector3.new(w + 1.4, 0.1, len + 0.8), CFrame = cf * CFrame.new(0, -0.04, 0), Color = CRUST,
+				CastShadow = false, Parent = flow })
+			return flow
+		end
+		for f = 1, 9 do
+			local x, z = M.TrackX + drng:NextNumber(-hw + 10, hw - 10), drng:NextNumber(zTop + 20, zBottom - 20)
+			local heading = drng:NextNumber(0, math.pi * 2)
+			local w = drng:NextNumber(1.4, 2.6)
+			for _ = 1, drng:NextInteger(6, 11) do
+				heading += drng:NextNumber(0.12, 0.45) * (drng:NextNumber() < 0.5 and -1 or 1)
+				w = math.clamp(w + drng:NextNumber(-0.5, 0.5), 1.0, 3.4)
+				local len = drng:NextNumber(3, 6)
+				local dx, dz = math.sin(heading) * len, math.cos(heading) * len
+				if math.abs(x + dx - M.TrackX) > hw - 4 then heading = -heading; dx = -dx end -- bend back off the path's edge
+				if z + dz > zBottom - 8 or z + dz < zTop + 8 then heading = math.pi - heading; dz = -dz end
+				local p = piece("LavaFlow", x + dx / 2, z + dz / 2, w, len + 0.6, heading, 0.08)
+				p:SetAttribute("Flow", k * 100 + f)
+				x, z = x + dx, z + dz
+			end
+			if drng:NextNumber() < 0.5 then
+				local r = drng:NextNumber(3, 5)
+				local cf = Util.TrackFrame(x, z) * CFrame.new(0, 0.09, 0) * A(0, 0, rad(90))
+				local pool = deco({ Name = "LavaPool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, r * 2, r * 1.6), CFrame = cf,
+					Color = theme.Lines, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+				deco({ Name = "Crust", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, r * 2 + 1.6, r * 1.6 + 1.6), CFrame = cf * CFrame.new(-0.04, 0, 0),
+					Color = CRUST, CastShadow = false, Parent = pool })
+			end
 		end
 	elseif theme.Props == "SkyBeams" then
 		for _, x in ipairs({ M.TrackX - archHalf, M.TrackX + archHalf }) do
@@ -490,6 +520,18 @@ function builders.RockRow(z, k)
 		x += rng:NextNumber(4.5, 7)
 	end
 end
+-- a giant obstacle in the area's own theme (Config.Themes[k].Giant): a big collider ball half sunk into the path
+function builders.Giant(z, k)
+	local s = rng:NextNumber(14, 18)
+	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + s / 2 + 4, hw - s / 2 - 4), z)
+	local p = stone("Giant", s, ground * CFrame.new(0, s * 0.3, 0))
+	obstacleTags(p, "Giant")
+	local look = prop(Config.Themes[k].Giant)
+	if look then
+		p.Transparency = 1
+		placeProp(look, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles)
+	end
+end
 function builders.RollingBoulder(z)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 4.5, 0)
 	local p = stone("Boulder", 9, cf)
@@ -517,8 +559,11 @@ for k, world in ipairs(Config.Worlds) do
 	local z = zoneStart(k + 1) + 15
 	local stop = zoneStart(k) - (k == 1 and 45 or 15)
 	count[k] = 0
+	local giant, middle = false, (z + stop) / 2
 	while z < stop do
 		local kind = world.Obstacles[rng:NextInteger(1, #world.Obstacles)]
+		if not giant and z > middle and table.find(world.Obstacles, "Giant") then kind = "Giant" end -- every area gets one
+		if kind == "Giant" then giant = true end
 		builders[kind](z, k)
 		count[k] += 1
 		z += world.Spacing * rng:NextNumber(0.85, 1.15)

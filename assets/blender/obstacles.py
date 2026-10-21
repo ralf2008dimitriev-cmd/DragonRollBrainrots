@@ -8,6 +8,9 @@ import bmesh
 from mathutils import Matrix, Vector
 
 T = Matrix.Translation
+RX = lambda a: Matrix.Rotation(a, 4, "X")
+RY = lambda a: Matrix.Rotation(a, 4, "Y")
+RZ = lambda a: Matrix.Rotation(a, 4, "Z")
 UPRIGHT = Matrix.Rotation(-math.pi / 2, 4, "Y")  # a voxel.py cylinder's axis (local X) stood up along Z
 
 
@@ -171,6 +174,48 @@ def tree_sky():
           {"Trunk": (0.92, 0.88, 0.78), "Leaves": (1.0, 0.76, 0.88), "Leaves2": (0.84, 0.76, 1.0)}, 22)
 
 
+# ---------------------------------------------------------------- giants: 2 across like the rocks (map.luau scales them by
+# the collider), one per area (Config.Themes[k].Giant)
+def giant_mushroom():
+    shapes = [("Stem", "cyl", T((0, 0, 0.6)) @ UPRIGHT, V(1.2, 0.8, 0.8)),
+              ("Cap", "halfball", T((0, 0, 1.05)), V(2.0, 2.0, 1.3))]
+    for a in range(6):
+        shapes.append(("Spot", "ball", T((math.cos(a * 1.05) * 0.62, math.sin(a * 1.05) * 0.62, 1.48 - (a % 2) * 0.08)), V(0.32, 0.32, 0.22)))
+    build("Giant_Mushroom", shapes, {"Stem": (0.98, 0.94, 0.86), "Cap": (0.88, 0.18, 0.15), "Spot": (0.97, 0.98, 1.0)}, 14, flat=("Spot",))
+
+
+def giant_stump():
+    shapes = [("Bark", "cyl", T((0, 0, 0.6)) @ UPRIGHT, V(1.2, 1.7, 1.7)),
+              ("Rings", "cyl", T((0, 0, 1.21)) @ UPRIGHT, V(0.06, 1.4, 1.4)),
+              ("Moss", "ball", T((0.5, 0.3, 1.2)), V(0.7, 0.6, 0.25))]
+    for a in range(5):  # roots spreading out to the full 2 across
+        shapes.append(("Bark", "block", T((math.cos(a * 1.26) * 0.75, math.sin(a * 1.26) * 0.75, 0.18)) @ RZ(a * 1.26), V(0.55, 0.3, 0.36)))
+    build("Giant_Stump", shapes, {"Bark": (0.45, 0.30, 0.18), "Rings": (0.86, 0.70, 0.48), "Moss": (0.43, 0.67, 0.27)}, 12, flat=("Rings",))
+
+
+def giant_iceberg():
+    shapes = []
+    for i, (x, y, h, a) in enumerate(((0, 0, 2.2, 0.0), (0.45, 0.3, 1.5, 0.3), (-0.5, -0.2, 1.7, -0.25), (0.1, -0.5, 1.2, 0.2), (-0.3, 0.5, 1.0, -0.3))):
+        shapes.append(("Ice" if i % 2 == 0 else "Ice2", "block", T((x, y, h / 2)) @ RX(a * 0.5) @ RZ(i * 0.7), V(0.9, 0.9, h)))
+    shapes.append(("Snow", "ball", T((0, 0, 2.15)), V(0.7, 0.7, 0.35)))
+    build("Giant_Iceberg", shapes, {"Ice": (0.62, 0.86, 1.0), "Ice2": (0.80, 0.94, 1.0), "Snow": (0.97, 0.98, 1.0)}, 14, flat=("Snow",))
+
+
+def giant_volcano():
+    shapes = [("Rock", "cyl", T((0, 0, (z0 + z1) / 2)) @ UPRIGHT, V(z1 - z0, 2 * r, 2 * r))
+              for z0, z1, r in ((0, 0.4, 1.0), (0.4, 0.8, 0.82), (0.8, 1.2, 0.64), (1.2, 1.5, 0.5))]
+    shapes.append(("Glow", "cyl", T((0, 0, 1.52)) @ UPRIGHT, V(0.06, 0.7, 0.7)))
+    for a in (0.3, 2.4, 4.4):  # lava running down the sides
+        shapes.append(("Glow", "block", T((math.cos(a) * 0.62, math.sin(a) * 0.62, 0.95)) @ RZ(a) @ RY(0.7), V(0.14, 0.18, 0.9)))
+    build("Giant_Volcano", shapes, {"Rock": (0.24, 0.20, 0.20), "Glow": (1.0, 0.42, 0.08)}, 12, flat=("Glow",))
+
+
+def giant_cloud():
+    build("Giant_Cloud", [("Cloud", "ball", T((0, 0, 0.75)), V(1.6, 1.5, 1.5)), ("Cloud", "ball", T((0.5, 0.2, 0.55)), V(1.1, 1.1, 1.1)),
+                          ("Cloud", "ball", T((-0.55, -0.1, 0.55)), V(1.1, 1.0, 1.0)), ("Cloud", "ball", T((0.15, 0.1, 1.25)), V(0.9, 0.9, 0.8))],
+          {"Cloud": (0.97, 0.98, 1.0)}, 12)
+
+
 # the smooth props of the same names go; everything else in Props stays
 REPLACED = ("Rock", "Boulder", "Log", "Tree_Grassy", "Tree_Forest", "Tree_Ice", "Tree_Lava", "Tree_Sky")
 for name in REPLACED:
@@ -181,7 +226,8 @@ for name in REPLACED:
             bpy.data.objects.remove(ch)
         bpy.data.objects.remove(old)
 for f in (rock, rock_meatball, rock_coffeecup, boulder, boulder_pizza, log, log_baguette,
-          tree_grassy, tree_forest, tree_ice, tree_lava, tree_sky):
+          tree_grassy, tree_forest, tree_ice, tree_lava, tree_sky,
+          giant_mushroom, giant_stump, giant_iceberg, giant_volcano, giant_cloud):
     f()
 # lay the new ones out in a row above the other props, for looking at them
 for i, name in enumerate(TRIS):

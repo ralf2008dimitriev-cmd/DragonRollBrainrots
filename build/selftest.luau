@@ -72,11 +72,8 @@ for i, w in ipairs(Config.Worlds) do
 end
 for i, t in ipairs(Config.Themes) do
 	assert(typeof(t.Soil) == "Color3" and typeof(t.Grass) == "Color3", "theme " .. i .. " soil/grass")
-	assert(t.Mood.Contrast <= 0.10, "mood " .. i .. " contrast")
-	assert(t.Mood.Saturation >= (i == 3 and 0.05 or 0.15), "mood " .. i .. " saturation")
 end
-assert(Config.HubMood.Contrast <= 0.10 and Config.HubMood.Saturation >= 0.15, "hub mood")
-assert(Config.Themes[4].Mood.ClockTime == 16.4, "volcano clock")
+assert(Config.HubMood.Contrast <= 0.10 and Config.HubMood.Saturation >= 0.15, "hub mood") -- the one look everywhere
 
 -- egg sizes: bigger eggs are luckier and roll as a bigger ball; unknown sizes fall back to today's egg
 assert(Util.EggLuck("Small") == 0 and Util.EggLuck("Medium") == 0.10 and Util.EggLuck("Large") == 0.25, "egg luck")

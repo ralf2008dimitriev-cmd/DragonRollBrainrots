@@ -371,7 +371,8 @@ check("stud budget", studTextures < 6000, studTextures .. " stud textures")
 -- boulder or log's look covers its collider's footprint within 25%
 local props = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Props")
 local VOXEL = { "Rock", "Rock_Meatball", "Rock_CoffeeCup", "Boulder", "Boulder_Pizza", "Log", "Log_Baguette",
-	"Tree_Grassy", "Tree_Forest", "Tree_Ice", "Tree_Lava", "Tree_Sky" }
+	"Tree_Grassy", "Tree_Forest", "Tree_Ice", "Tree_Lava", "Tree_Sky",
+	"Giant_Mushroom", "Giant_Stump", "Giant_Iceberg", "Giant_Volcano", "Giant_Cloud" }
 for _, n in ipairs(VOXEL) do
 	local m = props and props:FindFirstChild(n)
 	local mesh = m and m:FindFirstChildWhichIsA("MeshPart", true)
@@ -385,7 +386,7 @@ local function footprint(cf, size) -- width x depth in the object's own frame (a
 end
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	local kind = o:GetAttribute("Kind")
-	if o.Transparency == 1 and (kind == "Rock" or kind == "RockRow" or kind == "RollingBoulder" or kind == "Log") then
+	if o.Transparency == 1 and (kind == "Rock" or kind == "RockRow" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant") then
 		local best, nearest = nil, math.huge -- the look whose middle is nearest the collider's (not a pebble beside it)
 		for _, m in ipairs(map:GetDescendants()) do
 			if m:IsA("Model") and table.find(VOXEL, m.Name) then
@@ -427,6 +428,47 @@ for k = 1, NW do
 	end
 	check("decor count", count >= 25 and edge > 0 and top > 0, ("area %d: %d pieces (%d edge, %d top)"):format(k, count, edge, top))
 end
+
+-- one look for the whole map: no area carries its own lighting mood (Mood.client.lua uses Config.HubMood everywhere)
+for k = 1, NW do check("no area filters", Config.Themes[k].Mood == nil, "Config.Themes[" .. k .. "].Mood") end
+
+-- natural lava in the lava area: winding streams (no straight cracks), each turning as it goes, with crusted edges
+local lavaK
+for k = 1, NW do if Config.Themes[k].Props == "Lava" then lavaK = k end end
+check("lava area", lavaK ~= nil, "a theme with Props = \"Lava\"")
+local flows = {}
+for _, d in ipairs(map:GetDescendants()) do
+	check("no straight cracks", d.Name ~= "LavaCrack", d:GetFullName())
+	if d.Name == "LavaFlow" then
+		local f = d:GetAttribute("Flow")
+		flows[f] = flows[f] or {}
+		table.insert(flows[f], d)
+		check("lava has a crust", d:FindFirstChild("Crust") or (d.Parent and d.Parent:FindFirstChild("Crust")), d:GetFullName())
+	end
+end
+local nFlows, segs = 0, 0
+for _, list in pairs(flows) do
+	nFlows += 1; segs += #list
+	local turns = 0
+	for i = 2, #list do
+		if math.abs(list[i].CFrame.LookVector:Dot(list[i - 1].CFrame.LookVector)) < 0.995 then turns += 1 end
+	end
+	check("lava winds", #list < 3 or turns >= 1, ("flow of %d segments never turns"):format(#list))
+end
+check("lava flows", nFlows >= 6 and segs >= 40, nFlows .. " flows, " .. segs .. " segments")
+
+-- giant themed obstacles: every area has at least one, built as its own theme's giant
+local giants = {}
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	if o:GetAttribute("Kind") == "Giant" then
+		local k = Util.WorldAt(o.Position)
+		giants[k] = (giants[k] or 0) + 1
+		check("giant size", math.max(o.Size.X, o.Size.Z) >= 14, o:GetFullName())
+		local look = o.Parent and o.Parent:FindFirstChild(Config.Themes[k].Giant or "?")
+		check("giant in its theme", look ~= nil, o:GetFullName() .. " in area " .. k)
+	end
+end
+for k = 1, NW do check("giant per area", (giants[k] or 0) >= 1, "area " .. k) end
 
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}
