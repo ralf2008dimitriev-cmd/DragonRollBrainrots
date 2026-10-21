@@ -14,6 +14,8 @@ local cfg = fakeRS.Config
 cfg.Source = cfg.Source:gsub("(Epic%s*=%s*{[^}]-)SparkleSize = [%d%.]+,%s*", "%1")
 local epic = Instance.new("MeshPart")
 epic.Name = "Brainrot_PlaneCroc__Body-Skin_468c3c"; epic.Parent = fakeWS
+local pupil = Instance.new("MeshPart")
+pupil.Name = "Brainrot_PlaneCroc__Head-EyePupil"; pupil.Parent = fakeWS
 local realGame = game
 local sandbox = { GetService = function(_, name) return name == "ReplicatedStorage" and fakeRS or realGame:GetService(name) end }
 local ok, report = pcall(function(workspace, game)
@@ -24,6 +26,9 @@ local kept = template and template:FindFirstChildWhichIsA("BasePart", true)
 local croc = fakeRS:FindFirstChild("Brainrots") and fakeRS.Brainrots:FindFirstChild("Coccodrillo Aeroplano")
 local aura = croc and croc:FindFirstChild("RarityAura", true)
 local stripped = not cfg.Source:match("Epic%s*=%s*{[^}]-SparkleSize")
+local faceMotor = croc and croc.Joints:FindFirstChild("Face_EyePupil")
+local faceOk = faceMotor and faceMotor:IsA("Motor6D") and faceMotor.Part1 and faceMotor.Part1.Name == "EyePupil"
+	and not faceMotor.Part1:FindFirstChildOfClass("WeldConstraint")
 fakeWS:Destroy(); fakeRS:Destroy()
 if not ok then return "FAIL models.luau errored: " .. tostring(report) end
 if not kept then return "FAIL a lone imported MeshPart was destroyed with its container (template empty)" end
@@ -33,4 +38,5 @@ if not aura then return "FAIL Epic brainrot without SparkleSize got no RarityAur
 local RC = require(realRS.Config:Clone())
 local want = 0.5 * RC.BrainrotBaseScale * RC.Rarities.Epic.Scale
 if math.abs(aura.Size.Keypoints[1].Value - want) > 1e-3 then return ("FAIL missing SparkleSize should default to 0.5 (%.3f scaled), got %.3f"):format(want, aura.Size.Keypoints[1].Value) end
-return "PASS a lone imported MeshPart stays in its template; rarity without SparkleSize ok"
+if not faceOk then return "FAIL face part EyePupil is not on its own Motor6D (Joints.Face_EyePupil)" end
+return "PASS a lone imported MeshPart stays in its template; rarity without SparkleSize ok; face parts on Face_ motors"

@@ -34,6 +34,17 @@ function Visuals.IsFace(part)
 	return false
 end
 
+-- Face idle pose at time t for a brainrot with its own seed: blink 1 = open .. 0 = shut (a quick blink every few
+-- seconds), look = glance direction (-1..1 each way, inside the eye), brow 0..1 = how far the brows lift, grin 0..1
+-- = how wide the mouth opens. Smooth in t, so the client just evaluates it every frame.
+function Visuals.FacePose(t, seed)
+	local period = 3.5 + (seed * 3.17) % 2
+	local phase = (t + seed * 1.7) % period
+	local blink = phase < 0.18 and math.abs(phase / 0.18 * 2 - 1) or 1
+	local look = Vector2.new(math.sin(t * 0.7 + seed) * 0.6 + math.sin(t * 1.9 + seed * 2) * 0.3, math.sin(t * 0.5 + seed * 3) * 0.35)
+	return { blink = blink, look = look, brow = math.max(0, math.sin(t * 0.9 + seed)) ^ 3, grin = 0.5 + 0.5 * math.sin(t * 1.3 + seed * 0.7) }
+end
+
 local function bodyParts(model)
 	local parts = {}
 	for _, p in ipairs(model:GetDescendants()) do

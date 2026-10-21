@@ -101,7 +101,15 @@ local function rig(m, info, pivots, fix)
 	for _, e in ipairs(info) do
 		local p = e.part
 		p.Anchored = false; p.Massless = true
-		weld(anchors[e.group] or root, p)
+		local anchor = anchors[e.group] or root
+		if Visuals.IsFace(p) then -- its own joint, so the client's idle animation can blink, glance and grin
+			local mo = Instance.new("Motor6D")
+			mo.Name = "Face_" .. p.Name; mo.Part0 = anchor; mo.Part1 = p
+			mo.C0 = anchor.CFrame:ToObjectSpace(p.CFrame); mo.C1 = CFrame.identity
+			mo.Parent = joints
+		else
+			weld(anchor, p)
+		end
 	end
 	-- character extras the part-built looks had
 	local function find(prefix)
