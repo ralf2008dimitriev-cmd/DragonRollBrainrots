@@ -47,7 +47,8 @@ end
 
 -- Whole-body idle pose at time t, one style per character (Config.Brainrots[].Idle): pos = body offset in studs
 -- at model scale 1, rot = body pitch/yaw/roll, head / armL / armR = joint angles (X nod or swing forward, Y turn,
--- Z roll; a negative armL.Z or positive armR.Z lifts the arm out to the side). Smooth in t.
+-- Z roll; a negative armL.Z or positive armR.Z lifts the arm out to the side), ring = how far a Ring joint (the galaxy
+-- cow's saucer ring and planets) has turned. Smooth in t.
 local sin, cos, abs, max, tanh = math.sin, math.cos, math.abs, math.max, math.tanh
 local V = Vector3.new
 local function up(x) return max(0, x) end
@@ -118,8 +119,9 @@ local idle = {
 		return V(0, 0.4 + sin(p * 2.2) * 0.15, 0), V(sin(p * 1.1) * 0.08, 0, sin(p * 0.7) * 0.08), V(0, sin(p * 0.5) * 0.2, 0),
 			V(0, 0, -0.3), V(0, 0, 0.3)
 	end,
-	float = function(p) -- galaxy cow: drifts high and turns slowly, like its saucer
-		return V(0, 0.8 + sin(p * 0.9) * 0.3, 0), V(0, p * 0.5, 0), V(0, 0, sin(p * 0.7) * 0.1), V(0, 0, -0.2), V(0, 0, 0.2)
+	float = function(p) -- galaxy cow: drifts high and sways while its saucer ring spins (pose.ring)
+		return V(0, 0.8 + sin(p * 0.9) * 0.3, 0), V(0, sin(p * 0.4) * 0.25, sin(p * 0.6) * 0.05), V(0, 0, sin(p * 0.7) * 0.1),
+			V(0, 0, -0.2), V(0, 0, 0.2)
 	end,
 	menace = function(p) -- log king: sways, head crooked, tapping its bat
 		return V(0, 0, 0), V(0, 0, sin(p * 0.5) * 0.08), V(0, 0, 0.2 + sin(p * 0.6) * 0.1), V(0, 0, -0.1), V(-up(sin(p * 1.6)) ^ 2, 0, 0)
@@ -134,7 +136,7 @@ table.sort(Visuals.IdleStyles)
 
 function Visuals.IdlePose(style, t, seed)
 	local pos, rot, head, armL, armR = (idle[style] or idle.chill)(t + seed)
-	return { pos = pos, rot = rot, head = head, armL = armL, armR = armR }
+	return { pos = pos, rot = rot, head = head, armL = armL, armR = armR, ring = (t + seed) * 1.2 }
 end
 
 local function bodyParts(model)

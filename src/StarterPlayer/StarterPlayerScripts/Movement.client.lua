@@ -147,6 +147,7 @@ RunService.RenderStepped:Connect(function(dt)
 			if m.Head then m.Head.Transform = CFrame.Angles(pose.head.X, pose.head.Y, pose.head.Z) end
 			if m.WingL then m.WingL.Transform = CFrame.Angles(pose.armL.X, pose.armL.Y, pose.armL.Z) end
 			if m.WingR then m.WingR.Transform = CFrame.Angles(pose.armR.X, pose.armR.Y, pose.armR.Z) end
+			if m.Ring then m.Ring.Transform = CFrame.Angles(0, pose.ring, 0) end
 			for i = 1, 5 do
 				local tail = m["Tail" .. i]
 				if tail then tail.Transform = CFrame.Angles(0, math.sin(p * 2.2 - i * 0.6) * 0.18, 0) end

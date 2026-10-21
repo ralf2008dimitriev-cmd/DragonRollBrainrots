@@ -11,7 +11,7 @@ from mathutils import Vector, Matrix
 col = clear_collection("Brainrots")
 RB = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))  # Roblox (x, y, z) -> Blender (x, -z, y)
 rad = math.radians
-GROUP = {"body": "Body", "head": "Head", "armL": "WingL", "armR": "WingR"}
+GROUP = {"body": "Body", "head": "Head", "armL": "WingL", "armR": "WingR", "ring": "Ring"}
 
 
 def V3(x, y, z):
@@ -256,7 +256,7 @@ FACES = {
     "ToasterRhino": {"eyes": "round", "brows": "heavy", "mouth": "buck", "cheeks": False},  # grumpy
     "CactusElephant": {"eyes": "round", "brows": "worried", "mouth": "smile"},   # shy
     "PizzaBomber": {"eyes": "crazy", "brows": "angry", "mouth": "toothy", "cheeks": False},  # wild
-    "BulbLion": {"eyes": "star", "brows": "happy", "mouth": "grin"},             # bright idea
+    "BulbLion": {"eyes": "round", "brows": "happy", "mouth": "grin"},            # bright idea
     "RocketTurtle": {"eyes": "round", "brows": "none", "mouth": "smirk"},        # cool (wears shades)
     "GalaxyCow": {"eyes": "star", "brows": "worried", "mouth": "o"},             # starstruck
     "LogKing": {"eyes": "crazy", "brows": "heavy", "mouth": "fangs", "cheeks": False},  # creepy
@@ -684,9 +684,10 @@ def GalaxyCow(b):
         b.add("body", "block", V3(0.6, 1.7, 0.6), V3(x, 0.85, z), C(250, 250, 250))
         b.add("body", "block", V3(0.62, 0.3, 0.62), V3(x, 0.15, z), C(40, 40, 40))
     b.add("body", "ball", V3(0.9, 0.5, 0.7), V3(0, 1.75, -0.4), C(255, 170, 190), None, {"Name": "Udder"})
-    b.add("body", "cyl", V3(0.12, 8, 8), CF(0, 3.0, 0) @ A(rad(15), 0, rad(10)), C(170, 110, 255), "Neon", {"Transparency": 0.35, "Name": "Ring"})
+    b.pivot("ring", "Ring", V3(0, 3.0, 0))  # the ring and its planets spin round the cow (Visuals.IdlePose ring)
+    b.add("ring", "cyl", V3(0.12, 8, 8), CF(0, 3.0, 0) @ A(rad(15), 0, rad(10)), C(170, 110, 255), "Neon", {"Transparency": 0.35, "Name": "Ring"})
     for o in (V3(3.6, 5.2, 0), V3(-3.4, 4.6, 1.5), V3(1.0, 6.4, -2.4)):
-        b.add("body", "ball", 0.7, o, C(255, 200, 90), "Neon", {"Name": "Planet"})
+        b.add("ring", "ball", 0.7, o, C(255, 200, 90), "Neon", {"Name": "Planet"})
     b.pivot("head", "Head", V3(0, 3.2, 1.9))
     b.add("head", "block", V3(1.8, 1.6, 1.5), V3(0, 3.6, 2.5), C(250, 250, 250))
     b.add("head", "block", V3(1.6, 0.7, 0.4), V3(0, 3.1, 3.3), C(255, 170, 190), None, {"Name": "Snout"})

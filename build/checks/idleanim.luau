@@ -14,7 +14,7 @@ for _, def in ipairs(Config.Brainrots) do
 	end
 end
 
-local SPIN = { twirl = true, float = true } -- these turn all the way round on purpose
+local SPIN = { twirl = true } -- the ballerina pirouettes all the way round on purpose
 local function flat(f)
 	return { f.pos.X, f.pos.Y, f.pos.Z, f.rot.X, f.rot.Y, f.rot.Z, f.head.X, f.head.Y, f.head.Z,
 		f.armL.X, f.armL.Y, f.armL.Z, f.armR.X, f.armR.Y, f.armR.Z }
@@ -54,4 +54,7 @@ for a, sa in pairs(sig) do
 		end
 	end
 end
+-- the galaxy cow's saucer ring (Ring joint) keeps turning
+local r0, r1 = Visuals.IdlePose("float", 0, 1.3).ring, Visuals.IdlePose("float", 2, 1.3).ring
+if type(r0) ~= "number" or math.abs(r1 - r0) < 1 then return "FAIL pose.ring doesn't turn the saucer ring" end
 return ("PASS %d idle styles, all brainrots assigned, in bounds, smooth and distinct"):format(#Visuals.IdleStyles)
