@@ -223,6 +223,9 @@ Config.Pity = {
 }
 
 ---------------------------------------------------------------- LOOK (visual only: nothing here changes gameplay)
+-- Map meshes get this stud tile (assets/textures/stud.png, made by tools/studtile.py) as a Texture; plain parts use
+-- stud surfaces. Empty until the image is imported into Studio (Asset Manager) and its id pasted here.
+Config.Look = { StudTexture = "" }
 -- One theme per world, in Config.Worlds order. build/map.luau uses it for the level arches, banners,
 -- stands, field lines, props and particles. Font is an Enum.Font name (unknown names fall back to FredokaOne).
 -- Arch = "Frame" (goal posts), "Log" or "Ring". TitleGradient (top, bottom) overrides Title on the banner.

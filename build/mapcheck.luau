@@ -100,8 +100,8 @@ for row, rocks in pairs(rows) do
 	check("rock row gap", widest >= 16, ("row %s widest clear span %.1f"):format(tostring(row), widest))
 end
 
--- cartoon look: smooth materials only, on the map and on the plots
-local smooth = { [Enum.Material.SmoothPlastic] = true, [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true }
+-- cartoon look: smooth materials or classic studded Plastic, on the map and on the plots
+local smooth = { [Enum.Material.SmoothPlastic] = true, [Enum.Material.Plastic] = true, [Enum.Material.Neon] = true, [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true }
 for _, root in ipairs({ map, workspace:FindFirstChild("Plots") }) do
 	for _, d in ipairs(root and root:GetDescendants() or {}) do
 		if d:IsA("BasePart") and not smooth[d.Material] then check("material", false, d:GetFullName() .. " is " .. d.Material.Name) end
@@ -343,6 +343,29 @@ for _, tag in ipairs({ "Treadmill", "TreadmillShop" }) do
 	for _, b in ipairs(CS:GetTagged(tag)) do check("arena on the terrace", onTerrace(b.Position.Z) and b.Position.Y < 4, b:GetFullName()) end
 end
 for _, o in ipairs(CS:GetTagged("Obstacle")) do check("terrace clear", not onTerrace(o.Position.Z), o:GetFullName()) end
+
+-- classic studs on everything: plain parts get stud surfaces, meshes a stud texture; see-through, glowing and
+-- force-field parts are left alone; the texture count stays bounded
+local SEE = { [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Neon] = true }
+check("stud texture in Config", Config.Look and type(Config.Look.StudTexture) == "string" and Config.Look.StudTexture:match("^rbxassetid://%d+$"),
+	tostring(Config.Look and Config.Look.StudTexture))
+local studTextures = 0
+for _, root in ipairs({ map, workspace.Plots }) do
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("Texture") and d.Name == "Studs" then studTextures += 1 end
+		if d:IsA("BasePart") and d.Transparency < 1 and not CS:HasTag(d, "NoStuds") then
+			if SEE[d.Material] then
+				check("see-through untouched", d.TopSurface ~= Enum.SurfaceType.Studs and not d:FindFirstChild("Studs"), d:GetFullName())
+			elseif d:IsA("MeshPart") then
+				local t = d:FindFirstChild("Studs")
+				check("stud textures", t and t:IsA("Texture") and t.Texture == Config.Look.StudTexture, d:GetFullName())
+			else
+				check("studs", d.TopSurface == Enum.SurfaceType.Studs, d:GetFullName())
+			end
+		end
+	end
+end
+check("stud budget", studTextures < 6000, studTextures .. " stud textures")
 
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}

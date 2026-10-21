@@ -814,9 +814,44 @@ for i = 1, #plotColors do
 	plot.Parent = plots
 end
 
+---------------------------------------------------------------- STUDS
+-- Classic studs on everything in Map and Plots: plain parts get stud surfaces on all six faces (Plastic), meshes a
+-- stud Texture on top and, when taller than 2 studs, on their four sides. Glass, Neon, ForceField, invisible parts
+-- and anything tagged NoStuds keep their look.
+local SEE = { [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Neon] = true }
+local FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
+local function studify(root)
+	local surfaced, textured = 0, 0
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") and d.Transparency < 1 and not SEE[d.Material] and not CS:HasTag(d, "NoStuds") then
+			if d:IsA("MeshPart") then
+				local id = Config.Look.StudTexture
+				if id ~= "" and not d:FindFirstChild("Studs") then
+					local sides = d.Size.Y > 2 and { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+						or { Enum.NormalId.Top }
+					for _, face in ipairs(sides) do
+						local t = Instance.new("Texture")
+						t.Name = "Studs"; t.Texture = id; t.Face = face; t.StudsPerTileU = 1; t.StudsPerTileV = 1; t.Transparency = 0.6
+						t.Parent = d
+						textured += 1
+					end
+				end
+			else
+				d.Material = Enum.Material.Plastic
+				for _, f in ipairs(FACES) do d[f] = Enum.SurfaceType.Studs end
+				surfaced += 1
+			end
+		end
+	end
+	return surfaced, textured
+end
+local studParts, studTex = studify(map)
+local sp2, st2 = studify(plots)
+studParts += sp2; studTex += st2
+
 tmp:Destroy()
 local parts = 0
 for _, d in ipairs(map:GetDescendants()) do if d:IsA("BasePart") then parts += 1 end end
 local eggs = #CS:GetTagged("EggPedestal")
-return ("map parts=%d eggs=%d (blender models: %s) obstacles/zone=%s wedgeHighAtPlusZ=%s topY=%.0f topZ=%.0f"):format(parts, eggs,
+return ("studs=%d/%d map parts=%d eggs=%d (blender models: %s) obstacles/zone=%s wedgeHighAtPlusZ=%s topY=%.0f topZ=%.0f"):format(studParts, studTex, parts, eggs,
 	tostring(eggModels ~= nil), table.concat(count, ","), tostring(wedgeHighAtPlusZ), Util.TopY, Util.TopZ)
