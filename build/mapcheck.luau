@@ -400,6 +400,34 @@ for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	end
 end
 
+-- each area dresses up in its own set (Config.Themes[k].Decor): at least 25 pieces, some along the path's edges and
+-- some up on the wall tops, none in the middle of the path, and nothing a player or a rolling egg can bump into
+for k = 1, NW do
+	local set = Config.Themes[k].Decor
+	check("decor set", type(set) == "table" and #set.Edge > 0 and #set.Top > 0, "Config.Themes[" .. k .. "].Decor")
+	if failure then break end
+	local all = {}
+	for _, n in ipairs(set.Edge) do all[n] = true end
+	for _, n in ipairs(set.Top) do all[n] = true end
+	for _, n in ipairs(set.Big or {}) do all[n] = true end
+	local zf = map.Stadium:FindFirstChild("World" .. k)
+	local count, edge, top = 0, 0, 0
+	for _, m in ipairs(zf and zf:GetChildren() or {}) do
+		if m:IsA("Model") and m:GetAttribute("Decor") then
+			count += 1
+			check("decor in its area's set", all[m.Name], m:GetFullName() .. " in area " .. k)
+			local pos = m:GetPivot().Position
+			local off = math.abs(pos.X - M.TrackX)
+			check("decor clear of the path's middle", off >= hw - 10, m:GetFullName() .. (" %.1f from the centre line"):format(off))
+			if off <= hw then edge += 1 else top += 1 end
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("BasePart") then check("decor is untouchable", not d.CanCollide and not d.CanTouch and not d.CanQuery, d:GetFullName()) end
+			end
+		end
+	end
+	check("decor count", count >= 25 and edge > 0 and top > 0, ("area %d: %d pieces (%d edge, %d top)"):format(k, count, edge, top))
+end
+
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}
 for _, t in ipairs(Config.Treadmills) do tiers[t.Name] = { belt = 0, shop = 0 } end

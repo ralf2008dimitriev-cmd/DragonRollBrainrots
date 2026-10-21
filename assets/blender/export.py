@@ -6,7 +6,7 @@ import bpy
 from mathutils import Vector
 
 ROOT = "/Users/appletest/RobloxProjects/DragonRollBrainrots/"
-for f in ("kit.py", "voxel.py", "eggs.py", "props.py", "obstacles.py", "chars.py", "structures.py"):
+for f in ("kit.py", "voxel.py", "eggs.py", "props.py", "obstacles.py", "decor.py", "chars.py", "structures.py"):
     exec(open(ROOT + "assets/blender/" + f).read())
 for me in list(bpy.data.meshes):
     if me.users == 0:

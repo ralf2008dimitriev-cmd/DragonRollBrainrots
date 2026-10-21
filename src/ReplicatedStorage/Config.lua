@@ -230,32 +230,34 @@ Config.Look = { StudTexture = "" }
 -- stands, field lines, props and particles. Font is an Enum.Font name (unknown names fall back to FredokaOne).
 -- Arch = "Frame" (goal posts), "Log" or "Ring". TitleGradient (top, bottom) overrides Title on the banner.
 -- Tree = the Blender tree model (ReplicatedStorage.Models.Props) for that world's trees.
+-- Decor = that area's voxel decorations (assets/blender/decor.py): Edge along the path's edges, Top on the wall tops,
+-- Big one or two landmarks on the wall tops.
 -- Mood = the lighting Mood.client.lua tweens to while you are in that level; HubMood is used off the mountain.
 Config.HubMood = { ClockTime = 14.5, Brightness = 2.4, OutdoorAmbient = Color3.fromRGB(150,140,130), TintColor = Color3.fromRGB(255,252,245),
 	Saturation = 0.2, Contrast = 0.08, Bloom = 0.8, AtmosphereColor = Color3.fromRGB(215,230,255), Decay = Color3.fromRGB(130,160,200), Density = 0.2, Haze = 0.3, Glare = 0.05 }
 Config.Themes = {
-	{ Tree = "Tree_Grassy", ArchModel = "Arch_Grassy", Font = "FredokaOne", Title = Color3.fromRGB(140,255,90), TitleStroke = Color3.fromRGB(15,70,25),
+	{ Tree = "Tree_Grassy", Decor = { Edge = { "Deco_Flowers", "Deco_Bush", "Deco_Mushroom", "Deco_Fence" }, Top = { "Deco_Bush", "Deco_Flowers", "Deco_Fence" }, Big = { "Deco_Windmill" } }, ArchModel = "Arch_Grassy", Font = "FredokaOne", Title = Color3.fromRGB(140,255,90), TitleStroke = Color3.fromRGB(15,70,25),
 	  Arch = "Frame", ArchColor = Color3.fromRGB(240,248,255), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(0,225,255),
 	  Lines = Color3.fromRGB(255,255,255), Beam = Color3.fromRGB(215,240,255),
 	  Particles = "Pollen", Props = "Flags",
 	  Soil = Color3.fromRGB(150,100,60), Grass = Color3.fromRGB(110,210,80),
 	  Mood = { ClockTime = 13.5, Brightness = 2.6, OutdoorAmbient = Color3.fromRGB(150,155,140), TintColor = Color3.fromRGB(250,255,245),
 	    Saturation = 0.28, Contrast = 0.08, Bloom = 0.8, AtmosphereColor = Color3.fromRGB(200,230,255), Decay = Color3.fromRGB(120,170,220), Density = 0.18, Haze = 0.2, Glare = 0 } },
-	{ Tree = "Tree_Forest", ArchModel = "Arch_Forest", Font = "LuckiestGuy", Title = Color3.fromRGB(255,225,120), TitleStroke = Color3.fromRGB(75,40,15),
+	{ Tree = "Tree_Forest", Decor = { Edge = { "Deco_Stump", "Deco_Mushroom", "Deco_LogPile", "Deco_Pine" }, Top = { "Deco_Pine", "Deco_Pine", "Deco_Stump" }, Big = { "Deco_Campfire" } }, ArchModel = "Arch_Forest", Font = "LuckiestGuy", Title = Color3.fromRGB(255,225,120), TitleStroke = Color3.fromRGB(75,40,15),
 	  Arch = "Log", ArchColor = Color3.fromRGB(125,82,45), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(120,255,90),
 	  Lines = Color3.fromRGB(255,240,200), Beam = Color3.fromRGB(255,215,150),
 	  Particles = "Fireflies", Props = "Lanterns",
 	  Soil = Color3.fromRGB(115,75,45), Grass = Color3.fromRGB(60,165,80),
 	  Mood = { ClockTime = 16.9, Brightness = 2.3, OutdoorAmbient = Color3.fromRGB(175,135,100), TintColor = Color3.fromRGB(255,232,200),
 	    Saturation = 0.15, Contrast = 0.08, Bloom = 1.1, AtmosphereColor = Color3.fromRGB(255,200,150), Decay = Color3.fromRGB(170,110,80), Density = 0.3, Haze = 1.2, Glare = 0.4 } },
-	{ Tree = "Tree_Ice", ArchModel = "Arch_Ice", Font = "Michroma", Icon = "❄", Title = Color3.fromRGB(205,245,255), TitleStroke = Color3.fromRGB(25,85,150),
+	{ Tree = "Tree_Ice", Decor = { Edge = { "Deco_SnowPile", "Deco_IceCrystal", "Deco_Snowman" }, Top = { "Deco_IceCrystal", "Deco_SnowPile", "Deco_Snowman" }, Big = { "Deco_Igloo" } }, ArchModel = "Arch_Ice", Font = "Michroma", Icon = "❄", Title = Color3.fromRGB(205,245,255), TitleStroke = Color3.fromRGB(25,85,150),
 	  Arch = "Ring", ArchColor = Color3.fromRGB(185,230,255), ArchMaterial = Enum.Material.Glass, Neon = Color3.fromRGB(140,235,255),
 	  Lines = Color3.fromRGB(110,215,255), Beam = Color3.fromRGB(190,240,255),
 	  Particles = "Snow",
 	  Soil = Color3.fromRGB(120,140,170), Grass = Color3.fromRGB(235,245,255),
 	  Mood = { ClockTime = 12, Brightness = 2.4, OutdoorAmbient = Color3.fromRGB(170,190,215), TintColor = Color3.fromRGB(225,240,255),
 	    Saturation = 0.05, Contrast = 0.08, Bloom = 0.9, AtmosphereColor = Color3.fromRGB(225,240,255), Decay = Color3.fromRGB(175,205,240), Density = 0.36, Haze = 1.6, Glare = 0 } },
-	{ Tree = "Tree_Lava", ArchModel = "Arch_Lava", Font = "Bangers", Title = Color3.fromRGB(255,170,40), TitleStroke = Color3.fromRGB(95,10,0),
+	{ Tree = "Tree_Lava", Decor = { Edge = { "Deco_LavaPool", "Deco_Obsidian", "Deco_Vent" }, Top = { "Deco_Obsidian", "Deco_Vent", "Deco_LavaPool" }, Big = { "Deco_Vent" } }, ArchModel = "Arch_Lava", Font = "Bangers", Title = Color3.fromRGB(255,170,40), TitleStroke = Color3.fromRGB(95,10,0),
 	  TitleGradient = { Color3.fromRGB(255,235,90), Color3.fromRGB(255,60,20) },
 	  Arch = "Ring", ArchColor = Color3.fromRGB(55,40,38), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,120,20),
 	  Lines = Color3.fromRGB(255,105,20), LinesNeon = true, Beam = Color3.fromRGB(255,150,60),
@@ -263,7 +265,7 @@ Config.Themes = {
 	  Soil = Color3.fromRGB(90,50,45), Grass = Color3.fromRGB(105,120,55),
 	  Mood = { ClockTime = 16.4, Brightness = 2.6, OutdoorAmbient = Color3.fromRGB(215,115,75), TintColor = Color3.fromRGB(255,185,150),
 	    Saturation = 0.3, Contrast = 0.10, Bloom = 1.4, AtmosphereColor = Color3.fromRGB(255,120,55), Decay = Color3.fromRGB(200,60,25), Density = 0.42, Haze = 2.6, Glare = 0.8 } },
-	{ Tree = "Tree_Sky", ArchModel = "Arch_Sky", Font = "Merriweather", Title = Color3.fromRGB(255,225,110), TitleStroke = Color3.fromRGB(120,80,10),
+	{ Tree = "Tree_Sky", Decor = { Edge = { "Deco_Cloud", "Deco_Star" }, Top = { "Deco_Cloud", "Deco_Island", "Deco_Star" }, Big = { "Deco_Rainbow", "Deco_Island" } }, ArchModel = "Arch_Sky", Font = "Merriweather", Title = Color3.fromRGB(255,225,110), TitleStroke = Color3.fromRGB(120,80,10),
 	  TitleGradient = { Color3.fromRGB(255,255,235), Color3.fromRGB(255,200,60) },
 	  Arch = "Ring", ArchColor = Color3.fromRGB(248,246,240), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,215,80),
 	  Lines = Color3.fromRGB(255,210,70), LinesNeon = true, Beam = Color3.fromRGB(255,230,140),

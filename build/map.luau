@@ -304,6 +304,45 @@ local function buildParticles(sf, theme, k)
 	pe.Parent = box
 end
 
+-- Each area's own voxel decorations (Config.Themes[k].Decor, Blender props from assets/blender/decor.py): small ones
+-- along both edges of the path, more on the flat wall tops above the canyon, and a landmark or two up there. Visual
+-- only (the props never collide, touch or get hit by rays), on drng so the obstacle layout never changes.
+local FLOATS = { Deco_Cloud = true, Deco_Star = true, Deco_Island = true }
+local function wallTop(z) return (z > -70 and 70 or math.max(70, Util.TrackY(z) + 70)) + 1 end
+local function buildDecor(sf, theme, k)
+	local set = theme.Decor
+	if not set then return end
+	local zTop, zBottom = zoneStart(k + 1), zoneStart(k)
+	local function put(name, cf, s)
+		local t = prop(name)
+		if not t then return end
+		if FLOATS[name] then cf += Vector3.new(0, drng:NextNumber(4, 12), 0) end
+		local m = placeProp(t, cf * A(0, drng:NextNumber(0, math.pi * 2), 0), s, sf)
+		m:SetAttribute("Decor", true)
+	end
+	local z = zBottom - 12
+	while z > zTop + 12 do -- along the path's edges, against its low walls
+		for _, side in ipairs({ -1, 1 }) do
+			if drng:NextNumber() < 0.75 then
+				put(set.Edge[drng:NextInteger(1, #set.Edge)], Util.TrackFrame(M.TrackX + side * (hw - drng:NextNumber(3, 6)), z), drng:NextNumber(0.8, 1.2))
+			end
+		end
+		z -= 14 * drng:NextNumber(0.8, 1.3)
+	end
+	z = zBottom - 10
+	while z > zTop + 10 do -- up on the wall tops, on the inner half of the grass
+		for _, side in ipairs({ -1, 1 }) do
+			put(set.Top[drng:NextInteger(1, #set.Top)], CFrame.new(M.TrackX + side * drng:NextNumber(101, 107), wallTop(z), z), drng:NextNumber(1.0, 1.6))
+		end
+		z -= 26 * drng:NextNumber(0.8, 1.2)
+	end
+	for i, name in ipairs(set.Big or {}) do -- landmarks, one per side
+		local bz = zBottom - (zBottom - zTop) * (0.3 + 0.4 * (i - 1)) + drng:NextNumber(-15, 15)
+		local side = i % 2 == 1 and -1 or 1
+		put(name, CFrame.new(M.TrackX + side * 104, wallTop(bz), bz), 1)
+	end
+end
+
 -- Finish: an arch over the bottom of the path with a checkered bar and a FINISH banner.
 local FINISH_LOOK = { Font = "LuckiestGuy", Title = C(255, 220, 80), TitleStroke = C(70, 30, 0), TitleGradient = { C(255, 250, 200), C(255, 160, 30) } }
 local function buildFinishArch(finishCF)
@@ -340,6 +379,7 @@ for k, world in ipairs(Config.Worlds) do
 		Color = theme.Soil:Lerp(C(255, 255, 255), 0.3), CastShadow = false, Parent = sf })
 	buildProps(sf, theme, k, z, y)
 	buildParticles(sf, theme, k)
+	buildDecor(sf, theme, k)
 end
 local finishCF = Util.TrackFrame(M.TrackX, M.FinishZ)
 part({ Name = "FinishLine", Size = Vector3.new(M.TrackWidth, 0.2, 3), CFrame = finishCF * CFrame.new(0, 0.1, 0),
@@ -358,10 +398,14 @@ local function rockColor() return ROCK[rng:NextInteger(1, #ROCK)] end
 local function stone(name, size, cf)
 	return part({ Name = name, Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = cf, Color = rockColor(), Parent = obstacles })
 end
--- now and then an obstacle wears a brainrot-world look instead (on drng, so the obstacle layout never changes)
+-- every 4th obstacle of a kind (from the 2nd) wears a brainrot-world look instead, the variants taking turns, so each
+-- shows up even on a short run of boulders; counting, not drawing, keeps the obstacle layout unchanged
+local themedCount = {}
 local function themed(name, variants)
-	if drng:NextNumber() < 0.25 then
-		local v = prop(variants[drng:NextInteger(1, #variants)])
+	local n = (themedCount[name] or 0) + 1
+	themedCount[name] = n
+	if n % 4 == 2 then
+		local v = prop(variants[(n // 4) % #variants + 1])
 		if v then return v end
 	end
 	return prop(name)
