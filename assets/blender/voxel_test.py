@@ -91,3 +91,24 @@ for m in (8, 9, 12):
 # surface: the front-most (smallest j) cell of a column, None when the column is empty
 assert surface({(0, 3, 0), (0, 5, 0)}, 0, 0) == 3 and surface({(0, 3, 0)}, 1, 0) is None
 print("PASS voxel stickers")
+
+# face styles: every eye and mouth style draws something; all but the lopsided ones mirror left-right
+for style in EYE_STYLES:
+    e = eye_stamp(9, style)
+    assert e, style
+    assert {(-du, dv) for du, dv in e} == set(e), style  # the outline mirrors; a shine sits inside it
+assert all(v != "white" for v in eye_stamp(9, "happy").values())  # ^ ^ closed happy eyes: no white
+assert any(v == "lid" for v in eye_stamp(9, "sleepy").values())
+assert sum(1 for v in eye_stamp(9, "crazy").values() if v == "pupil") < sum(1 for v in eye_stamp(9).values() if v == "pupil")
+for style in MOUTH_STYLES:
+    g = mouth_stamp(10, style)
+    assert g, style
+    us = [du for du, _ in g]
+    assert min(us) >= 0 and max(us) <= 9, (style, us)
+    if style != "smirk":
+        assert {(9 - du, dv) for du, dv in g} == set(g), style
+s = mouth_stamp(10, "smirk")
+assert {(9 - du, dv) for du, dv in s} != set(s)
+assert any(v == "teeth" for v in mouth_stamp(10, "shark").values())
+assert any(v == "tongue" and dv < 0 for (_, dv), v in mouth_stamp(10, "tongue").items())  # sticks out below
+print("PASS voxel face styles")

@@ -127,7 +127,7 @@ class Builder:
             shapes.append((k, inside(shape, M.inverted(), sz), shape_bbox(M, sz)))
         cells, size, origin = voxelize(shapes, tall)
         LOST.extend("%s:%s" % (name, k) for k in {k for k, _, _ in shapes} - set(cells.values()))
-        face = self.stamp_face(cells, size, origin, clear)
+        face = self.stamp_face(cells, size, origin, clear, FACES.get(name, {}))
         shaded, colors = shade(cells, {k: v[0] for k, v in self.info.items()}, name)
         shaded.update(face)
         opaque = {c for c, k in cells.items() if k not in clear}  # see-through cells don't hide what's behind them
@@ -152,7 +152,7 @@ class Builder:
         ref = V3((lo.x + hi.x) / 2, lo.z, -(lo.y + hi.y) / 2)  # bottom centre, back in Roblox axes
         PIVOTS[self.root.name] = {m: tuple(p - ref) for m, p in self.pivots.items()}
 
-    def stamp_face(self, cells, size, origin, clear):
+    def stamp_face(self, cells, size, origin, clear, style):
         """Pixel-art eyes, brows, cheeks and grin in front of each face's own group, as {cell: key}. Columns are
         mirrored about x = 0 when a face is centred, and every sticker is filled back to the head so it never floats."""
         own = {region_name(k) for k, _, _, _ in self.shapes}
@@ -190,22 +190,36 @@ class Builder:
                         out[(i, j, k)] = front if j == jf - 1 - lift else fill
 
         for group, center, g, d in self.eye_specs:
-            n = max(5, round(1.8 * d / size)) | 1
+            n0 = max(5, round(1.8 * d / size)) | 1
             white, pupil, shine = key(group, "EyeWhite", C(255, 255, 255)), key(group, "EyePupil", C(15, 15, 20)), key(group, "EyeShine", C(255, 255, 255))
+            lid, lash = key(group, "EyeLid", C(70, 40, 25)), key(group, "EyeLash", C(15, 15, 20))
             brow, cheek = key(group, "Brow", C(90, 45, 15)), key(group, "Cheek", C(255, 105, 150))
             ir, kc = col_of(center + V3(g, 0, 0))
             il = 2 * i0 - 1 - ir if abs(center.x) < 1e-6 else col_of(center - V3(g, 0, 0))[0]
-            stamp = eye_stamp(n)
-            top, bot = max(dv for _, dv in stamp), min(dv for _, dv in stamp)
+            brows = style.get("brows", "happy")
             for side, ic in ((1, ir), (-1, il)):
+                n = n0 + 2 if style.get("derp") and side < 0 else n0  # one eye bigger: a goofy look
+                stamp = eye_stamp(n, style.get("eyes", "round"))
+                top, bot = max(dv for _, dv in stamp), min(dv for _, dv in stamp)
                 px = {}
-                for (du, dv), kind in stamp.items():  # white two cells thick, pupil and shine one more in front
-                    px[(ic + du, kc + dv)] = (white, 1, white) if kind == "white" else (pupil if kind == "pupil" else shine, 2, white)
-                if "Brow" not in own:  # inner end a row higher: cheerful, a little surprised
+                for (du, dv), kind in stamp.items():  # white two cells thick, pupil, shine and lid one more in front
+                    if kind == "white":
+                        px[(ic + du, kc + dv)] = (white, 1, white)
+                    elif kind == "lash":
+                        px[(ic + du, kc + dv)] = (lash, 1, lash)
+                    else:
+                        front = {"pupil": pupil, "shine": shine, "lid": lid}[kind]
+                        px[(ic + du, kc + dv)] = (front, 2, white) if any(v == "white" for v in stamp.values()) else (front, 1, front)
+                if "Brow" not in own and brows != "none":
                     for du in range(-(n // 2), n // 2 + 1):
-                        for t in range(1 if n < 9 else 2):
-                            px[(ic + du, kc + top + 2 + t + (1 if du * side < 0 else 0))] = (brow, 1, brow)
-                if "Cheek" not in own:
+                        inner = du * side < 0
+                        # happy: inner end up; worried: inner end up two; angry: inner end down; raised: the right
+                        # brow sits two rows higher; heavy: a thick flat bar
+                        tilt = {"happy": 1 if inner else 0, "worried": 2 if inner else 0, "angry": 0 if inner else 1,
+                                "raised": 2 if side > 0 else 0, "heavy": 0}[brows]
+                        for t in range(2 if n >= 9 or brows == "heavy" else 1):
+                            px[(ic + du, kc + top + 2 + t + tilt)] = (brow, 1, brow)
+                if "Cheek" not in own and style.get("cheeks", True):
                     for du in (n // 2, n // 2 + 1):
                         px[(ic + side * du, kc + bot - 1)] = (cheek, 0, cheek)
                 place(group, px)
@@ -217,13 +231,37 @@ class Builder:
                 left = i0 - m // 2
             else:
                 left = ic - m // 2
-            stamp = mouth_stamp(m)
+            stamp = mouth_stamp(m, style.get("mouth", "grin"))
             h = max(dv for _, dv in stamp) + 1
             keys = {"mouth": key(group, "Mouth", C(18, 18, 24)), "teeth": key(group, "Teeth", C(255, 255, 255)), "tongue": key(group, "Tongue", C(230, 60, 80))}
             place(group, {(left + du, kc - h // 2 + dv): (keys[kind], 0, keys[kind]) for (du, dv), kind in stamp.items()})
         return out
 
 
+# each character's face, picked to suit it (eyes / brows / mouth styles from voxel.py; derp = one eye bigger)
+FACES = {
+    "SneakerSardine": {"eyes": "round", "brows": "angry", "mouth": "smirk"},     # sporty, confident
+    "Toast": {"eyes": "round", "brows": "happy", "mouth": "tongue"},             # jumpy, excited
+    "Potato": {"eyes": "sleepy", "brows": "raised", "mouth": "flat"},            # deep in thought
+    "PizzaPenguin": {"eyes": "round", "brows": "happy", "mouth": "grin"},        # a proud chef (^ ^ eyes vanish on black)
+    "WalkingFridge": {"eyes": "sleepy", "brows": "none", "mouth": "smile"},      # cool and chill
+    "BananaBallerina": {"eyes": "lashes", "brows": "happy", "mouth": "smile"},   # graceful
+    "NinjaCoffee": {"eyes": "narrow", "brows": "angry", "mouth": "flat", "cheeks": False},  # focused ninja
+    "FlipFlopShark": {"eyes": "round", "brows": "angry", "mouth": "shark"},      # toothy
+    "WasherCat": {"eyes": "star", "brows": "none", "mouth": "cat"},              # cute cat :3
+    "PlaneCroc": {"eyes": "round", "brows": "raised", "mouth": "toothy"},        # daring pilot
+    "MelonGorilla": {"eyes": "round", "brows": "angry", "mouth": "toothy", "cheeks": False},  # tough
+    "PhoneOctopus": {"eyes": "round", "brows": "raised", "mouth": "o"},          # chatty
+    "PastaGiraffe": {"eyes": "round", "brows": "happy", "mouth": "tongue", "derp": True},  # goofy
+    "ToasterRhino": {"eyes": "round", "brows": "heavy", "mouth": "buck", "cheeks": False},  # grumpy
+    "CactusElephant": {"eyes": "round", "brows": "worried", "mouth": "smile"},   # shy
+    "PizzaBomber": {"eyes": "crazy", "brows": "angry", "mouth": "toothy", "cheeks": False},  # wild
+    "BulbLion": {"eyes": "star", "brows": "happy", "mouth": "grin"},             # bright idea
+    "RocketTurtle": {"eyes": "round", "brows": "none", "mouth": "smirk"},        # cool (wears shades)
+    "GalaxyCow": {"eyes": "star", "brows": "worried", "mouth": "o"},             # starstruck
+    "LogKing": {"eyes": "crazy", "brows": "heavy", "mouth": "fangs", "cheeks": False},  # creepy
+    "LasagnaEmperor": {"eyes": "sleepy", "brows": "raised", "mouth": "smirk"},   # smug
+}
 VOXELS_TALL = {"PastaGiraffe": 60}  # per-look grid height: the giraffe's head is tiny next to its neck
 LOST = []         # "<look>:<region>" for regions too thin to keep a single voxel
 

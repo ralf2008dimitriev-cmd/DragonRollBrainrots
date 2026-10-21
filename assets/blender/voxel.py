@@ -136,44 +136,123 @@ def saturate(rgb):
 
 
 # ---------------------------------------------------------------- face stickers (pixel art on the front of the head)
-def eye_stamp(n):
-    """Eye n cells wide (odd) and n + 1 tall: {(du, dv): "white" | "pupil" | "shine"}, du centred on 0.
-    A centred pupil (odd width, so it mirrors) sits low in the eye with one shine just above its right edge."""
-    h = n + 1
+EYE_STYLES = ("round", "happy", "sleepy", "narrow", "crazy", "star", "lashes")
+MOUTH_STYLES = ("grin", "tongue", "toothy", "shark", "smile", "smirk", "o", "cat", "flat", "buck", "fangs")
+
+
+def eye_stamp(n, style="round"):
+    """Eye n cells wide (odd): {(du, dv): "white" | "pupil" | "shine" | "lid" | "lash"}, du centred on 0.
+    round: white, centred low pupil, one shine. happy: a closed ^ arc. sleepy: lower half under a lid line.
+    narrow: a squinting slit. crazy: a tiny pupil. star: a sparkle in the pupil. lashes: round with lashes."""
+    h = max(3, n // 2 + 1) if style == "narrow" else n + 1
     out = {}
     for du in range(-(n // 2), n // 2 + 1):
         for dv in range(-(h // 2), h - h // 2):
             if (du / (n / 2)) ** 2 + ((dv + 0.5) / (h / 2)) ** 2 <= 1.05:
                 out[(du, dv)] = "white"
-    pw = max(3, (n // 2) | 1)
-    ph = pw + 1
-    dv0 = -(h // 2) + 1
+    top = max(dv for _, dv in out)
+    if style == "happy":  # just the top rim of the eye, as a dark arc
+        arc = {}
+        for du in {du for du, _ in out}:
+            t = max(dv for d, dv in out if d == du)
+            for k in range(2 if n >= 9 else 1):
+                arc[(du, t - k)] = "pupil"
+        return arc
+    pw = 1 if style == "crazy" else 1 if style == "narrow" and n < 7 else max(3, (n // 2) | 1)
+    ph = 2 if style in ("crazy", "narrow") else pw + 1
+    dv0 = -(h // 2) + 1 if style != "crazy" else -1
     for du in range(-(pw // 2), pw // 2 + 1):
         for dv in range(dv0, dv0 + ph):
-            out[(du, dv)] = "pupil"
-    out[(pw // 2, dv0 + ph)] = "shine"
+            if (du, dv) in out:
+                out[(du, dv)] = "pupil"
+    if style == "star":  # a plus-shaped sparkle in the middle of the pupil
+        cy = dv0 + ph // 2
+        for d in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            out[(d[0], cy + d[1])] = "shine"
+    elif (pw // 2, dv0 + ph) in out:
+        out[(pw // 2, dv0 + ph)] = "shine"
+    if style == "sleepy":  # the top half hides under a lid line
+        for k in [k for k in out if k[1] > 0]:
+            del out[k]
+        for du in {du for du, dv in out if dv == 0}:
+            out[(du, 0)] = "lid"
+    if style == "lashes":
+        for side in (-1, 1):
+            out[(side * (n // 2), top)] = "lash"
+            out[(side * (n // 2 + 1), top + 1)] = "lash"
     return out
 
 
-def mouth_stamp(m):
-    """Open grin m cells wide: {(du, dv): "mouth" | "teeth" | "tongue"}, du 0..m-1, dv 0 = bottom row.
-    A half-ellipse hanging from a straight top edge, teeth along the top, a tongue in the bottom middle."""
-    h = max(3, round(m * 0.45))
+def mouth_stamp(m, style="grin"):
+    """Mouth m cells wide: {(du, dv): "mouth" | "teeth" | "tongue"}, du 0..m-1, dv 0 = bottom row of the shape
+    (a tongue or buck teeth may hang below 0). grin: open half-ellipse, teeth on top, tongue at the bottom; tongue:
+    the tongue sticks out; toothy: two rows of teeth; shark: zig-zag teeth; smile / smirk / flat: a closed line;
+    o: a small round "oh"; cat: a :3; buck: smile and two big front teeth; fangs: smile and two fangs."""
     c = (m - 1) / 2
     out = {}
-    for r in range(h):  # r = 0 is the top row
-        hw = (m / 2) * math.sqrt(max(0.0, 1 - (r / h) ** 2))
+    if style in ("grin", "tongue", "toothy", "shark"):
+        h = max(3, round(m * 0.45))
+        for r in range(h):  # r = 0 is the top row
+            hw = (m / 2) * math.sqrt(max(0.0, 1 - (r / h) ** 2))
+            for du in range(m):
+                off = abs(du - c)
+                if off + 0.5 > hw + 0.25:
+                    continue
+                kind = "mouth"
+                if style == "shark":
+                    if (r == 1 or r == h - 1) and int(off) % 2 == 0 and off <= hw - 1:
+                        kind = "teeth"
+                elif r in ((1, 2) if style == "toothy" else (1,)) and off <= hw - 1.5:
+                    kind = "teeth"
+                elif r >= h - 2 and off <= max(0.5, m / 6):
+                    kind = "tongue"
+                out[(du, h - 1 - r)] = kind
+        if style == "tongue":
+            for du in range(m):
+                if abs(du - c) <= max(0.5, m / 6):
+                    out[(du, -1)] = "tongue"
+                    if abs(du - c) <= max(0.5, m / 6) - 1:
+                        out[(du, -2)] = "tongue"
+        return out
+    if style in ("smile", "smirk", "buck", "fangs"):
+        half = m / 2 if style != "buck" else m * 0.35
         for du in range(m):
             off = abs(du - c)
-            if off + 0.5 > hw + 0.25:
+            if off > half:
                 continue
-            kind = "mouth"
-            if r == 1 and off <= hw - 1.5:
-                kind = "teeth"
-            elif r >= h - 2 and off <= max(0.5, m / 6):
-                kind = "tongue"
-            out[(du, h - 1 - r)] = kind
-    return out
+            rise = round(2 * (off / half) ** 2)
+            if style == "smirk" and du < c:
+                rise = 0
+            out[(du, rise)] = "mouth"
+        if style == "buck":
+            for du in range(m):
+                if abs(du - c) <= 1.0:
+                    out[(du, -1)] = out[(du, -2)] = "teeth"
+        if style == "fangs":
+            for du in range(m):
+                if abs(abs(du - c) - round(m * 0.25)) < 0.6:
+                    out[(du, -1)] = "teeth"
+        return out
+    if style == "o":
+        w = max(3, round(m * 0.4))
+        for du in range(m):
+            off = abs(du - c)
+            for dv in range(w + 1):
+                if (off / (w / 2)) ** 2 + ((dv - w / 2) / ((w + 1) / 2)) ** 2 <= 1:
+                    out[(du, dv)] = "tongue" if dv == 0 and off < 1 else "mouth"
+        return out
+    if style == "cat":
+        for du in range(m):
+            off = abs(du - c) / 0.6
+            if off <= m / 2:
+                out[(du, round((1 + math.cos(2 * math.pi * off / (m / 2))) / 2))] = "mouth"
+        return out
+    if style == "flat":
+        for du in range(m):
+            if abs(du - c) <= m * 0.3:
+                out[(du, 0)] = "mouth"
+        return out
+    raise ValueError("unknown mouth style " + style)
 
 
 def surface(cells, i, k):
