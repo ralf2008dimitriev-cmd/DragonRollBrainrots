@@ -43,10 +43,10 @@ class Builder:
         self.root = model_root(col, name, at)
         self.regions = {}
         self.pivots = {}
-        self.shapes = []  # (key, test, bbox, auto) in draw order; auto = added by eyes()/done(), dropped if the look has its own
+        self.shapes = []  # (key, shape, matrix, size) in draw order
         self.info = {}    # key -> (colour, material, transparency, flat)
-        self.face = None  # last eyes() call, for the automatic grin
-        self.mouth = False
+        self.eye_specs = []    # (group, centre, gap, d): pixel-art eye stickers stamped in done()
+        self.mouth_specs = []  # (group, at, width)
 
     def region(self, group, name, color, material=None, t=0.0, flat=False):
         base = "Skin" if name == "Part" else name
@@ -55,13 +55,13 @@ class Builder:
             self.regions[key] = {"bm": bmesh.new(), "color": color, "mat": material, "t": t, "flat": flat}
         return self.regions[key]["bm"]
 
-    def add(self, group, shape, size, at, color, material=None, props=None, auto=False):
+    def add(self, group, shape, size, at, color, material=None, props=None):
         props = props or {}
         cf = at if isinstance(at, Matrix) else CF(at)
         if not isinstance(size, Vector):
             size = V3(size, size, size)
         name = props.get("Name", "Part")
-        if name == "Mouth" and not auto:  # a look's own mouth becomes a toothy grin in the same spot
+        if name == "Mouth":  # a look's own mouth becomes a toothy grin in the same spot
             self.smile(group, cf.to_translation(), max(size.x, 0.6) * 1.3 / 2.4)  # smile() widens by 2.4
             return
         if shape == "cyl":
@@ -74,39 +74,23 @@ class Builder:
         flat = shape == "wedge"
         key = "%s-%s" % (GROUP[group], base) if base.startswith("Eye") else "%s-%s_%s%s" % (GROUP[group], base, hexc(color), "_flat" if flat else "")
         self.info[key] = (color, material, props.get("Transparency", 0.0), flat)
-        self.shapes.append((key, shape, RB @ cf, size, auto))
+        self.shapes.append((key, shape, RB @ cf, size))
 
-    def ball(self, group, name, pos, dia, color, auto=False):
-        self.add(group, "ball", V3(*dia), pos, color, None, {"Name": name}, auto)
+    def ball(self, group, name, pos, dia, color):
+        self.add(group, "ball", V3(*dia), pos, color, None, {"Name": name})
 
     def pivot(self, group, motor, pos):
         self.pivots[motor] = Vector(pos)
 
-    # big cartoon eyes facing +Z that stick out of the face, with brows above and cheeks below (dropped in done()
-    # when the look draws its own Brow / Cheek). Everything is named Eye*/Brow/Cheek so mutations leave it alone.
-    def eyes(self, group, center, gap, d, iris=C(95, 60, 35)):
-        g = max(gap * 1.25, d * 1.0)  # big eyes need room
-        for s in (-1, 1):
-            c = center + V3(s * g, 0, 0)
-            self.ball(group, "EyeWhite", c + V3(0, 0, d * 0.05), (d * 1.8, d * 1.9, d * 0.9), C(255, 255, 255))
-            p = c + V3(-s * d * 0.15, -d * 0.05, d * 0.4)
-            self.ball(group, "EyeIris", p, (d * 1.15, d * 1.25, d * 0.3), iris)
-            self.ball(group, "EyePupil", p + V3(0, 0, d * 0.06), (d * 0.85, d * 0.95, d * 0.3), C(15, 15, 20))
-            self.ball(group, "EyeWhite", p + V3(d * 0.18, d * 0.2, d * 0.14), (d * 0.32, d * 0.32, d * 0.2), C(255, 255, 255))
-            self.add(group, "block", V3(d * 1.3, d * 0.28, d * 0.3), CF(c + V3(0, d * 1.15, d * 0.3)) @ A(0, 0, rad(-10 * s)),
-                     C(90, 45, 15), None, {"Name": "Brow"}, True)
-            self.ball(group, "Cheek", c + V3(s * d * 0.7, -d * 1.05, d * 0.1), (d * 0.8, d * 0.55, d * 0.35), C(255, 105, 150), True)
-        self.face = (group, center, g, d)
+    # big cartoon eyes facing +Z, stamped in done() as pixel-art stickers on the front of the head (mirrored, so both
+    # match) with brows above and cheeks below unless the look draws its own Brow / Cheek. `iris` is kept for the
+    # looks' calls; the sticker pupil is dark.
+    def eyes(self, group, center, gap, d, iris=None):
+        self.eye_specs.append((group, Vector(center), max(gap * 1.25, d * 1.0), d))
 
-    # open toothy grin on the front face: black half-ellipse, a row of teeth along the top, a tongue at the bottom
+    # open toothy grin on the front face (a sticker too): black half-ellipse, teeth along the top, a tongue below
     def smile(self, group, at, w, tongue=True):
-        W = w * 2.4
-        H = W * 0.45
-        self.mouth = True
-        self.add(group, "halfball", V3(W, H * 2, 0.4), CF(at + V3(0, H * 0.35, 0)) @ A(rad(180), 0, 0), C(18, 18, 24), None, {"Name": "Mouth"}, True)
-        self.add(group, "block", V3(W * 0.8, H * 0.32, 0.3), at + V3(0, H * 0.18, 0.08), C(255, 255, 255), None, {"Name": "Teeth"}, True)
-        if tongue:
-            self.ball(group, "Tongue", at + V3(0, -H * 0.45, 0.08), (W * 0.4, H * 0.45, 0.3), C(230, 60, 80), True)
+        self.mouth_specs.append((group, Vector(at), w * 2.4))
 
     def legs(self, spots, top, d, color, shoe=C(230, 40, 50)):
         for x, z in spots:
@@ -127,47 +111,120 @@ class Builder:
         return g, hand.to_translation()
 
     def done(self, name):
-        if not self.mouth and self.face:  # every brainrot grins: put one under the eyes
-            group, center, g, d = self.face
-            self.smile(group, center + V3(0, -d * 1.6, d * 0.15), g * 1.6)
-        own = {region_name(k) for k, _, _, _, auto in self.shapes if not auto}
-        kept = [sh for sh in self.shapes if not (sh[4] and region_name(sh[0]) in ("Brow", "Cheek") and region_name(sh[0]) in own)]
-        # the face is drawn last, so a horn or snout drawn later in a look never covers an eye; shades go over the eyes
+        if not self.mouth_specs and self.eye_specs:  # every brainrot grins: put one under the eyes
+            group, center, g, d = self.eye_specs[-1]
+            self.mouth_specs.append((group, center + V3(0, -d * 1.6, 0), g * 1.6 * 2.4))
         clear = {k for k, (_, mat, t, _) in self.info.items() if t > 0 or mat == "Glass" or k in GLASS}
-        kept.sort(key=lambda sh: -1 if sh[0] in clear else 2 if region_name(sh[0]) == "Shades" else 1 if region_name(sh[0]).startswith(FACE) else 0)
+        # see-through first so solid parts win; shades go over the face stickers' column, so they're drawn last
+        kept = sorted(self.shapes, key=lambda sh: -1 if sh[0] in clear else 1 if region_name(sh[0]) == "Shades" else 0)
         tall = VOXELS_TALL.get(name, 36)
-        top = max(shape_bbox(M, sz)[1].z for _, _, M, sz, _ in kept)
-        bottom = min(shape_bbox(M, sz)[0].z for _, _, M, sz, _ in kept)
+        top = max(shape_bbox(M, sz)[1].z for _, _, M, sz in kept)
+        bottom = min(shape_bbox(M, sz)[0].z for _, _, M, sz in kept)
         least = 1.2 * (top - bottom) / tall  # anything thinner than this would slip between voxel centres
         shapes = []
-        for k, shape, M, sz, _ in kept:
+        for k, shape, M, sz in kept:
             sz = Vector([max(least, c) for c in sz])
             shapes.append((k, inside(shape, M.inverted(), sz), shape_bbox(M, sz)))
         cells, size, origin = voxelize(shapes, tall)
         LOST.extend("%s:%s" % (name, k) for k in {k for k, _, _ in shapes} - set(cells.values()))
+        face = self.stamp_face(cells, size, origin, clear)
         shaded, colors = shade(cells, {k: v[0] for k, v in self.info.items()}, name)
+        shaded.update(face)
         opaque = {c for c, k in cells.items() if k not in clear}  # see-through cells don't hide what's behind them
         by_key, base_of = {}, {}
         for c, k in shaded.items():
             by_key.setdefault(k, set()).add(c)
-            base_of[k] = cells[c]
+            base_of[k] = face.get(c) or cells[c]
         lo = Vector((1e9, 1e9, 1e9))
         hi = -lo
         for k, cs in by_key.items():
             _, mat, t, flat = self.info[base_of[k]]
+            # the body behind a face sticker stays whole, so a blinking or glancing face never shows a hole
+            behind = opaque if k in self.info and region_name(k).startswith(FACE) else opaque - set(face)
             bm = bmesh.new()
-            if greedy(cs, opaque | cs, size, origin, bm) == 0:
+            if greedy(cs, behind | cs, size, origin, bm) == 0:
                 bm.free()
                 continue
             for v in bm.verts:
                 lo = Vector(map(min, lo, v.co)); hi = Vector(map(max, hi, v.co))
-            finish(col, self.root, k, bm, colors[k], emit=1.5 if mat == "Neon" else 0.0, smooth=False,
+            finish(col, self.root, k, bm, colors.get(k, self.info[base_of[k]][0]), emit=1.5 if mat == "Neon" else 0.0, smooth=False,
                    mat=mat if mat not in ("Neon", "Glass") else None, t=t, glass=mat == "Glass")
         ref = V3((lo.x + hi.x) / 2, lo.z, -(lo.y + hi.y) / 2)  # bottom centre, back in Roblox axes
         PIVOTS[self.root.name] = {m: tuple(p - ref) for m, p in self.pivots.items()}
 
+    def stamp_face(self, cells, size, origin, clear):
+        """Pixel-art eyes, brows, cheeks and grin in front of each face's own group, as {cell: key}. Columns are
+        mirrored about x = 0 when a face is centred, and every sticker is filled back to the head so it never floats."""
+        own = {region_name(k) for k, _, _, _ in self.shapes}
+        i0 = round(-origin.x / size)  # x = 0 is the boundary between columns i0 - 1 and i0
+        out = {}
 
-VOXELS_TALL = {}  # per-look override of the grid height when a look misses the triangle budget
+        def col_of(p):  # Roblox point -> (i, k) column
+            b = RB @ p
+            return math.floor((b.x - origin.x) / size), math.floor((b.z - origin.z) / size)
+
+        def key(group, region, color):
+            k = "%s-%s" % (GROUP[group], region) if region.startswith("Eye") else "%s-%s_%s" % (GROUP[group], region, hexc(color))
+            self.info[k] = (color, None, 0.0, False)
+            return k
+
+        def place(group, pixels):  # pixels: {(i, k): (front key, cells in front of the plane, key filling behind it)}
+            # a face sits on the head or the body (a potato's eyes are on its body), never on an arm
+            # a face can sit on a lightly tinted part (the lion's bulb) but not on glass you see through
+            glassy = {k for k in clear if self.info[k][2] >= 0.5 or self.info[k][1] == "Glass" or k in GLASS}
+            mine = {c for c, k in cells.items() if k.startswith(("Head-", "Body-")) and k not in glassy}
+            if not any((c[0], c[2]) in pixels for c in mine):  # a face on glass (the lion's bulb) sits on the glass
+                mine = {c for c, k in cells.items() if k.startswith(("Head-", "Body-"))}
+            surf = {}
+            for (i, k) in pixels:
+                js = [c[1] for c in mine if c[0] == i and c[2] == k]
+                surf[(i, k)] = min(js) if js else None
+            known = [j for j in surf.values() if j is not None]
+            if not known:
+                return
+            jf = min(known)  # the sticker's plane: just in front of the front-most head cell it covers
+            for (i, k), (front, lift, fill) in pixels.items():
+                back = (surf[(i, k)] if surf[(i, k)] is not None else jf) - 1
+                for j in range(jf - 1 - lift, back + 1):
+                    if (i, j, k) not in cells:
+                        out[(i, j, k)] = front if j == jf - 1 - lift else fill
+
+        for group, center, g, d in self.eye_specs:
+            n = max(5, round(1.8 * d / size)) | 1
+            white, pupil, shine = key(group, "EyeWhite", C(255, 255, 255)), key(group, "EyePupil", C(15, 15, 20)), key(group, "EyeShine", C(255, 255, 255))
+            brow, cheek = key(group, "Brow", C(90, 45, 15)), key(group, "Cheek", C(255, 105, 150))
+            ir, kc = col_of(center + V3(g, 0, 0))
+            il = 2 * i0 - 1 - ir if abs(center.x) < 1e-6 else col_of(center - V3(g, 0, 0))[0]
+            stamp = eye_stamp(n)
+            top, bot = max(dv for _, dv in stamp), min(dv for _, dv in stamp)
+            for side, ic in ((1, ir), (-1, il)):
+                px = {}
+                for (du, dv), kind in stamp.items():  # white two cells thick, pupil and shine one more in front
+                    px[(ic + du, kc + dv)] = (white, 1, white) if kind == "white" else (pupil if kind == "pupil" else shine, 2, white)
+                if "Brow" not in own:  # inner end a row higher: cheerful, a little surprised
+                    for du in range(-(n // 2), n // 2 + 1):
+                        for t in range(1 if n < 9 else 2):
+                            px[(ic + du, kc + top + 2 + t + (1 if du * side < 0 else 0))] = (brow, 1, brow)
+                if "Cheek" not in own:
+                    for du in (n // 2, n // 2 + 1):
+                        px[(ic + side * du, kc + bot - 1)] = (cheek, 0, cheek)
+                place(group, px)
+        for group, at, W in self.mouth_specs:
+            m = max(6, round(W / size))
+            ic, kc = col_of(at)
+            if abs(at.x) < 1e-6:
+                m += m % 2
+                left = i0 - m // 2
+            else:
+                left = ic - m // 2
+            stamp = mouth_stamp(m)
+            h = max(dv for _, dv in stamp) + 1
+            keys = {"mouth": key(group, "Mouth", C(18, 18, 24)), "teeth": key(group, "Teeth", C(255, 255, 255)), "tongue": key(group, "Tongue", C(230, 60, 80))}
+            place(group, {(left + du, kc - h // 2 + dv): (keys[kind], 0, keys[kind]) for (du, dv), kind in stamp.items()})
+        return out
+
+
+VOXELS_TALL = {"PastaGiraffe": 60}  # per-look grid height: the giraffe's head is tiny next to its neck
 LOST = []         # "<look>:<region>" for regions too thin to keep a single voxel
 
 

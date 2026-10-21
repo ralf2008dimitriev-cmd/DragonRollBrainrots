@@ -51,6 +51,7 @@ def voxelize(shapes, voxels_tall=36):
     lo = Vector([min(b[0][n] for _, _, b in shapes) for n in range(3)])
     hi = Vector([max(b[1][n] for _, _, b in shapes) for n in range(3)])
     size = (hi.z - lo.z) / voxels_tall
+    lo = Vector([math.floor(lo[n] / size) * size for n in range(3)])  # x = 0, the mirror line, is a cell boundary
     cells = {}
     for key, test, (a, b) in shapes:
         i0, j0, k0 = (int(math.floor((a[n] - lo[n]) / size)) for n in range(3))
@@ -132,3 +133,50 @@ def saturate(rgb):
     """A bit more colourful and brighter: HSV saturation x1.25, value x1.10, each clamped to 1."""
     h, s, v = colorsys.rgb_to_hsv(*rgb)
     return tuple(colorsys.hsv_to_rgb(h, min(1.0, s * 1.25), min(1.0, v * 1.10)))
+
+
+# ---------------------------------------------------------------- face stickers (pixel art on the front of the head)
+def eye_stamp(n):
+    """Eye n cells wide (odd) and n + 1 tall: {(du, dv): "white" | "pupil" | "shine"}, du centred on 0.
+    A centred pupil (odd width, so it mirrors) sits low in the eye with one shine just above its right edge."""
+    h = n + 1
+    out = {}
+    for du in range(-(n // 2), n // 2 + 1):
+        for dv in range(-(h // 2), h - h // 2):
+            if (du / (n / 2)) ** 2 + ((dv + 0.5) / (h / 2)) ** 2 <= 1.05:
+                out[(du, dv)] = "white"
+    pw = max(3, (n // 2) | 1)
+    ph = pw + 1
+    dv0 = -(h // 2) + 1
+    for du in range(-(pw // 2), pw // 2 + 1):
+        for dv in range(dv0, dv0 + ph):
+            out[(du, dv)] = "pupil"
+    out[(pw // 2, dv0 + ph)] = "shine"
+    return out
+
+
+def mouth_stamp(m):
+    """Open grin m cells wide: {(du, dv): "mouth" | "teeth" | "tongue"}, du 0..m-1, dv 0 = bottom row.
+    A half-ellipse hanging from a straight top edge, teeth along the top, a tongue in the bottom middle."""
+    h = max(3, round(m * 0.45))
+    c = (m - 1) / 2
+    out = {}
+    for r in range(h):  # r = 0 is the top row
+        hw = (m / 2) * math.sqrt(max(0.0, 1 - (r / h) ** 2))
+        for du in range(m):
+            off = abs(du - c)
+            if off + 0.5 > hw + 0.25:
+                continue
+            kind = "mouth"
+            if r == 1 and off <= hw - 1.5:
+                kind = "teeth"
+            elif r >= h - 2 and off <= max(0.5, m / 6):
+                kind = "tongue"
+            out[(du, h - 1 - r)] = kind
+    return out
+
+
+def surface(cells, i, k):
+    """Front-most (smallest j) occupied cell of column (i, k), or None."""
+    js = [j for (a, j, b) in cells if a == i and b == k]
+    return min(js) if js else None

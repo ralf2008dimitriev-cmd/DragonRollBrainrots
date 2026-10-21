@@ -62,3 +62,32 @@ r, g, b = saturate((0.5, 0.4, 0.3))
 assert r > 0.5 and b < 0.3 and max(r, g, b) <= 1
 assert saturate((1, 1, 1)) == (1, 1, 1)
 print("PASS voxel")
+
+# the grid snaps to multiples of the voxel size, so x = 0 (every model's mirror line) is a cell boundary
+_, size, origin = voxelize([("Body-Ball_ffffff", ball, shape_bbox(Matrix.Translation((0.37, 0, 0)), Vector((2, 2, 2))))], voxels_tall=20)
+for n in range(3):
+    assert abs(origin[n] / size - round(origin[n] / size)) < 1e-6, origin
+
+# eye sticker: white ellipse a cell taller than wide, pupil in front, one shine; left-right symmetric except the shine
+eye = eye_stamp(7)
+whites = {p for p, v in eye.items() if v == "white"}
+assert {(-du, dv) for du, dv in eye} == set(eye)  # the outline mirrors; only the shine sits off-centre
+assert max(dv for _, dv in eye) - min(dv for _, dv in eye) + 1 == 8
+pupil = [p for p, v in eye.items() if v == "pupil"]
+assert len(pupil) >= 4 and {(-du, dv) for du, dv in pupil} == set(pupil)
+assert sum(1 for v in eye.values() if v == "shine") == 1
+assert eye_stamp(5) and len(eye_stamp(11)) > len(eye_stamp(7))
+
+# grin sticker: m cells wide, mirror-symmetric, teeth along the top, tongue in the bottom middle
+for m in (8, 9, 12):
+    g = mouth_stamp(m)
+    us = [du for du, _ in g]
+    assert max(us) - min(us) + 1 == m, (m, us)
+    assert {(m - 1 - du, dv) for du, dv in g} == set(g)
+    top = max(dv for _, dv in g)
+    assert any(v == "teeth" and dv >= top - 1 for (_, dv), v in g.items())
+    assert all(abs(du - (m - 1) / 2) <= m / 4 for (du, _), v in g.items() if v == "tongue")
+
+# surface: the front-most (smallest j) cell of a column, None when the column is empty
+assert surface({(0, 3, 0), (0, 5, 0)}, 0, 0) == 3 and surface({(0, 3, 0)}, 1, 0) is None
+print("PASS voxel stickers")
