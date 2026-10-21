@@ -156,6 +156,7 @@ for name, parts in pairs(groups) do
 			p.Material = c.Neon and Enum.Material.Neon or c.Glass and Enum.Material.Glass
 				or (c.Material and Enum.Material[c.Material]) or Enum.Material.SmoothPlastic
 			p.Transparency = c.Transparency or (c.Glass and 0.35 or 0)
+			if c.Voxel then p:SetAttribute("Voxel", true) end -- built by assets/blender/voxel.py
 		end
 		local sa = p:FindFirstChildOfClass("SurfaceAppearance")
 		if sa then sa:Destroy() end -- colour comes from the palette

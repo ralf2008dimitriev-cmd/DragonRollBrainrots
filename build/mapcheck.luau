@@ -367,6 +367,39 @@ for _, root in ipairs({ map, workspace.Plots }) do
 end
 check("stud budget", studTextures < 6000, studTextures .. " stud textures")
 
+-- voxel obstacles: every prop the path uses is a voxel model, each themed variant shows up somewhere, and a rock,
+-- boulder or log's look covers its collider's footprint within 25%
+local props = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Props")
+local VOXEL = { "Rock", "Rock_Meatball", "Rock_CoffeeCup", "Boulder", "Boulder_Pizza", "Log", "Log_Baguette",
+	"Tree_Grassy", "Tree_Forest", "Tree_Ice", "Tree_Lava", "Tree_Sky" }
+for _, n in ipairs(VOXEL) do
+	local m = props and props:FindFirstChild(n)
+	local mesh = m and m:FindFirstChildWhichIsA("MeshPart", true)
+	check("voxel props", mesh and mesh:GetAttribute("Voxel") == true, "ReplicatedStorage.Models.Props." .. n)
+end
+local used = {}
+for _, d in ipairs(map:GetDescendants()) do if d:IsA("Model") then used[d.Name] = true end end
+for _, n in ipairs({ "Rock_Meatball", "Rock_CoffeeCup", "Boulder_Pizza", "Log_Baguette" }) do check("themed variants used", used[n], n) end
+local function footprint(cf, size) -- width x depth in the object's own frame (a turned rock is no bigger)
+	return size.X * size.Z
+end
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	local kind = o:GetAttribute("Kind")
+	if o.Transparency == 1 and (kind == "Rock" or kind == "RockRow" or kind == "RollingBoulder" or kind == "Log") then
+		local best, nearest = nil, math.huge -- the look whose middle is nearest the collider's (not a pebble beside it)
+		for _, m in ipairs(map:GetDescendants()) do
+			if m:IsA("Model") and table.find(VOXEL, m.Name) then
+				local cf, size = m:GetBoundingBox()
+				local d = (cf.Position - o.Position).Magnitude
+				if d < nearest then best, nearest = footprint(cf, size), d end
+			end
+		end
+		local want = footprint(o.CFrame, o.Size)
+		check("obstacle looks", best and best >= want * 0.75 and best <= want * 1.25,
+			("%s %s: look %s, collider %.1f"):format(kind, o:GetFullName(), tostring(best and math.floor(best)), want))
+	end
+end
+
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}
 for _, t in ipairs(Config.Treadmills) do tiers[t.Name] = { belt = 0, shop = 0 } end

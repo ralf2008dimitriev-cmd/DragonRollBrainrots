@@ -358,9 +358,17 @@ local function rockColor() return ROCK[rng:NextInteger(1, #ROCK)] end
 local function stone(name, size, cf)
 	return part({ Name = name, Shape = Enum.PartType.Ball, Size = Vector3.one * size, CFrame = cf, Color = rockColor(), Parent = obstacles })
 end
+-- now and then an obstacle wears a brainrot-world look instead (on drng, so the obstacle layout never changes)
+local function themed(name, variants)
+	if drng:NextNumber() < 0.25 then
+		local v = prop(variants[drng:NextInteger(1, #variants)])
+		if v then return v end
+	end
+	return prop(name)
+end
 -- a Blender rock (2 studs across, flat bottom) on the collider's spot, its moss/snow cap in the zone's grass colour
 local function dressRock(p, ground, s, k)
-	local t = prop("Rock")
+	local t = themed("Rock", { "Rock_Meatball", "Rock_CoffeeCup" })
 	if not t then return end
 	p.Transparency = 1
 	placeProp(t, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles, { Cap = Config.Themes[k].Grass })
@@ -392,10 +400,11 @@ function builders.Log(z)
 	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.4, 3.4), CFrame = ground * CFrame.new(0, 1.7, 0),
 		Color = C(150, 95, 55), Parent = obstacles })
 	obstacleTags(p, "Log")
-	if prop("Log") then
+	local look = themed("Log", { "Log_Baguette" })
+	if look then
 		p.Transparency = 1
-		local _, size = prop("Log"):GetBoundingBox()
-		placeProp(prop("Log"), ground, len / size.X, obstacles)
+		local _, size = look:GetBoundingBox()
+		placeProp(look, ground, len / size.X, obstacles)
 	end
 end
 -- only the trunk is an obstacle; the canopy is decoration (no collide/touch/query) tinted like the world's grass
@@ -445,9 +454,10 @@ function builders.RollingBoulder(z)
 	CS:AddTag(p, "Slider")
 	obstacleTags(p, "RollingBoulder", true)
 	-- the boulder is moved by Obstacles.lua, so its look is welded on (unanchored) and rides along
-	if prop("Boulder") then
+	local look = themed("Boulder", { "Boulder_Pizza" })
+	if look then
 		p.Transparency = 1
-		local m = placeProp(prop("Boulder"), cf * CFrame.new(0, -4.5, 0), 4.5, p)
+		local m = placeProp(look, cf * CFrame.new(0, -4.5, 0), 4.5, p)
 		for _, q in ipairs(m:GetDescendants()) do
 			if q:IsA("BasePart") then
 				q.Anchored = false; q.Massless = true
@@ -700,10 +710,13 @@ local function cliffColumn(pos, along)
 	local n = math.max(1, math.ceil(H / 75))
 	local h = H / (n - (n - 1) * 0.08)
 	for i = 0, n - 1 do
-		local tilt = i == n - 1 and 1.5 or 8
+		-- around the base the walls stand a set distance off the plots, so they vary less there
+		local base = pos.Y > -70
+		local tilt = i == n - 1 and 1.5 or (base and 4 or 8)
+		local turn = base and 4 or 8
 		local cf = CFrame.fromMatrix(Vector3.new(pos.X, i * h * 0.92 + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
-			* A(rad(drng:NextNumber(-tilt, tilt)), rad(drng:NextNumber(-8, 8)), rad(drng:NextNumber(-tilt, tilt)))
-		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, drng:NextNumber(18, 26)), CFrame = cf,
+			* A(rad(drng:NextNumber(-tilt, tilt)), rad(drng:NextNumber(-turn, turn)), rad(drng:NextNumber(-tilt, tilt)))
+		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, base and drng:NextNumber(20, 24) or drng:NextNumber(18, 26)), CFrame = cf,
 			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = { "MapWall" } })
 	end
 	-- a flat slab of grass over the whole top, a little wider than any chunk, so the top reads as one lawn

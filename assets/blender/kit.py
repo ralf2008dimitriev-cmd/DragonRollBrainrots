@@ -328,6 +328,7 @@ def write_palette(path):
             e = PALETTE[model][region]
             extra = (", Neon = true" if e["neon"] else "") + (", Glass = true" if e["glass"] else "")
             extra += (', Material = "%s"' % e["mat"] if e["mat"] else "") + (", Transparency = %g" % e["t"] if e["t"] else "")
+            extra += ", Voxel = true" if e.get("voxel") else ""
             items.append('["%s"] = { %d, %d, %d%s }' % (region, *e["c"], extra))
         if model in SIZES:
             items.append("_size = { %.3f, %.3f, %.3f }" % SIZES[model])
