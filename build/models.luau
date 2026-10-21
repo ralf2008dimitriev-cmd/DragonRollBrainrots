@@ -5,7 +5,8 @@
 -- in the palette) and puts the pivot at the bottom centre.
 --   Eggs and props: visual only, filed under ReplicatedStorage.Models.Eggs / .Props.
 --   Brainrots ("Brainrot_<Look>"): rigged like build/brainrots.luau made them (invisible anchored Root at the feet,
---   Head/WingL/WingR Motor6Ds in a Joints folder, rarity glow, aura and label anchor, sized by rarity) and they
+--   Head/WingL/WingR Motor6Ds in a Joints folder, label anchor, sized by rarity; rarity effects come from
+--   BrainrotVisuals.Create) and they
 --   replace the part-built model of the same character in ReplicatedStorage.Brainrots.
 -- Re-running replaces templates of the same name. Afterwards re-run build/map.luau.
 local RS = game:GetService("ReplicatedStorage")
@@ -125,27 +126,8 @@ local function rig(m, info, pivots, fix)
 		local light = Instance.new("PointLight"); light.Color = Color3.fromRGB(255, 240, 160); light.Range = 12; light.Brightness = 2
 		light.Parent = find("Bulb")
 	end
-	-- rarity look: glow + sparkles in the rarity colour, and where the name label hangs
+	-- rarity glow and particles are added by BrainrotVisuals.Create; here only where the name label hangs
 	local rarity = Config.Rarities[def.Rarity]
-	if rarity.Glow > 0 then
-		local l = Instance.new("PointLight")
-		l.Name = "RarityGlow"; l.Color = rarity.Color; l.Brightness = rarity.Glow; l.Range = 10 + rarity.Glow * 3
-		l.Parent = root
-	end
-	if rarity.Particles > 0 then
-		local box = Instance.new("Part")
-		box.Name = "Aura"; box.Transparency = 1; box.CanCollide = false; box.CanTouch = false; box.CanQuery = false
-		box.Massless = true; box.Size = size; box.CFrame = CFrame.new(centre)
-		box:SetAttribute("Prop", true)
-		weld(root, box)
-		box.Parent = m
-		local e = Instance.new("ParticleEmitter")
-		e.Name = "RarityAura"; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		e.Shape = Enum.ParticleEmitterShape.Box; e.Rate = rarity.Particles
-		e.Color = rarity.Rainbow and Visuals.Rainbow or ColorSequence.new(rarity.Color)
-		e.LightEmission = 1; e.Size = NumberSequence.new(rarity.SparkleSize or 0.5, 0); e.Speed = NumberRange.new(0.5, 1.5)
-		e.Lifetime = rarity.Rainbow and NumberRange.new(1.5, 3) or NumberRange.new(1, 2); e.Parent = box
-	end
 	local label = Instance.new("Attachment")
 	label.Name = "LabelAnchor"; label.Parent = root
 	label.WorldPosition = Vector3.new(bottom.X, bottom.Y + size.Y + 0.6, bottom.Z)

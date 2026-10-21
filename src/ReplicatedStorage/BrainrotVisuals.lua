@@ -284,12 +284,59 @@ function Visuals.ApplyMutation(model, mutation)
 end
 
 -- Returns a fresh model (root anchored, everything else welded to it) or nil if the name is unknown.
+-- Rarity effects (Epic and up): a glow, big twinkling sparkles and glow orbs drifting up, flame wisps (Wisps) and
+-- giant star bursts (Stars). Sizes are studs for a 6-stud-tall model and follow the model's height; Rainbow rarities
+-- get rainbow sparkles. `rarity` is a Config.Rarities entry; SparkleSize defaults to 1.
+local RAINBOW -- set below, once Visuals.Rainbow exists
+function Visuals.ApplyRarity(model, rarity)
+	local root = model.PrimaryPart
+	if not (root and rarity and (rarity.Particles or 0) > 0) then return end
+	local cf, size = model:GetBoundingBox()
+	local k = size.Y / 6
+	local sz = (rarity.SparkleSize or 1) * k
+	local color = rarity.Rainbow and RAINBOW or ColorSequence.new(rarity.Color)
+	if (rarity.Glow or 0) > 0 then
+		local l = Instance.new("PointLight")
+		l.Name = "RarityGlow"; l.Color = rarity.Color; l.Brightness = rarity.Glow; l.Range = (10 + rarity.Glow * 3) * math.max(1, k)
+		l.Parent = root
+	end
+	local box = Instance.new("Part") -- the volume the particles spawn in, around the body
+	box.Name = "Aura"; box.Transparency = 1; box.CanCollide = false; box.CanTouch = false; box.CanQuery = false
+	box.Massless = true; box.Size = size * 1.1; box.CFrame = cf
+	box:SetAttribute("Prop", true)
+	local w = Instance.new("WeldConstraint"); w.Part0 = root; w.Part1 = box; w.Parent = box
+	box.Parent = model
+	local function fx(name, props)
+		local e = emitter(box, props)
+		e.Name = name; e.Shape = Enum.ParticleEmitterShape.Box; e.Color = props.Color or color
+		return e
+	end
+	fx("RarityAura", { Texture = TEX.sparkle, Rate = rarity.Particles, Lifetime = NumberRange.new(1, 2),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, sz), NumberSequenceKeypoint.new(1, 0) }),
+		Speed = NumberRange.new(0.5 * k, 1.5 * k), Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-90, 90) })
+	fx("RarityOrbs", { Texture = TEX.glow, Rate = math.max(2, rarity.Particles / 3), Lifetime = NumberRange.new(2, 3),
+		Size = NumberSequence.new(sz * 0.8, sz * 1.8), EmissionDirection = Enum.NormalId.Top, SpreadAngle = Vector2.new(20, 20),
+		Speed = NumberRange.new(k, 2 * k), Acceleration = Vector3.new(0, k, 0),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 1) }) })
+	if rarity.Wisps then
+		fx("RarityWisps", { Texture = TEX.fire, Rate = rarity.Particles / 4, Lifetime = NumberRange.new(0.6, 1.2),
+			Size = NumberSequence.new(sz * 0.9, 0), EmissionDirection = Enum.NormalId.Top, SpreadAngle = Vector2.new(15, 15),
+			Speed = NumberRange.new(2 * k, 4 * k), Transparency = NumberSequence.new(0.2, 1) })
+	end
+	if rarity.Stars then
+		fx("RarityStars", { Texture = TEX.sparkle, Rate = 2, Lifetime = NumberRange.new(0.5, 0.8), Speed = NumberRange.new(0),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, sz * 3), NumberSequenceKeypoint.new(1, 0) }),
+			Rotation = NumberRange.new(0, 360), RotSpeed = NumberRange.new(-200, 200) })
+	end
+end
+
 function Visuals.Create(name, mutation)
 	local template = folder:FindFirstChild(name)
 	if not template then return nil end
 	local model = template:Clone()
-	Visuals.ApplyMutation(model, mutation)
 	local def = Util.Brainrot(name)
+	Visuals.ApplyRarity(model, def and Config.Rarities[def.Rarity])
+	Visuals.ApplyMutation(model, mutation)
 	model:SetAttribute("Rarity", def and def.Rarity or "Common")
 	return model
 end
@@ -303,6 +350,7 @@ Visuals.Rainbow = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(80, 255, 80)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(60, 200, 255)),
 	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(150, 80, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 60, 200)),
 })
+RAINBOW = Visuals.Rainbow
 
 -- Stadium-style item billboard: RARITY in its colour (Secret = rainbow), the name in white, then extra lines
 -- { text, color } such as a mutation, "$12/s" or a chance. Used by plot brainrots and the level showcases.
