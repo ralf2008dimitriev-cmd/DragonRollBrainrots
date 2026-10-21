@@ -446,7 +446,7 @@ def FlipFlopShark(b):
 def WasherCat(b):
     b.add("body", "block", V3(3, 3, 2.6), V3(0, 1.6, 0), C(240, 242, 245))
     b.add("body", "cylz", V3(0.2, 2.1, 2.1), V3(0, 1.5, 1.3), C(160, 165, 175), "Metal")
-    b.add("body", "cylz", V3(0.22, 1.6, 1.6), V3(0, 1.5, 1.32), C(120, 190, 255), "Glass", {"Transparency": 0.2})
+    b.add("body", "cylz", V3(0.22, 1.6, 1.6), V3(0, 1.5, 1.45), C(120, 190, 255), "Glass", {"Transparency": 0.2})  # a voxel proud of the rim
     b.add("body", "ball", V3(1.1, 0.5, 0.4), V3(0.2, 1.2, 1.1), C(255, 255, 255), None, {"Name": "Suds"})
     b.add("body", "block", V3(3, 0.5, 0.3), V3(0, 2.9, 1.2), C(80, 85, 95))
     b.add("body", "cylz", V3(0.2, 0.35, 0.35), V3(0.9, 2.9, 1.38), C(255, 80, 80))
@@ -759,3 +759,12 @@ for r in (o for o in col.objects if o.type == "EMPTY"):
     STATS[r.name[len("Brainrot_"):]] = (sum(2 * len(o.data.polygons) for o in ms), len(ms))
 print("brainrots:", len(looks), "max tris:", max(t for t, _ in STATS.values()), "over 10k:",
       [n for n, (t, _) in STATS.items() if t > 10000], "lost:", LOST)
+# Budget and detail are checked, not just printed: every model at most 10k triangles, and only these known regions
+# may vanish on the voxel grid (each was looked at: too small to read at this size, nothing a player would miss).
+ALLOWED_LOST = {
+    "FlipFlopShark:Head-Tooth_ffffff_flat",  # a sliver under the shark sticker grin, which has its own zig-zag teeth
+    "LogKing:Body-Rings_c6813d",             # growth rings on the log's top, hidden under the crown
+}
+over = {n: t for n, (t, _) in STATS.items() if t > 10000}
+assert not over, "over the 10k triangle budget: %s" % over
+assert set(LOST) <= ALLOWED_LOST, "regions lost on the voxel grid: %s" % sorted(set(LOST) - ALLOWED_LOST)
