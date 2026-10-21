@@ -10,6 +10,7 @@ local Util = require(tmp.Util)
 local M = Config.Map
 local NW = #Config.Worlds
 local rng = Random.new(7)
+local drng = Random.new(11) -- decoration only: obstacles are laid out from rng, so never draw from rng here
 local C = Color3.fromRGB
 local A = CFrame.Angles
 local rad = math.rad
@@ -89,6 +90,7 @@ local wedgeUpPlusZ = wedgeHighAtPlusZ and CFrame.identity or A(0, math.pi, 0) --
 -- zone borders; they never collide on the server (eggs roll through) and Movement.client closes them for
 -- players who lack the speed.
 local hw = M.TrackWidth / 2
+local CANYON_W = M.WallLoop[4].X - M.WallLoop[7].X -- the canyon between its cliffs' lines (the ground runs under them)
 local zoneLen = M.ZoneLength / math.cos(Util.TrackAngle) -- length along the slope
 local function zoneStart(k) return M.FootZ - (k - 1) * M.ZoneLength end -- downhill edge of zone k
 for k, world in ipairs(Config.Worlds) do
@@ -96,20 +98,15 @@ for k, world in ipairs(Config.Worlds) do
 	local zf = folder("World" .. k, path)
 	local z0, zc = zoneStart(k), Util.ZoneCenterZ(k)
 	local y0 = Util.TrackY(z0)
-	part({ Name = "Floor", Size = Vector3.new(M.TrackWidth, 2, zoneLen), CFrame = Util.TrackFrame(M.TrackX, zc) * CFrame.new(0, -1, 0),
-		Color = theme.Grass, Parent = zf, Tags = { "TrackFloor" }, Attrs = { World = k } })
-	-- soil under the path, so it rises out of the ground instead of floating
+	-- soil under the ground, so the mountain rises out of the canyon instead of floating
 	if y0 > 0 then
-		part({ Name = "Base", Size = Vector3.new(M.TrackWidth + 4, y0, M.ZoneLength), CFrame = CFrame.new(M.TrackX, y0 / 2, zc), Color = theme.Soil, Parent = zf })
+		part({ Name = "Base", Size = Vector3.new(CANYON_W, y0, M.ZoneLength), CFrame = CFrame.new(M.TrackX, y0 / 2, zc), Color = theme.Soil, Parent = zf })
 	end
-	part({ Class = "WedgePart", Name = "Fill", Size = Vector3.new(M.TrackWidth + 4, M.WorldHeight - 2.2, M.ZoneLength),
+	part({ Class = "WedgePart", Name = "Fill", Size = Vector3.new(CANYON_W, M.WorldHeight - 2.2, M.ZoneLength),
 		CFrame = CFrame.new(M.TrackX, y0 + (M.WorldHeight - 2.2) / 2, zc) * wedgeRot, Color = theme.Soil, Parent = zf })
-	for _, side in ipairs({ -1, 1 }) do
-		part({ Name = "Wall", Size = Vector3.new(2, 10, zoneLen), CFrame = Util.TrackFrame(M.TrackX + side * (hw + 1), zc) * CFrame.new(0, 5, 0),
-			Color = theme.Soil:Lerp(C(255, 255, 255), 0.25), Parent = zf, Tags = { "TrackWall" } })
-	end
 	if k > 1 then
-		local gate = part({ Name = "Gate", Size = Vector3.new(M.TrackWidth, 26, 1.5), CFrame = CFrame.new(M.TrackX, Util.TrackY(z0) + 13, z0),
+		-- the whole canyon wide, under the cliffs, so nobody slips past at the side
+		local gate = part({ Name = "Gate", Size = Vector3.new(CANYON_W, 26, 1.5), CFrame = CFrame.new(M.TrackX, Util.TrackY(z0) + 13, z0),
 			Color = C(255, 80, 80), Material = Enum.Material.ForceField, Transparency = 0.2, CanCollide = false, Parent = zf,
 			Tags = { "Gate" }, Attrs = { MinSpeed = world.MinSpeed, World = k } })
 		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
@@ -118,14 +115,40 @@ for k, world in ipairs(Config.Worlds) do
 		end
 	end
 end
-part({ Name = "TopCap", Size = Vector3.new(M.TrackWidth, 14, 2), CFrame = Util.TrackFrame(M.TrackX, Util.TopZ + 1) * CFrame.new(0, 7, 0),
+-- the ground: one floor up the whole canyon, cliff to cliff, in strips. Each area wears its own colour; within
+-- BLEND studs of a border the strips break into patches that take the neighbour's colour more and more toward it,
+-- so one area fades into the next the way grass gives way to snow or ash
+local BLEND, STRIP, CELLS = 40, 10, 22
+local stripLen = STRIP / math.cos(Util.TrackAngle) + 0.05
+local function shade(c, j) return c:Lerp(j > 0 and C(255, 255, 255) or C(0, 0, 0), math.abs(j)) end
+for zc = M.FootZ - STRIP / 2, Util.TopZ + STRIP / 2, -STRIP do
+	local k = math.clamp(math.floor((M.FootZ - zc) / M.ZoneLength) + 1, 1, NW)
+	local own = Config.Themes[k].Grass
+	local dDown, dUp = zoneStart(k) - zc, zc - zoneStart(k + 1)
+	local other, t
+	if k > 1 and dDown < BLEND then other, t = Config.Themes[k - 1].Grass, 0.5 * (1 - dDown / BLEND)
+	elseif k < NW and dUp < BLEND then other, t = Config.Themes[k + 1].Grass, 0.5 * (1 - dUp / BLEND) end
+	local zf = path:FindFirstChild("World" .. k)
+	if other then
+		local w = CANYON_W / CELLS
+		for i = 0, CELLS - 1 do
+			local c = drng:NextNumber() < t + drng:NextNumber(-0.12, 0.12) and other or own
+			part({ Name = "Floor", Size = Vector3.new(w + 0.05, 2, stripLen),
+				CFrame = Util.TrackFrame(M.TrackX - CANYON_W / 2 + (i + 0.5) * w, zc) * CFrame.new(0, -1, 0),
+				Color = shade(c, drng:NextNumber(-0.03, 0.03)), Parent = zf, Tags = { "TrackFloor" }, Attrs = { World = k } })
+		end
+	else
+		part({ Name = "Floor", Size = Vector3.new(CANYON_W, 2, stripLen), CFrame = Util.TrackFrame(M.TrackX, zc) * CFrame.new(0, -1, 0),
+			Color = shade(own, drng:NextNumber(-0.02, 0.02)), Parent = zf, Tags = { "TrackFloor" }, Attrs = { World = k } })
+	end
+end
+part({ Name = "TopCap", Size = Vector3.new(CANYON_W, 14, 2), CFrame = Util.TrackFrame(M.TrackX, Util.TopZ + 1) * CFrame.new(0, 7, 0),
 	Color = Config.Themes[NW].Soil, Parent = path, Tags = { "TrackWall" } })
 
 ---------------------------------------------------------------- LEVEL DRESSING (visual only)
 -- Each zone gets an arch with its LEVEL banner, an egg-odds sign, a dirt stripe up the middle, props and particles.
 -- Every part here has CanCollide, CanTouch and CanQuery off, so walking and egg physics never notice it.
 local stadium = folder("Stadium")
-local drng = Random.new(11) -- decoration only: obstacles are laid out from rng, so never draw from rng here
 local PARTICLES = {
 	Pollen    = { Rate = 6,  Life = NumberRange.new(6, 10), Speed = NumberRange.new(0.4, 1.2), Size = 0.35, Height = 6,  Dir = Enum.NormalId.Top,    Accel = Vector3.new(0, 0.15, 0), Light = 0.6, Colors = { C(150, 210, 255), C(255, 170, 220) } },
 	Fireflies = { Rate = 10, Life = NumberRange.new(4, 7),  Speed = NumberRange.new(0.3, 1),   Size = 0.3,  Height = 6,  Dir = Enum.NormalId.Top,    Accel = Vector3.zero,            Light = 1,   Colors = { C(230, 255, 120), C(255, 220, 90) } },
@@ -275,39 +298,53 @@ local function buildProps(sf, theme, k, z, y1)
 			end
 		end
 	elseif theme.Props == "Lava" then
-		-- natural lava: streams winding over the ground, each a chain of short glowing pieces on a dark crust that turns
-		-- a little at every step and swells and thins as it goes; about half end in a small pool
-		local CRUST = C(45, 28, 26)
-		local function piece(name, x, z, w, len, yaw, h)
-			local cf = Util.TrackFrame(x, z) * CFrame.new(0, h, 0) * A(0, yaw, 0)
-			local flow = deco({ Name = name, Size = Vector3.new(w, 0.12, len), CFrame = cf, Color = theme.Lines, Material = Enum.Material.Neon,
-				CastShadow = false, Parent = sf })
-			deco({ Name = "Crust", Size = Vector3.new(w + 1.4, 0.1, len + 0.8), CFrame = cf * CFrame.new(0, -0.04, 0), Color = CRUST,
-				CastShadow = false, Parent = flow })
+		-- realistic lava: streams wind over the ash, each piece a red-orange flow with a bright yellow core on a dark,
+		-- wider crust; it turns a little at every step and swells and thins as it goes. Streams end in pools with
+		-- cooled crust plates floating on them and embers rising off them.
+		local CRUST, FLOW, CORE, PLATE = C(38, 26, 24), C(225, 70, 20), C(255, 185, 70), C(55, 38, 34)
+		local function layers(name, cf, w, len, shape)
+			local flow = deco({ Name = name, Shape = shape, Size = shape and Vector3.new(0.12, w, len) or Vector3.new(w, 0.12, len), CFrame = cf,
+				Color = FLOW, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
+			deco({ Name = "Core", Shape = shape, Size = shape and Vector3.new(0.12, w * 0.45, len * 0.6) or Vector3.new(w * 0.4, 0.12, len),
+				CFrame = cf * (shape and CFrame.new(0.03, 0, 0) or CFrame.new(0, 0.03, 0)), Color = CORE, Material = Enum.Material.Neon, CastShadow = false, Parent = flow })
+			deco({ Name = "Crust", Shape = shape, Size = shape and Vector3.new(0.1, w + 2, len + 2) or Vector3.new(w + 1.8, 0.1, len + 0.6),
+				CFrame = cf * (shape and CFrame.new(-0.04, 0, 0) or CFrame.new(0, -0.04, 0)), Color = CRUST, CastShadow = false, Parent = flow })
 			return flow
 		end
+		local function plate(cf, s)
+			deco({ Name = "CrustPlate", Size = Vector3.new(s, 0.25, s * drng:NextNumber(0.6, 1)), CFrame = cf * A(0, drng:NextNumber(0, math.pi), 0),
+				Color = PLATE, CastShadow = false, Parent = sf })
+		end
 		for f = 1, 9 do
-			local x, z = M.TrackX + drng:NextNumber(-hw + 10, hw - 10), drng:NextNumber(zTop + 20, zBottom - 20)
+			local x, z = M.TrackX + drng:NextNumber(-hw + 12, hw - 12), drng:NextNumber(zTop + 20, zBottom - 20)
 			local heading = drng:NextNumber(0, math.pi * 2)
-			local w = drng:NextNumber(1.4, 2.6)
+			local w = drng:NextNumber(1.6, 3)
 			for _ = 1, drng:NextInteger(6, 11) do
 				heading += drng:NextNumber(0.12, 0.45) * (drng:NextNumber() < 0.5 and -1 or 1)
-				w = math.clamp(w + drng:NextNumber(-0.5, 0.5), 1.0, 3.4)
+				w = math.clamp(w + drng:NextNumber(-0.5, 0.5), 1.2, 3.6)
 				local len = drng:NextNumber(3, 6)
 				local dx, dz = math.sin(heading) * len, math.cos(heading) * len
-				if math.abs(x + dx - M.TrackX) > hw - 4 then heading = -heading; dx = -dx end -- bend back off the path's edge
+				if math.abs(x + dx - M.TrackX) > hw - 6 then heading = -heading; dx = -dx end -- bend back off the cliffs
 				if z + dz > zBottom - 8 or z + dz < zTop + 8 then heading = math.pi - heading; dz = -dz end
-				local p = piece("LavaFlow", x + dx / 2, z + dz / 2, w, len + 0.6, heading, 0.08)
-				p:SetAttribute("Flow", k * 100 + f)
+				local cf = Util.TrackFrame(x + dx / 2, z + dz / 2) * CFrame.new(0, 0.08, 0) * A(0, heading, 0)
+				layers("LavaFlow", cf, w, len + 0.6):SetAttribute("Flow", k * 100 + f)
+				if drng:NextNumber() < 0.15 then plate(cf * CFrame.new(0, 0.1, 0), w * 0.6) end
 				x, z = x + dx, z + dz
 			end
-			if drng:NextNumber() < 0.5 then
-				local r = drng:NextNumber(3, 5)
-				local cf = Util.TrackFrame(x, z) * CFrame.new(0, 0.09, 0) * A(0, 0, rad(90))
-				local pool = deco({ Name = "LavaPool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.12, r * 2, r * 1.6), CFrame = cf,
-					Color = theme.Lines, Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
-				deco({ Name = "Crust", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, r * 2 + 1.6, r * 1.6 + 1.6), CFrame = cf * CFrame.new(-0.04, 0, 0),
-					Color = CRUST, CastShadow = false, Parent = pool })
+			if f <= 4 or drng:NextNumber() < 0.5 then -- a pool where the stream ends
+				local r = drng:NextNumber(3.5, 5.5)
+				local cf = Util.TrackFrame(x, z) * CFrame.new(0, 0.09, 0)
+				local pool = layers("LavaPool", cf * A(0, 0, rad(90)), r * 2, r * 1.6, Enum.PartType.Cylinder)
+				for _ = 1, drng:NextInteger(2, 4) do
+					local a, d = drng:NextNumber(0, math.pi * 2), drng:NextNumber(0, r * 0.6)
+					plate(cf * CFrame.new(math.cos(a) * d, 0.12, math.sin(a) * d * 0.8), drng:NextNumber(0.8, 1.8))
+				end
+				local e = Instance.new("ParticleEmitter")
+				e.Name = "Embers"; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"; e.Rate = 6; e.LightEmission = 1; e.LightInfluence = 0
+				e.Color = ColorSequence.new(CORE, FLOW); e.Size = NumberSequence.new(0.35, 0); e.Lifetime = NumberRange.new(1.5, 3)
+				e.Speed = NumberRange.new(2, 5); e.SpreadAngle = Vector2.new(25, 25); e.EmissionDirection = Enum.NormalId.Right
+				e.Acceleration = Vector3.new(0, 1.5, 0); e.Parent = pool
+				local glow = Instance.new("PointLight"); glow.Color = FLOW; glow.Range = r * 3; glow.Brightness = 1.5; glow.Parent = pool
 			end
 		end
 	elseif theme.Props == "SkyBeams" then
@@ -405,8 +442,6 @@ for k, world in ipairs(Config.Worlds) do
 	buildArch(sf, theme, z, y)
 	buildBanner(sf, k, world, theme, z + 3.5, y)
 	buildOdds(sf, world, theme, z - 14)
-	deco({ Name = "PathStripe", Size = Vector3.new(16, 0.12, zoneLen), CFrame = Util.TrackFrame(M.TrackX, Util.ZoneCenterZ(k)) * CFrame.new(0, 0.07, 0),
-		Color = theme.Soil:Lerp(C(255, 255, 255), 0.3), CastShadow = false, Parent = sf })
 	buildProps(sf, theme, k, z, y)
 	buildParticles(sf, theme, k)
 	buildDecor(sf, theme, k)
@@ -806,12 +841,23 @@ local function cliffColumn(pos, along)
 		local cf = CFrame.fromMatrix(Vector3.new(pos.X, i * h * 0.92 + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
 			* A(rad(drng:NextNumber(-tilt, tilt)), rad(drng:NextNumber(-turn, turn)), rad(drng:NextNumber(-tilt, tilt)))
 		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, base and drng:NextNumber(20, 24) or drng:NextNumber(18, 26)), CFrame = cf,
-			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = { "MapWall" } })
+			-- beside the mountain the cliffs are the path's walls: a rolling egg takes wall damage off them
+			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = base and { "MapWall" } or { "MapWall", "TrackWall" } })
 	end
-	-- a flat slab of grass over the whole top, a little wider than any chunk, so the top reads as one lawn
-	part({ Name = "WallGrass", Size = Vector3.new(38, 2, 32),
-		CFrame = CFrame.fromMatrix(Vector3.new(pos.X, H, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis),
-		Color = theme and theme.Grass or C(110, 210, 80), Parent = wall, Tags = { "MapWall" } })
+	-- a flat slab of grass over the whole top, a little wider than any chunk, so the top reads as one lawn; ragged
+	-- tongues of it hang over both edges, so it grows over the cliff instead of sitting on it like a lid
+	local grass = theme and theme.Grass or C(110, 210, 80)
+	local top = CFrame.fromMatrix(Vector3.new(pos.X, H, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
+	part({ Name = "WallGrass", Size = Vector3.new(drng:NextNumber(36, 40), 2, drng:NextNumber(31, 33)), CFrame = top,
+		Color = grass, Parent = wall, Tags = { "MapWall" } })
+	for _, side in ipairs({ -1, 1 }) do
+		for _ = 1, 2 do
+			local h, w = drng:NextNumber(1.2, 3.4), drng:NextNumber(4, 9)
+			deco({ Name = "WallGrassEdge", Size = Vector3.new(w, h, 1.2),
+				CFrame = top * CFrame.new(drng:NextNumber(-14, 14), 1 - h / 2, side * drng:NextNumber(15.8, 16.6)),
+				Color = grass:Lerp(C(0, 0, 0), drng:NextNumber(0.05, 0.15)), CastShadow = false, Parent = wall })
+		end
+	end
 end
 -- columns every 24 studs; chunks are >= 26 wide, so neighbours always overlap
 for i, a in ipairs(WALL_LOOP) do

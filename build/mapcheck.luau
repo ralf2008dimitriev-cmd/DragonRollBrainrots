@@ -34,30 +34,29 @@ for _, d in ipairs(stadium and stadium:GetDescendants() or {}) do
 	if d:IsA("BasePart") then check("decor flags", not (d.CanCollide or d.CanTouch or d.CanQuery), d:GetFullName()) end
 end
 
--- one straight path: five zone slabs in a row on the same line and slope, grass on top and soil below
+-- one straight path: every piece of ground lies on the one slope, the ground is unbroken from the foot to the summit,
+-- and soil fills each area underneath
 local pathFolder = map:FindFirstChild("Path")
 check("path", pathFolder ~= nil, "Map/Path missing")
 check("mountain gone", map:FindFirstChild("Mountain") == nil, "Map/Mountain still exists")
-local slabs = {}
 for k = 1, NW do
 	local zf = pathFolder and pathFolder:FindFirstChild("World" .. k)
-	local floor = zf and zf:FindFirstChild("Floor")
-	check("path zone " .. k, floor ~= nil, "Map/Path/World" .. k .. "/Floor missing")
-	if floor then
-		slabs[k] = floor
-		local want = Util.TrackFrame(M.TrackX, Util.ZoneCenterZ(k)) * CFrame.new(0, -1, 0)
-		check("path line " .. k, (floor.Position - want.Position).Magnitude < 0.05 and floor.CFrame.LookVector:Dot(want.LookVector) > 0.9999, floor:GetFullName())
-		check("path width " .. k, math.abs(floor.Size.X - M.TrackWidth) < 0.01, floor.Size.X)
-		check("grass " .. k, floor.Color == Config.Themes[k].Grass, floor:GetFullName())
-		for _, d in ipairs(zf:GetChildren()) do
-			if d.Name == "Base" or d.Name == "Fill" then check("soil " .. k, d.Color == Config.Themes[k].Soil, d:GetFullName()) end
+	check("path zone " .. k, zf and zf:FindFirstChild("Floor") ~= nil, "Map/Path/World" .. k .. "/Floor missing")
+	for _, d in ipairs(zf and zf:GetChildren() or {}) do
+		if d.Name == "Floor" then
+			local want = Util.TrackFrame(d.Position.X, d.Position.Z) * CFrame.new(0, -1, 0)
+			check("path line " .. k, math.abs(d.Position.Y - want.Position.Y) < 0.1 and d.CFrame.LookVector:Dot(want.LookVector) > 0.9999, d:GetFullName())
 		end
+		if d.Name == "Base" or d.Name == "Fill" then check("soil " .. k, d.Color == Config.Themes[k].Soil, d:GetFullName()) end
 	end
 end
-for k = 2, NW do
-	if slabs[k] and slabs[k - 1] then
-		local gap = (slabs[k].Position - slabs[k - 1].Position).Magnitude - (slabs[k].Size.Z + slabs[k - 1].Size.Z) / 2
-		check("path joins " .. k, math.abs(gap) < 0.05, ("gap %.2f"):format(gap))
+do
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { pathFolder or Instance.new("Folder") }
+	for z = M.FootZ - 1, Util.TopZ + 6, -5 do -- (the summit cap leans over the last few studs)
+		local hit = workspace:Raycast(Vector3.new(M.TrackX, Util.TrackY(z) + 20, z), Vector3.new(0, -40, 0), params)
+		check("path unbroken", hit and CS:HasTag(hit.Instance, "TrackFloor") and math.abs(hit.Position.Y - Util.TrackY(z)) < 0.3, "z " .. z)
 	end
 end
 -- no flat stops, START ROLL pads, pedestals or egg rings left anywhere
@@ -469,6 +468,69 @@ for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	end
 end
 for k = 1, NW do check("giant per area", (giants[k] or 0) >= 1, "area " .. k) end
+
+-- an open mountain: no low walls or middle stripe; the ground runs cliff to cliff, the canyon cliffs are the walls,
+-- and the speed gates span the whole canyon so nobody slips past one at the side
+for _, d in ipairs(map.Path:GetDescendants()) do
+	check("no low path walls", not (d.Name == "Wall" and CS:HasTag(d, "TrackWall")), d:GetFullName())
+end
+for _, d in ipairs(map:GetDescendants()) do check("no middle stripe", d.Name ~= "PathStripe", d:GetFullName()) end
+local floorParams = RaycastParams.new()
+floorParams.FilterType = Enum.RaycastFilterType.Include
+floorParams.FilterDescendantsInstances = { map.Path }
+local function floorAt(x, z) return workspace:Raycast(Vector3.new(x, Util.TrackY(z) + 40, z), Vector3.new(0, -80, 0), floorParams) end
+for k = 1, NW do
+	for _, side in ipairs({ -1, 1 }) do
+		local hit = floorAt(M.TrackX + side * (hw + 1), Util.ZoneCenterZ(k))
+		check("ground reaches the cliffs", hit and CS:HasTag(hit.Instance, "TrackFloor"), ("area %d side %d"):format(k, side))
+	end
+end
+local canyonW = M.WallLoop[4].X - M.WallLoop[7].X
+local cliffWalls = 0
+for _, d in ipairs(map.Wall:GetChildren()) do
+	if d.Name == "Cliff" and d.Position.Z < M.TerraceZ[2] and CS:HasTag(d, "TrackWall") then cliffWalls += 1 end
+end
+check("canyon cliffs are walls", cliffWalls > 50, cliffWalls .. " canyon cliffs tagged TrackWall")
+for _, g in ipairs(CS:GetTagged("Gate")) do check("gates span the canyon", g.Size.X >= canyonW, g:GetFullName() .. " " .. g.Size.X) end
+
+-- each area's ground in its own colour, blending patchily into the next where they meet
+local function near(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude < 0.09 end
+for k = 1, NW do
+	local hit = floorAt(M.TrackX + 3, Util.ZoneCenterZ(k))
+	check("area ground colour", hit and near(hit.Instance.Color, Config.Themes[k].Grass), "area " .. k)
+end
+for k = 1, NW - 1 do
+	local border = zoneStart(k + 1)
+	local here, there = 0, 0
+	for _, dz in ipairs({ 8, -8 }) do
+		for i = 0, 15 do
+			local hit = floorAt(M.TrackX - hw + 6 + i * (2 * hw - 12) / 15, border + dz)
+			if hit and near(hit.Instance.Color, Config.Themes[k].Grass) then here += 1 end
+			if hit and near(hit.Instance.Color, Config.Themes[k + 1].Grass) then there += 1 end
+		end
+	end
+	check("areas blend", here >= 3 and there >= 3, ("border %d/%d: %d of this, %d of next"):format(k, k + 1, here, there))
+end
+
+-- natural grass on the wall tops: ragged edges hang over the cliffs
+local edges, columns = 0, 0
+for _, d in ipairs(map.Wall:GetChildren()) do
+	if d.Name == "WallGrassEdge" then edges += 1 end
+	if d.Name == "WallGrass" then columns += 1 end
+end
+check("ragged wall grass", edges >= columns * 2, edges .. " edge pieces over " .. columns .. " grass tops")
+
+-- realistic lava: every stream has a glowing core over a red flow on a crust, cooled plates float on it, embers rise
+local plates, embers, cores = 0, 0, 0
+for _, d in ipairs(map:GetDescendants()) do
+	if d.Name == "LavaFlow" then
+		check("lava core", d:FindFirstChild("Core") and d.Core.Material == Enum.Material.Neon, d:GetFullName())
+		if d:FindFirstChild("Core") then cores += 1 end
+	end
+	if d.Name == "CrustPlate" then plates += 1 end
+	if d:IsA("ParticleEmitter") and d.Name == "Embers" then embers += 1 end
+end
+check("lava plates and embers", plates >= 8 and embers >= 3, ("%d plates, %d ember emitters, %d cores"):format(plates, embers, cores))
 
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}

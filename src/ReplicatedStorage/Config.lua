@@ -106,7 +106,7 @@ Config.Map = {
 	ZoneLength = 280,     -- flat distance of each world's stretch
 	WorldHeight = 60,     -- height gained per world
 	TrackX = 0,           -- centre line of the path
-	TrackWidth = 120,
+	TrackWidth = 190,     -- the playable ground across the canyon, cliff to cliff (the canyon cliffs are its walls)
 	FinishZ = -195,       -- crossing this (rolling toward +Z) hatches the egg: on the slope, uphill of the terrace
 }
 -- the flat terrace at the foot of the path that holds the running arena (z from the hub's edge down to FootZ)
@@ -245,7 +245,7 @@ Config.Themes = {
 	  Arch = "Log", ArchColor = Color3.fromRGB(125,82,45), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(120,255,90),
 	  Lines = Color3.fromRGB(255,240,200), Beam = Color3.fromRGB(255,215,150),
 	  Particles = "Fireflies", Props = "Lanterns",
-	  Soil = Color3.fromRGB(115,75,45), Grass = Color3.fromRGB(60,165,80), },
+	  Soil = Color3.fromRGB(115,75,45), Grass = Color3.fromRGB(50,135,65), },
 	{ Tree = "Tree_Ice", Giant = "Giant_Iceberg", Decor = { Edge = { "Deco_SnowPile", "Deco_IceCrystal", "Deco_Snowman" }, Top = { "Deco_IceCrystal", "Deco_SnowPile", "Deco_Snowman" }, Big = { "Deco_Igloo" } }, ArchModel = "Arch_Ice", Font = "Michroma", Icon = "❄", Title = Color3.fromRGB(205,245,255), TitleStroke = Color3.fromRGB(25,85,150),
 	  Arch = "Ring", ArchColor = Color3.fromRGB(185,230,255), ArchMaterial = Enum.Material.Glass, Neon = Color3.fromRGB(140,235,255),
 	  Lines = Color3.fromRGB(110,215,255), Beam = Color3.fromRGB(190,240,255),
@@ -256,7 +256,7 @@ Config.Themes = {
 	  Arch = "Ring", ArchColor = Color3.fromRGB(55,40,38), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,120,20),
 	  Lines = Color3.fromRGB(255,105,20), LinesNeon = true, Beam = Color3.fromRGB(255,150,60),
 	  Particles = "Embers", Props = "Lava",
-	  Soil = Color3.fromRGB(90,50,45), Grass = Color3.fromRGB(105,120,55), },
+	  Soil = Color3.fromRGB(90,50,45), Grass = Color3.fromRGB(72,58,54), },
 	{ Tree = "Tree_Sky", Giant = "Giant_Cloud", Decor = { Edge = { "Deco_Cloud", "Deco_Star" }, Top = { "Deco_Cloud", "Deco_Island", "Deco_Star" }, Big = { "Deco_Rainbow", "Deco_Island" } }, ArchModel = "Arch_Sky", Font = "Merriweather", Title = Color3.fromRGB(255,225,110), TitleStroke = Color3.fromRGB(120,80,10),
 	  TitleGradient = { Color3.fromRGB(255,255,235), Color3.fromRGB(255,200,60) },
 	  Arch = "Ring", ArchColor = Color3.fromRGB(248,246,240), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,215,80),
