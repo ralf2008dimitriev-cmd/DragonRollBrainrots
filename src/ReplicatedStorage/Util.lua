@@ -137,4 +137,20 @@ function Util.WorldAt(pos)
 	return math.clamp(math.floor((M.FootZ - pos.Z) / M.ZoneLength) + 1, 1, NW)
 end
 
+-- How worn out you get walking up toward the first area you lack the Speed for: 0 = fresh, 1 = too tired to go on.
+-- It builds over the last TIRED_FROM studs before that area's gate, is full from TIRED_FULL studs out to just past
+-- it, and lets go 10 studs past (someone who flew over isn't stuck crawling). Also returns that area's index.
+local TIRED_FROM, TIRED_FULL = 80, 15
+function Util.Tiredness(pos, speed)
+	if pos.Z > M.FootZ then return 0 end
+	for k = 2, NW do
+		if (Config.Worlds[k].MinSpeed or 0) > speed then
+			local togo = pos.Z - (M.FootZ - (k - 1) * M.ZoneLength) -- studs left to its gate (uphill is -Z)
+			if togo < -10 then return 0, k end
+			return math.clamp((TIRED_FROM - togo) / (TIRED_FROM - TIRED_FULL), 0, 1), k
+		end
+	end
+	return 0
+end
+
 return Util

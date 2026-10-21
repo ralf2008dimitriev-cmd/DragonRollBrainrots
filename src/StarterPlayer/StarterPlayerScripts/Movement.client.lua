@@ -1,9 +1,11 @@
--- Movement: walk speed from the Speed stat, speed gates, and idle animation for brainrots on bases.
+-- Movement: walk speed from the Speed stat, tiredness before an area you lack the Speed for, speed gates, and idle
+-- animation for brainrots on bases.
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CS = game:GetService("CollectionService")
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
+local Util = require(RS:WaitForChild("Util"))
 local Visuals = require(RS:WaitForChild("BrainrotVisuals"))
 local UI = require(script.Parent:WaitForChild("UIKit"))
 
@@ -11,11 +13,40 @@ local player = Players.LocalPlayer
 local C = UI.Colors
 
 ---------------------------------------------------------------- walk speed (no sprint: running is the arena minigame)
+-- Walking up toward an area you lack the Speed for tires you out (Util.Tiredness): you slow to a crawl, sweat, and are
+-- told what you need, well before the gate itself (which still stops you)
+local tired = 0
 local function applyWalkSpeed()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum then hum.WalkSpeed = player:GetAttribute("WalkSpeed") or Config.Movement.BaseWalkSpeed end
+	if hum then hum.WalkSpeed = (player:GetAttribute("WalkSpeed") or Config.Movement.BaseWalkSpeed) * (1 - 0.92 * tired) end
 end
+local lastToast = 0
+RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local head = char and char:FindFirstChild("Head")
+	if not (root and head) then return end
+	local t, k = Util.Tiredness(root.Position, player:GetAttribute("Speed") or 0)
+	if math.abs(t - tired) > 0.01 then
+		tired = t
+		applyWalkSpeed()
+	end
+	local sweat = head:FindFirstChild("Sweat")
+	if not sweat then
+		sweat = Instance.new("ParticleEmitter")
+		sweat.Name = "Sweat"; sweat.Texture = "rbxasset://textures/particles/sparkles_main.dds"; sweat.Rate = 0
+		sweat.Color = ColorSequence.new(Color3.fromRGB(150, 210, 255)); sweat.Size = NumberSequence.new(0.35, 0.1)
+		sweat.Lifetime = NumberRange.new(0.6, 1); sweat.Speed = NumberRange.new(2, 4); sweat.SpreadAngle = Vector2.new(60, 60)
+		sweat.Acceleration = Vector3.new(0, -20, 0); sweat.LightInfluence = 0; sweat.Parent = head
+	end
+	sweat.Rate = tired > 0.3 and 18 * tired or 0
+	if tired > 0.6 and k and os.clock() - lastToast > 5 then
+		lastToast = os.clock()
+		local w = Config.Worlds[k]
+		UI.Toast(("😮‍💨 Too tired to go on! %s needs %s Speed"):format(w.Name, Util.Format(w.MinSpeed)), C.Gold)
+	end
+end)
 player:GetAttributeChangedSignal("WalkSpeed"):Connect(applyWalkSpeed)
 player.CharacterAdded:Connect(function(char)
 	char:WaitForChild("Humanoid")

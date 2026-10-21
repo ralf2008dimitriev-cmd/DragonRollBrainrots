@@ -228,7 +228,9 @@ for _, d in ipairs(map.Wall:GetChildren()) do
 	local k = Util.WorldAt(d.Position)
 	if k > 1 then
 		local theme = Config.Themes[k]
-		if d.Name == "WallGrass" then check("wall grass in zone colours", d.Color == theme.Grass, d:GetFullName() .. " in zone " .. k) end
+		if d.Name == "WallGrass" or d.Name == "WallGrassEdge" then
+			check("wall grass in zone colours", d.Color == theme.Grass, d:GetFullName() .. " in zone " .. k)
+		end
 		if d.Name == "Cliff" then
 			check("cliffs in zone colours", rgbDist(d.Color, theme.Soil) < rgbDist(HUB_ROCK, theme.Soil), d:GetFullName() .. " in zone " .. k)
 		end
@@ -420,6 +422,7 @@ for k = 1, NW do
 			local off = math.abs(pos.X - M.TrackX)
 			check("decor clear of the path's middle", off >= hw - 10, m:GetFullName() .. (" %.1f from the centre line"):format(off))
 			if off <= hw then edge += 1 else top += 1 end
+			check("decor is big", m:GetScale() >= 1.5, m:GetFullName() .. (" at scale %.2f"):format(m:GetScale()))
 			for _, d in ipairs(m:GetDescendants()) do
 				if d:IsA("BasePart") then check("decor is untouchable", not d.CanCollide and not d.CanTouch and not d.CanQuery, d:GetFullName()) end
 			end
@@ -477,7 +480,7 @@ end
 for _, d in ipairs(map:GetDescendants()) do check("no middle stripe", d.Name ~= "PathStripe", d:GetFullName()) end
 local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Include
-floorParams.FilterDescendantsInstances = { map.Path }
+floorParams.FilterDescendantsInstances = CS:GetTagged("TrackFloor") -- the ground only (not the gates on it)
 local function floorAt(x, z) return workspace:Raycast(Vector3.new(x, Util.TrackY(z) + 40, z), Vector3.new(0, -80, 0), floorParams) end
 for k = 1, NW do
 	for _, side in ipairs({ -1, 1 }) do
@@ -493,23 +496,24 @@ end
 check("canyon cliffs are walls", cliffWalls > 50, cliffWalls .. " canyon cliffs tagged TrackWall")
 for _, g in ipairs(CS:GetTagged("Gate")) do check("gates span the canyon", g.Size.X >= canyonW, g:GetFullName() .. " " .. g.Size.X) end
 
--- each area's ground in its own colour, blending patchily into the next where they meet
-local function near(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude < 0.09 end
+-- each area's ground is one colour: every strip of ground spans the canyon in one piece, wears exactly its area's
+-- colour away from the borders, and within 40 studs of a border fades smoothly from one area's colour to the next
+local function cdist(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude end
+for _, d in ipairs(map.Path:GetDescendants()) do
+	if d.Name == "Floor" then check("ground in one piece across", d.Size.X >= canyonW - 0.1, d:GetFullName() .. " " .. d.Size.X) end
+end
 for k = 1, NW do
 	local hit = floorAt(M.TrackX + 3, Util.ZoneCenterZ(k))
-	check("area ground colour", hit and near(hit.Instance.Color, Config.Themes[k].Grass), "area " .. k)
+	check("area ground colour", hit and cdist(hit.Instance.Color, Config.Themes[k].Grass) < 0.01, "area " .. k)
 end
 for k = 1, NW - 1 do
-	local border = zoneStart(k + 1)
-	local here, there = 0, 0
-	for _, dz in ipairs({ 8, -8 }) do
-		for i = 0, 15 do
-			local hit = floorAt(M.TrackX - hw + 6 + i * (2 * hw - 12) / 15, border + dz)
-			if hit and near(hit.Instance.Color, Config.Themes[k].Grass) then here += 1 end
-			if hit and near(hit.Instance.Color, Config.Themes[k + 1].Grass) then there += 1 end
-		end
+	local from, last = Config.Themes[k].Grass, -1
+	for z = Util.ZoneCenterZ(k), Util.ZoneCenterZ(k + 1), -5 do
+		local hit = floorAt(M.TrackX, z)
+		local d = hit and cdist(hit.Instance.Color, from) or -1
+		check("smooth fade", d >= last - 0.001, ("area %d to %d at z %d"):format(k, k + 1, z))
+		last = d
 	end
-	check("areas blend", here >= 3 and there >= 3, ("border %d/%d: %d of this, %d of next"):format(k, k + 1, here, there))
 end
 
 -- natural grass on the wall tops: ragged edges hang over the cliffs
@@ -531,6 +535,36 @@ for _, d in ipairs(map:GetDescendants()) do
 	if d:IsA("ParticleEmitter") and d.Name == "Embers" then embers += 1 end
 end
 check("lava plates and embers", plates >= 8 and embers >= 3, ("%d plates, %d ember emitters, %d cores"):format(plates, embers, cores))
+
+-- the big level signs hang high between the canyon walls from a beam in their area's style, on a board in their
+-- area's colours (no black), and their top line gives the Speed the area needs; the gates under the arches carry no
+-- text, and the egg-odds boards aren't black either
+local function lum(c) return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B end
+for k = 1, NW do
+	local zf = map.Stadium:FindFirstChild("World" .. k)
+	local banner = zf and zf:FindFirstChild("Banner")
+	check("level sign", banner ~= nil, "area " .. k)
+	if banner then
+		check("sign up high", banner.Position.Y >= Util.TrackY(banner.Position.Z) + 50, banner:GetFullName() .. " y " .. math.floor(banner.Position.Y))
+		check("sign board themed", lum(banner.Color) > 0.15, banner:GetFullName())
+		local beam = zf:FindFirstChild("SignBeam")
+		check("sign beam reaches the walls", beam and beam.Size.X >= canyonW - 10 and beam.Position.Y > banner.Position.Y, "area " .. k)
+		local hangers = 0
+		for _, d in ipairs(zf:GetChildren()) do if d.Name == "SignHanger" then hangers += 1 end end
+		check("sign hangs from the beam", hangers >= 2, ("area %d: %d hangers"):format(k, hangers))
+		if k > 1 then
+			local says = false
+			for _, t in ipairs(banner:GetDescendants()) do
+				if t:IsA("TextLabel") and t.Text:find(Util.Format(Config.Worlds[k].MinSpeed), 1, true) then says = true end
+			end
+			check("sign gives the speed", says, "area " .. k)
+		end
+	end
+end
+for _, g in ipairs(CS:GetTagged("Gate")) do check("no text in the arches", g:FindFirstChildWhichIsA("SurfaceGui", true) == nil, g:GetFullName()) end
+for _, d in ipairs(map:GetDescendants()) do
+	if d.Name == "OddsSign" then check("odds board themed", lum(d.Color) > 0.15, d:GetFullName()) end
+end
 
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}

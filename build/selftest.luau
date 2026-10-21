@@ -75,6 +75,28 @@ for i, t in ipairs(Config.Themes) do
 end
 assert(Config.HubMood.Contrast <= 0.10 and Config.HubMood.Saturation >= 0.15, "hub mood") -- the one look everywhere
 
+-- tiredness: walking up toward an area you lack the Speed for wears you out (0 = fresh, 1 = too tired to go on), from
+-- 80 studs before its gate down to 15; enough Speed, the hub, or a gate you can pass never tire you
+assert(type(Util.Tiredness) == "function", "Util.Tiredness missing")
+do
+	local M = Config.Map
+	local function at(k, before) local z = M.FootZ - (k - 1) * M.ZoneLength; return Vector3.new(0, 0, z + before) end
+	assert(Util.Tiredness(at(3, 200), 60) == 0, "far below a locked gate: fresh")
+	assert(Util.Tiredness(at(3, 10), 60) == 1, "at a locked gate: too tired")
+	assert(Util.Tiredness(at(3, -5), 60) == 1, "right at / just past a locked gate: too tired")
+	assert(Util.Tiredness(at(3, -30), 60) == 0, "well past one (flown over): not stuck crawling")
+	assert(Util.Tiredness(at(3, 10), 150) == 0, "enough speed for that gate: fresh")
+	assert(Util.Tiredness(at(2, 10), 60) == 0, "a gate you can pass doesn't tire you")
+	assert(Util.Tiredness(Vector3.new(0, 0, 50), 0) == 0, "the hub never tires you")
+	local last = -1
+	for before = 90, 10, -5 do -- Speed 200 passes areas 2 and 3; area 4 needs 500
+		local t = Util.Tiredness(at(4, before), 200)
+		assert(t >= last and t >= 0 and t <= 1, "tiredness grows toward the gate")
+		last = t
+	end
+	assert(Util.Tiredness(at(4, 50), 200) > 0 and Util.Tiredness(at(4, 50), 200) < 1, "partly tired on the way")
+end
+
 -- egg sizes: bigger eggs are luckier and roll as a bigger ball; unknown sizes fall back to today's egg
 assert(Util.EggLuck("Small") == 0 and Util.EggLuck("Medium") == 0.10 and Util.EggLuck("Large") == 0.25, "egg luck")
 assert(Util.EggLuck(nil) == 0, "egg luck nil")

@@ -106,41 +106,23 @@ for k, world in ipairs(Config.Worlds) do
 		CFrame = CFrame.new(M.TrackX, y0 + (M.WorldHeight - 2.2) / 2, zc) * wedgeRot, Color = theme.Soil, Parent = zf })
 	if k > 1 then
 		-- the whole canyon wide, under the cliffs, so nobody slips past at the side
-		local gate = part({ Name = "Gate", Size = Vector3.new(CANYON_W, 26, 1.5), CFrame = CFrame.new(M.TrackX, Util.TrackY(z0) + 13, z0),
+		part({ Name = "Gate", Size = Vector3.new(CANYON_W, 26, 1.5), CFrame = CFrame.new(M.TrackX, Util.TrackY(z0) + 13, z0),
 			Color = C(255, 80, 80), Material = Enum.Material.ForceField, Transparency = 0.2, CanCollide = false, Parent = zf,
 			Tags = { "Gate" }, Attrs = { MinSpeed = world.MinSpeed, World = k } })
-		for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
-			local t = surfaceText(gate, face, ("🔒 Need %d Speed\n→ %s"):format(world.MinSpeed, world.Name), C(255, 255, 255))
-			t.Parent.PixelsPerStud = 8
-		end
 	end
 end
--- the ground: one floor up the whole canyon, cliff to cliff, in strips. Each area wears its own colour; within
--- BLEND studs of a border the strips break into patches that take the neighbour's colour more and more toward it,
--- so one area fades into the next the way grass gives way to snow or ash
-local BLEND, STRIP, CELLS = 40, 10, 22
+-- the ground: one floor up the whole canyon, cliff to cliff, in strips, each in one piece and one colour: its area's
+-- own, except within BLEND studs of a border, where the strips fade smoothly from one area's colour to the next
+local BLEND, STRIP = 40, 10
 local stripLen = STRIP / math.cos(Util.TrackAngle) + 0.05
-local function shade(c, j) return c:Lerp(j > 0 and C(255, 255, 255) or C(0, 0, 0), math.abs(j)) end
 for zc = M.FootZ - STRIP / 2, Util.TopZ + STRIP / 2, -STRIP do
 	local k = math.clamp(math.floor((M.FootZ - zc) / M.ZoneLength) + 1, 1, NW)
-	local own = Config.Themes[k].Grass
+	local colour = Config.Themes[k].Grass
 	local dDown, dUp = zoneStart(k) - zc, zc - zoneStart(k + 1)
-	local other, t
-	if k > 1 and dDown < BLEND then other, t = Config.Themes[k - 1].Grass, 0.5 * (1 - dDown / BLEND)
-	elseif k < NW and dUp < BLEND then other, t = Config.Themes[k + 1].Grass, 0.5 * (1 - dUp / BLEND) end
-	local zf = path:FindFirstChild("World" .. k)
-	if other then
-		local w = CANYON_W / CELLS
-		for i = 0, CELLS - 1 do
-			local c = drng:NextNumber() < t + drng:NextNumber(-0.12, 0.12) and other or own
-			part({ Name = "Floor", Size = Vector3.new(w + 0.05, 2, stripLen),
-				CFrame = Util.TrackFrame(M.TrackX - CANYON_W / 2 + (i + 0.5) * w, zc) * CFrame.new(0, -1, 0),
-				Color = shade(c, drng:NextNumber(-0.03, 0.03)), Parent = zf, Tags = { "TrackFloor" }, Attrs = { World = k } })
-		end
-	else
-		part({ Name = "Floor", Size = Vector3.new(CANYON_W, 2, stripLen), CFrame = Util.TrackFrame(M.TrackX, zc) * CFrame.new(0, -1, 0),
-			Color = shade(own, drng:NextNumber(-0.02, 0.02)), Parent = zf, Tags = { "TrackFloor" }, Attrs = { World = k } })
-	end
+	if k > 1 and dDown < BLEND then colour = colour:Lerp(Config.Themes[k - 1].Grass, 0.5 * (1 - dDown / BLEND))
+	elseif k < NW and dUp < BLEND then colour = colour:Lerp(Config.Themes[k + 1].Grass, 0.5 * (1 - dUp / BLEND)) end
+	part({ Name = "Floor", Size = Vector3.new(CANYON_W, 2, stripLen), CFrame = Util.TrackFrame(M.TrackX, zc) * CFrame.new(0, -1, 0),
+		Color = colour, Parent = path:FindFirstChild("World" .. k), Tags = { "TrackFloor" }, Attrs = { World = k } })
 end
 part({ Name = "TopCap", Size = Vector3.new(CANYON_W, 14, 2), CFrame = Util.TrackFrame(M.TrackX, Util.TopZ + 1) * CFrame.new(0, 7, 0),
 	Color = Config.Themes[NW].Soil, Parent = path, Tags = { "TrackWall" } })
@@ -246,19 +228,84 @@ local function bannerFace(panel, face, top, title, theme, pxPerStud)
 	text("Title", title, UDim2.fromScale(0.03, 0.34), UDim2.fromScale(0.94, 0.6), 7)
 end
 
--- LEVEL banner high above the arch, readable from below on the way up.
+-- LEVEL sign hung high over the arch from a beam across the canyon, its ends set into the cliffs, all in the area's
+-- style (Config.Themes[k].Sign): a board with a trim, Rope or Chain hangers, a Block or Log beam and an Extra touch.
+-- Its top line gives the Speed the area needs (the gates under the arches carry no text).
 local function buildBanner(sf, k, world, theme, z, y1)
-	local panel = deco({ Name = "Banner", Size = Vector3.new(90, 16, 1), CFrame = CFrame.new(M.TrackX, y1 + 33, z), Color = C(14, 14, 24),
-		Material = Enum.Material.SmoothPlastic, CastShadow = false, Parent = sf })
+	local st = theme.Sign
+	local y, beamY = y1 + 50, y1 + 66 -- the beam sits just under the wall tops (y1 + 71), with ~5 studs of hangers
+	if st.Beam == "Log" then
+		deco({ Name = "SignBeam", Shape = Enum.PartType.Cylinder, Size = Vector3.new(CANYON_W + 10, 4, 4), CFrame = CFrame.new(M.TrackX, beamY, z),
+			Color = st.BeamColor, Parent = sf })
+	else
+		deco({ Name = "SignBeam", Size = Vector3.new(CANYON_W + 10, 3, 3), CFrame = CFrame.new(M.TrackX, beamY, z), Color = st.BeamColor, Parent = sf })
+	end
+	local panel = deco({ Name = "Banner", Size = Vector3.new(90, 16, 1.2), CFrame = CFrame.new(M.TrackX, y, z), Color = st.Board, CastShadow = false, Parent = sf })
+	local trim = { Name = "SignTrim", Color = st.Trim, Material = st.TrimNeon and Enum.Material.Neon or nil, CastShadow = false, Parent = sf }
+	for _, t in ipairs({ { 92, 1.2, 0, 8.6 }, { 92, 1.2, 0, -8.6 }, { 1.2, 18.4, 45.6, 0 }, { 1.2, 18.4, -45.6, 0 } }) do
+		with(trim, { Size = Vector3.new(t[1], t[2], 1.6), CFrame = CFrame.new(M.TrackX + t[3], y + t[4], z) })
+	end
+	-- two hangers from the beam to the board's top corners
+	local top, bottom = beamY - (st.Beam == "Log" and 2 or 1.5), y + 9.2
+	for _, x in ipairs({ -36, 36 }) do
+		if st.Hanger == "Chain" then
+			local n = math.ceil((top - bottom) / 1.6)
+			for i = 0, n - 1 do -- links turned alternately
+				deco({ Name = "SignHanger", Size = Vector3.new(0.5, 1.9, 1.1), CFrame = CFrame.new(M.TrackX + x, bottom + (i + 0.5) * (top - bottom) / n, z) * A(0, i % 2 * math.pi / 2, 0),
+					Color = st.HangerColor, Parent = sf })
+			end
+		else
+			deco({ Name = "SignHanger", Size = Vector3.new(0.5, top - bottom, 0.5), CFrame = CFrame.new(M.TrackX + x, (top + bottom) / 2, z), Color = st.HangerColor, Parent = sf })
+		end
+	end
+	-- the area's own touch
+	local function bit(props) return with({ Name = "SignDecor", Color = st.ExtraColor, CastShadow = false, Parent = sf }, props) end
+	if st.Extra == "Vines" or st.Extra == "Moss" then
+		for _ = 1, st.Extra == "Vines" and 14 or 10 do
+			local x = M.TrackX + drng:NextNumber(-CANYON_W / 2 + 8, CANYON_W / 2 - 8)
+			if st.Extra == "Vines" then
+				local h = drng:NextNumber(3, 9)
+				bit({ Size = Vector3.new(0.8, h, 0.8), CFrame = CFrame.new(x, beamY - 1.5 - h / 2, z + drng:NextNumber(-1, 1)) })
+				bit({ Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, CFrame = CFrame.new(x, beamY - 1.5 - h, z) })
+			else
+				bit({ Shape = Enum.PartType.Ball, Size = Vector3.new(drng:NextNumber(3, 6), 1.6, 3), CFrame = CFrame.new(x, beamY + 1.8, z) })
+			end
+		end
+	elseif st.Extra == "Icicles" then
+		for i = 0, 28 do
+			local x, h = M.TrackX - CANYON_W / 2 + 6 + i * (CANYON_W - 12) / 28, drng:NextNumber(1.5, 5)
+			bit({ Size = Vector3.new(0.9, h, 0.9), CFrame = CFrame.new(x, beamY - 1.5 - h / 2, z) })
+			bit({ Size = Vector3.new(0.5, 0.8, 0.5), CFrame = CFrame.new(x, beamY - 1.5 - h - 0.4, z) })
+		end
+		bit({ Size = Vector3.new(CANYON_W + 10, 0.8, 3.6), CFrame = CFrame.new(M.TrackX, beamY + 1.9, z), Color = C(250, 252, 255) }) -- snow on the beam
+	elseif st.Extra == "Drips" then
+		for _ = 1, 8 do
+			local x, h = M.TrackX + drng:NextNumber(-42, 42), drng:NextNumber(1.2, 3.2)
+			bit({ Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(x, y - 9.2 - h / 2, z), Material = Enum.Material.Neon })
+		end
+	elseif st.Extra == "Clouds" then
+		for _, side in ipairs({ -1, 1 }) do
+			for i = 0, 3 do
+				bit({ Shape = Enum.PartType.Ball, Size = Vector3.one * drng:NextNumber(6, 10),
+					CFrame = CFrame.new(M.TrackX + side * (CANYON_W / 2 - 4 - i * 6), beamY + drng:NextNumber(-2, 2), z + drng:NextNumber(-2, 2)) })
+			end
+		end
+	end
 	local title = (theme.Icon and theme.Icon .. " " or "") .. world.Name:upper()
-	bannerFace(panel, Enum.NormalId.Back, "LEVEL " .. k, title, theme)
-	bannerFace(panel, Enum.NormalId.Front, "LEVEL " .. k, title, theme)
+	local line = k > 1 and ("LEVEL %d · %s SPEED"):format(k, Util.Format(world.MinSpeed)) or "LEVEL 1"
+	local look = theme
+	if st.Title then -- dark lettering on a light board
+		look = table.clone(theme)
+		look.Title, look.TitleStroke, look.TitleGradient = st.Title, st.TitleStroke, nil
+	end
+	bannerFace(panel, Enum.NormalId.Back, line, title, look)
+	bannerFace(panel, Enum.NormalId.Front, line, title, look)
 end
 
 -- Egg-odds board standing on the left wall just past the arch, facing the path.
 local function buildOdds(sf, world, theme, z)
 	local y = Util.TrackY(z) + 10
-	local board = deco({ Name = "OddsSign", Size = Vector3.new(0.6, 9, 13), CFrame = CFrame.new(M.TrackX - hw - 1, y + 4.5, z), Color = C(14, 14, 24),
+	local board = deco({ Name = "OddsSign", Size = Vector3.new(0.6, 9, 13), CFrame = CFrame.new(M.TrackX - hw - 1, y + 4.5, z), Color = theme.Sign.Board,
 		CastShadow = false, Parent = sf })
 	local g = Instance.new("SurfaceGui")
 	g.Face = Enum.NormalId.Right; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 20
@@ -391,7 +438,7 @@ local function buildDecor(sf, theme, k)
 	while z > zTop + 12 do -- along the path's edges, against its low walls
 		for _, side in ipairs({ -1, 1 }) do
 			if drng:NextNumber() < 0.75 then
-				put(set.Edge[drng:NextInteger(1, #set.Edge)], Util.TrackFrame(M.TrackX + side * (hw - drng:NextNumber(3, 6)), z), drng:NextNumber(0.8, 1.2))
+				put(set.Edge[drng:NextInteger(1, #set.Edge)], Util.TrackFrame(M.TrackX + side * (hw - drng:NextNumber(6, 9)), z), drng:NextNumber(1.6, 2.4))
 			end
 		end
 		z -= 14 * drng:NextNumber(0.8, 1.3)
@@ -399,14 +446,14 @@ local function buildDecor(sf, theme, k)
 	z = zBottom - 10
 	while z > zTop + 10 do -- up on the wall tops, on the inner half of the grass
 		for _, side in ipairs({ -1, 1 }) do
-			put(set.Top[drng:NextInteger(1, #set.Top)], CFrame.new(M.TrackX + side * drng:NextNumber(101, 107), wallTop(z), z), drng:NextNumber(1.0, 1.6))
+			put(set.Top[drng:NextInteger(1, #set.Top)], CFrame.new(M.TrackX + side * drng:NextNumber(101, 107), wallTop(z), z), drng:NextNumber(2.2, 3.2))
 		end
 		z -= 26 * drng:NextNumber(0.8, 1.2)
 	end
 	for i, name in ipairs(set.Big or {}) do -- landmarks, one per side
 		local bz = zBottom - (zBottom - zTop) * (0.3 + 0.4 * (i - 1)) + drng:NextNumber(-15, 15)
 		local side = i % 2 == 1 and -1 or 1
-		put(name, CFrame.new(M.TrackX + side * 104, wallTop(bz), bz), 1)
+		put(name, CFrame.new(M.TrackX + side * 104, wallTop(bz), bz), 1.8)
 	end
 end
 
@@ -853,9 +900,10 @@ local function cliffColumn(pos, along)
 	for _, side in ipairs({ -1, 1 }) do
 		for _ = 1, 2 do
 			local h, w = drng:NextNumber(1.2, 3.4), drng:NextNumber(4, 9)
-			deco({ Name = "WallGrassEdge", Size = Vector3.new(w, h, 1.2),
-				CFrame = top * CFrame.new(drng:NextNumber(-14, 14), 1 - h / 2, side * drng:NextNumber(15.8, 16.6)),
-				Color = grass:Lerp(C(0, 0, 0), drng:NextNumber(0.05, 0.15)), CastShadow = false, Parent = wall })
+			local cf = top * CFrame.new(drng:NextNumber(-14, 14), 1 - h / 2, side * drng:NextNumber(15.8, 16.6))
+			local here = zoneTheme(cf.Position.X, cf.Position.Z) -- an edge that hangs over a border takes that area's grass
+			deco({ Name = "WallGrassEdge", Size = Vector3.new(w, h, 1.2), CFrame = cf,
+				Color = here and here.Grass or C(110, 210, 80), CastShadow = false, Parent = wall })
 		end
 	end
 end
