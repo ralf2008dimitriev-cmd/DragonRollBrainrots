@@ -168,10 +168,11 @@ class Builder:
             self.info[k] = (color, None, 0.0, False)
             return k
 
+        # a face can sit on a lightly tinted part (the lion's bulb) but not on glass you see through
+        glassy = {k for k in clear if self.info[k][2] >= 0.5 or self.info[k][1] == "Glass" or k in GLASS}
+
         def place(group, pixels):  # pixels: {(i, k): (front key, cells in front of the plane, key filling behind it)}
             # a face sits on the head or the body (a potato's eyes are on its body), never on an arm
-            # a face can sit on a lightly tinted part (the lion's bulb) but not on glass you see through
-            glassy = {k for k in clear if self.info[k][2] >= 0.5 or self.info[k][1] == "Glass" or k in GLASS}
             mine = {c for c, k in cells.items() if k.startswith(("Head-", "Body-")) and k not in glassy}
             if not any((c[0], c[2]) in pixels for c in mine):  # a face on glass (the lion's bulb) sits on the glass
                 mine = {c for c, k in cells.items() if k.startswith(("Head-", "Body-"))}
@@ -186,7 +187,7 @@ class Builder:
             for (i, k), (front, lift, fill) in pixels.items():
                 back = (surf[(i, k)] if surf[(i, k)] is not None else jf) - 1
                 for j in range(jf - 1 - lift, back + 1):
-                    if (i, j, k) not in cells:
+                    if cells.get((i, j, k)) in (None, *glassy):  # a face shows through a glass helmet
                         out[(i, j, k)] = front if j == jf - 1 - lift else fill
 
         for group, center, g, d in self.eye_specs:
