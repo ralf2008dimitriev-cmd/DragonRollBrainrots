@@ -1,8 +1,9 @@
-# Batch 3: the 21 brainrots. Each look is ported from build/brainrots.luau with the same shapes, sizes and Roblox
-# coordinates (Y up, +Z front), so the characters stay the ones players know, but every shape is remade smooth:
-# rounded blocks, bevelled cylinders, eyes with iris, pupil and shine, arc smiles and proper sneakers.
+# Batch 3: the 21 brainrots in the owner-approved voxel style (docs/superpowers/specs/2026-10-21-voxel-brainrots-design.md).
+# Each look keeps the shapes, sizes and Roblox coordinates (Y up, +Z front) ported from build/brainrots.luau, so the
+# characters stay the ones players know; Builder samples those shapes on a voxel grid (voxel.py) and adds the big
+# features: protruding eyes, brows, cheeks, a toothy grin, white gloves and rounded shoes.
 # Groups (Body, Head, WingL, WingR) become the mesh-name prefix "<Group>-<Region>"; build/models.luau rigs them on the
-# Head/WingL/WingR joints recorded in PIVOTS. Run inside Blender after kit.py.
+# Head/WingL/WingR joints recorded in PIVOTS. Run inside Blender after kit.py and voxel.py.
 import math
 import bmesh
 from mathutils import Vector, Matrix
@@ -35,45 +36,17 @@ def hexc(color):
     return "%02x%02x%02x" % tuple(round(c * 255) for c in color)
 
 
-def rounded_block(bm, M, s):
-    t = bmesh.new()
-    bmesh.ops.create_cube(t, size=1)
-    bmesh.ops.scale(t, vec=(s.x, s.y, s.z), verts=t.verts)
-    r = min(0.25, 0.2 * min(s.x, s.y, s.z))
-    bmesh.ops.bevel(t, geom=list(t.edges) + list(t.verts), offset=r, segments=2, affect="EDGES", profile=0.5)
-    bmesh.ops.transform(t, matrix=M, verts=t.verts)
-    merge(bm, t)
-
-
-def segments(d):
-    """Fewer facets on small parts: they are tiny on screen and there are many of them."""
-    return 10 if d < 0.6 else 16 if d < 1.6 else 24
-
-
-def rounded_cyl(bm, M, s):
-    """Roblox cylinder: axis = local X (length s.x), diameters s.y and s.z; ends softly bevelled."""
-    L, ry, rz = s.x, s.y / 2, s.z / 2
-    b = min(0.1, 0.25 * L, 0.3 * ry)
-    k = b / ry
-    lathe(bm, M @ Matrix.Rotation(math.pi / 2, 4, "Y") @ scale(rz, ry, 1),
-          [(1 - k, -L / 2), (1, -L / 2 + b), (1, L / 2 - b), (1 - k, L / 2)], segments(2 * max(ry, rz)))
-
-
-def wedge(bm, M, s):
-    """Roblox WedgePart: full bottom and back (+Z), sloping down to the front (-Z) edge."""
-    hx, hy, hz = s.x / 2, s.y / 2, s.z / 2
-    v = [bm.verts.new(p) for p in ((-hx, -hy, -hz), (hx, -hy, -hz), (hx, -hy, hz), (-hx, -hy, hz), (-hx, hy, hz), (hx, hy, hz))]
-    faces = [bm.faces.new((v[0], v[1], v[2], v[3])), bm.faces.new((v[3], v[2], v[5], v[4])), bm.faces.new((v[0], v[4], v[5], v[1])),
-             bm.faces.new((v[0], v[3], v[4])), bm.faces.new((v[1], v[5], v[2]))]
-    bmesh.ops.recalc_face_normals(bm, faces=faces)
-    bmesh.ops.transform(bm, matrix=M, verts=v)
-
-
 class Builder:
+    """Collects a look's primitives, then done() voxelizes them (voxel.py) into one mesh per shaded colour region."""
+
     def __init__(self, name, at):
         self.root = model_root(col, name, at)
         self.regions = {}
         self.pivots = {}
+        self.shapes = []  # (key, test, bbox, auto) in draw order; auto = added by eyes()/done(), dropped if the look has its own
+        self.info = {}    # key -> (colour, material, transparency, flat)
+        self.face = None  # last eyes() call, for the automatic grin
+        self.mouth = False
 
     def region(self, group, name, color, material=None, t=0.0, flat=False):
         base = "Skin" if name == "Part" else name
@@ -82,85 +55,120 @@ class Builder:
             self.regions[key] = {"bm": bmesh.new(), "color": color, "mat": material, "t": t, "flat": flat}
         return self.regions[key]["bm"]
 
-    def add(self, group, shape, size, at, color, material=None, props=None):
+    def add(self, group, shape, size, at, color, material=None, props=None, auto=False):
         props = props or {}
         cf = at if isinstance(at, Matrix) else CF(at)
+        if not isinstance(size, Vector):
+            size = V3(size, size, size)
+        name = props.get("Name", "Part")
+        if name == "Mouth" and not auto:  # a look's own mouth becomes a toothy grin in the same spot
+            self.smile(group, cf.to_translation(), max(size.x, 0.6) * 1.3 / 2.4)  # smile() widens by 2.4
+            return
         if shape == "cyl":
             cf = cf @ A(0, 0, rad(90))
         elif shape == "cylz":
             cf = cf @ A(0, rad(90), 0)
-        if not isinstance(size, Vector):
-            size = V3(size, size, size)
-        bm = self.region(group, props.get("Name", "Part"), color, material, props.get("Transparency", 0.0), shape == "wedge")
-        M = RB @ cf
-        if shape == "block":
-            rounded_block(bm, M, size)
-        elif shape == "ball":
-            n = segments(max(size.x, size.y, size.z))
-            sphere(bm, M @ scale(size.x / 2, size.y / 2, size.z / 2), n, n // 2 + 1)
-        elif shape in ("cyl", "cylx", "cylz"):
-            rounded_cyl(bm, M, size)
-        elif shape == "wedge":
-            wedge(bm, M, size)
+        if not name.startswith(FACE + ("Sole", "Glove")):
+            color = saturate(color)
+        base = "Skin" if name == "Part" else name
+        flat = shape == "wedge"
+        key = "%s-%s" % (GROUP[group], base) if base.startswith("Eye") else "%s-%s_%s%s" % (GROUP[group], base, hexc(color), "_flat" if flat else "")
+        self.info[key] = (color, material, props.get("Transparency", 0.0), flat)
+        self.shapes.append((key, shape, RB @ cf, size, auto))
 
-    def ball(self, group, name, pos, dia, color):
-        self.add(group, "ball", V3(*dia), pos, color, None, {"Name": name})
+    def ball(self, group, name, pos, dia, color, auto=False):
+        self.add(group, "ball", V3(*dia), pos, color, None, {"Name": name}, auto)
 
     def pivot(self, group, motor, pos):
         self.pivots[motor] = Vector(pos)
 
-    # cartoon eyes facing +Z: white, iris, pupil and a shine (all named Eye* so mutations keep them readable)
+    # big cartoon eyes facing +Z that stick out of the face, with brows above and cheeks below (dropped in done()
+    # when the look draws its own Brow / Cheek). Everything is named Eye*/Brow/Cheek so mutations leave it alone.
     def eyes(self, group, center, gap, d, iris=C(95, 60, 35)):
-        for x in (-gap, gap):
-            c = center + V3(x, 0, 0)
-            self.ball(group, "EyeWhite", c, (d, d * 1.08, d * 0.75), C(255, 255, 255))
-            self.ball(group, "EyeIris", c + V3(0, -0.02 * d, d * 0.3), (d * 0.58, d * 0.62, d * 0.22), iris)
-            self.ball(group, "EyePupil", c + V3(0, -0.03 * d, d * 0.36), (d * 0.32, d * 0.36, d * 0.14), C(15, 15, 20))
-            self.ball(group, "EyeWhite", c + V3(d * 0.12, d * 0.12, d * 0.42), (d * 0.14, d * 0.14, d * 0.07), C(255, 255, 255))
+        g = max(gap * 1.25, d * 1.0)  # big eyes need room
+        for s in (-1, 1):
+            c = center + V3(s * g, 0, 0)
+            self.ball(group, "EyeWhite", c + V3(0, 0, d * 0.05), (d * 1.8, d * 1.9, d * 0.9), C(255, 255, 255))
+            p = c + V3(-s * d * 0.15, -d * 0.05, d * 0.4)
+            self.ball(group, "EyeIris", p, (d * 1.15, d * 1.25, d * 0.3), iris)
+            self.ball(group, "EyePupil", p + V3(0, 0, d * 0.06), (d * 0.85, d * 0.95, d * 0.3), C(15, 15, 20))
+            self.ball(group, "EyeWhite", p + V3(d * 0.18, d * 0.2, d * 0.14), (d * 0.32, d * 0.32, d * 0.2), C(255, 255, 255))
+            self.add(group, "block", V3(d * 1.3, d * 0.28, d * 0.3), CF(c + V3(0, d * 1.15, d * 0.3)) @ A(0, 0, rad(-10 * s)),
+                     C(90, 45, 15), None, {"Name": "Brow"}, True)
+            self.ball(group, "Cheek", c + V3(s * d * 0.7, -d * 1.05, d * 0.1), (d * 0.8, d * 0.55, d * 0.35), C(255, 105, 150), True)
+        self.face = (group, center, g, d)
 
-    # a curved smile on the front face
-    def smile(self, group, at, w):
-        bm = self.region(group, "Mouth", C(60, 25, 30))
-        pts = []
-        for i in range(9):
-            t = -1 + i / 4
-            pts.append(RB @ (at + V3(t * w / 2, -0.22 * w * (1 - t * t) + 0.05 * w, 0.02)))
-        for a, b in zip(pts, pts[1:]):
-            tube(bm, a, b, max(0.05, 0.07 * w), 8)
-        for p in (pts[0], pts[-1]):
-            sphere(bm, Matrix.Translation(p) @ scale(0.08 * w + 0.03, 0.08 * w + 0.03, 0.08 * w + 0.03), 10, 6)
+    # open toothy grin on the front face: black half-ellipse, a row of teeth along the top, a tongue at the bottom
+    def smile(self, group, at, w, tongue=True):
+        W = w * 2.4
+        H = W * 0.45
+        self.mouth = True
+        self.add(group, "halfball", V3(W, H * 2, 0.4), CF(at + V3(0, H * 0.35, 0)) @ A(rad(180), 0, 0), C(18, 18, 24), None, {"Name": "Mouth"}, True)
+        self.add(group, "block", V3(W * 0.8, H * 0.32, 0.3), at + V3(0, H * 0.18, 0.08), C(255, 255, 255), None, {"Name": "Teeth"}, True)
+        if tongue:
+            self.ball(group, "Tongue", at + V3(0, -H * 0.45, 0.08), (W * 0.4, H * 0.45, 0.3), C(230, 60, 80), True)
 
     def legs(self, spots, top, d, color, shoe=C(230, 40, 50)):
         for x, z in spots:
             self.add("body", "cyl", V3(top - 0.4, d, d), V3(x, 0.4 + (top - 0.4) / 2, z), color)
-            # sneaker: white sole and toe cap, coloured upper, two laces
-            self.add("body", "block", V3(d + 0.55, 0.16, d + 1.0), V3(x, 0.08, z + 0.25), C(255, 255, 255), None, {"Name": "Sole"})
-            self.add("body", "block", V3(d + 0.45, 0.42, d + 0.8), V3(x, 0.36, z + 0.18), shoe, None, {"Name": "Shoe"})
-            self.add("body", "ball", V3(d + 0.47, 0.44, 0.62), V3(x, 0.33, z + 0.25 + (d + 0.8) / 2 - 0.12), C(255, 255, 255), None, {"Name": "Sole"})
-            for i in range(2):
-                self.add("body", "block", V3(d * 0.85, 0.07, 0.09), V3(x, 0.59, z + 0.15 + i * 0.24), C(255, 255, 255), None, {"Name": "Sole"})
+            # rounded shoe over a flat white sole (laces are thinner than a voxel)
+            self.add("body", "block", V3(d + 1.2, 0.18, d + 1.5), V3(x, 0.09, z + 0.3), C(255, 255, 255), None, {"Name": "Sole"})
+            self.add("body", "ball", V3(d + 1.2, 0.75, d + 1.6), V3(x, 0.4, z + 0.3), shoe, None, {"Name": "Shoe"})
 
-    # arm hanging from a shoulder (group armL/armR on joint WingL/WingR), with a round hand and a thumb
+    # arm hanging from a shoulder (group armL/armR on joint WingL/WingR), ending in a white glove
     def arm(self, side, shoulder, length, d, color, angle=20):
         g = "armL" if side < 0 else "armR"
         self.pivot(g, "WingL" if side < 0 else "WingR", shoulder)
         base = CF(shoulder) @ A(0, 0, rad(angle * side))
         self.add(g, "cyl", V3(length, d, d), base @ CF(0, -length / 2, 0), color)
         hand = base @ CF(0, -length, 0)
-        self.add(g, "ball", d * 1.6, hand, color)
-        self.add(g, "ball", d * 0.75, hand @ CF(-side * d * 0.55, d * 0.3, d * 0.45), color)
+        self.add(g, "ball", d * 2.2, hand, C(255, 255, 255), None, {"Name": "Glove"})
+        self.add(g, "ball", d * 0.9, hand @ CF(-side * d * 0.8, d * 0.4, d * 0.6), C(255, 255, 255), None, {"Name": "Glove"})
         return g, hand.to_translation()
 
     def done(self, name):
+        if not self.mouth and self.face:  # every brainrot grins: put one under the eyes
+            group, center, g, d = self.face
+            self.smile(group, center + V3(0, -d * 1.6, d * 0.15), g * 1.6)
+        own = {region_name(k) for k, _, _, _, auto in self.shapes if not auto}
+        kept = [sh for sh in self.shapes if not (sh[4] and region_name(sh[0]) in ("Brow", "Cheek") and region_name(sh[0]) in own)]
+        # the face is drawn last, so a horn or snout drawn later in a look never covers an eye; shades go over the eyes
+        clear = {k for k, (_, mat, t, _) in self.info.items() if t > 0 or mat == "Glass" or k in GLASS}
+        kept.sort(key=lambda sh: -1 if sh[0] in clear else 2 if region_name(sh[0]) == "Shades" else 1 if region_name(sh[0]).startswith(FACE) else 0)
+        tall = VOXELS_TALL.get(name, 36)
+        top = max(shape_bbox(M, sz)[1].z for _, _, M, sz, _ in kept)
+        bottom = min(shape_bbox(M, sz)[0].z for _, _, M, sz, _ in kept)
+        least = 1.2 * (top - bottom) / tall  # anything thinner than this would slip between voxel centres
+        shapes = []
+        for k, shape, M, sz, _ in kept:
+            sz = Vector([max(least, c) for c in sz])
+            shapes.append((k, inside(shape, M.inverted(), sz), shape_bbox(M, sz)))
+        cells, size, origin = voxelize(shapes, tall)
+        LOST.extend("%s:%s" % (name, k) for k in {k for k, _, _ in shapes} - set(cells.values()))
+        shaded, colors = shade(cells, {k: v[0] for k, v in self.info.items()}, name)
+        opaque = {c for c, k in cells.items() if k not in clear}  # see-through cells don't hide what's behind them
+        by_key, base_of = {}, {}
+        for c, k in shaded.items():
+            by_key.setdefault(k, set()).add(c)
+            base_of[k] = cells[c]
         lo = Vector((1e9, 1e9, 1e9))
         hi = -lo
-        for key, r in self.regions.items():
-            for v in r["bm"].verts:
+        for k, cs in by_key.items():
+            _, mat, t, flat = self.info[base_of[k]]
+            bm = bmesh.new()
+            if greedy(cs, opaque | cs, size, origin, bm) == 0:
+                bm.free()
+                continue
+            for v in bm.verts:
                 lo = Vector(map(min, lo, v.co)); hi = Vector(map(max, hi, v.co))
-            finish(col, self.root, key, r["bm"], r["color"], emit=1.5 if r["mat"] == "Neon" else 0.0, smooth=not r["flat"],
-                   mat=r["mat"] if r["mat"] not in ("Neon", "Glass") else None, t=r["t"], glass=r["mat"] == "Glass")
+            finish(col, self.root, k, bm, colors[k], emit=1.5 if mat == "Neon" else 0.0, smooth=False,
+                   mat=mat if mat not in ("Neon", "Glass") else None, t=t, glass=mat == "Glass")
         ref = V3((lo.x + hi.x) / 2, lo.z, -(lo.y + hi.y) / 2)  # bottom centre, back in Roblox axes
         PIVOTS[self.root.name] = {m: tuple(p - ref) for m, p in self.pivots.items()}
+
+
+VOXELS_TALL = {}  # per-look override of the grid height when a look misses the triangle budget
+LOST = []         # "<look>:<region>" for regions too thin to keep a single voxel
 
 
 looks = {}
@@ -648,5 +656,9 @@ for i, (name, build) in enumerate(looks.items()):
     b = Builder("Brainrot_" + name, ((i % 7) * 9.0, 80 + (i // 7) * 12.0, 0))
     build(b)
     b.done(name)
-print("brainrots:", len(looks), "meshes:", sum(1 for o in col.objects if o.type == "MESH"),
-      "tris:", sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in col.objects if o.type == "MESH"))
+STATS = {}
+for r in (o for o in col.objects if o.type == "EMPTY"):
+    ms = [o for o in r.children if o.type == "MESH"]
+    STATS[r.name[len("Brainrot_"):]] = (sum(2 * len(o.data.polygons) for o in ms), len(ms))
+print("brainrots:", len(looks), "max tris:", max(t for t, _ in STATS.values()), "over 10k:",
+      [n for n, (t, _) in STATS.items() if t > 10000], "lost:", LOST)

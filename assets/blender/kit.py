@@ -16,10 +16,11 @@ def material(name, color, emit=0.0):
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    lin = tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color)  # palette is sRGB; Blender wants linear
+    bsdf.inputs["Base Color"].default_value = (*lin, 1)
     bsdf.inputs["Roughness"].default_value = 0.55
     if emit:
-        bsdf.inputs["Emission Color"].default_value = (*color, 1)
+        bsdf.inputs["Emission Color"].default_value = (*lin, 1)
         bsdf.inputs["Emission Strength"].default_value = emit
     return m
 
