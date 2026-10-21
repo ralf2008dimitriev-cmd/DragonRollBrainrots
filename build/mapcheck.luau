@@ -185,22 +185,23 @@ if props and props:FindFirstChild("Shop") then
 	check("shop counter", counter and counter.CanCollide and counter.Transparency == 1 and counter:FindFirstChildOfClass("ProximityPrompt"), "Map.Hub.ShopCounter")
 end
 
--- cliff tops are level and their grass evenly spread: every tuft the same size, 9-12.5 studs from the nearest one,
--- half sunk into the top of the wall it sits on
-local function wallTop(z) return z > -70 and 70 or math.max(70, Util.TrackY(z) + 70) end
-local tufts = {}
-for _, d in ipairs(map.Wall:GetChildren()) do if d.Name == "CliffTuft" then table.insert(tufts, d) end end
-check("cliff tufts", #tufts > 100, #tufts .. " tufts")
-for _, t in ipairs(tufts) do
-	local near = math.huge
-	for _, o in ipairs(tufts) do
-		if o ~= t then near = math.min(near, flat(o.Position - t.Position)) end
+-- every cliff wears a flat layer of grass over its whole top: straight down onto any cliff, the first thing hit is
+-- a WallGrass slab lying flat; no round tufts are left
+local wallParams = RaycastParams.new()
+wallParams.FilterType = Enum.RaycastFilterType.Include
+wallParams.FilterDescendantsInstances = { map.Wall }
+local cliffs, grass = 0, 0
+for _, d in ipairs(map.Wall:GetChildren()) do
+	check("no tufts", d.Name ~= "CliffTuft", d:GetFullName())
+	if d.Name == "WallGrass" then grass += 1 end
+	if d.Name == "Cliff" then
+		cliffs += 1
+		local hit = workspace:Raycast(Vector3.new(d.Position.X, 2000, d.Position.Z), Vector3.new(0, -2100, 0), wallParams)
+		check("flat grass top", hit and hit.Instance.Name == "WallGrass" and hit.Normal.Y > math.cos(math.rad(2)),
+			d:GetFullName() .. " at " .. tostring(d.Position) .. " first hit " .. tostring(hit and hit.Instance.Name))
 	end
-	check("tufts evenly spread", near >= 9 and near <= 12.5 and math.abs(t.Size.X - tufts[1].Size.X) < 0.01,
-		("%s: nearest %.1f, size %.1f"):format(t:GetFullName(), near, t.Size.X))
-	check("tufts on the wall top", math.abs(t.Position.Y - wallTop(t.Position.Z)) < 3,
-		("%s at y %.1f, wall top %.1f"):format(t:GetFullName(), t.Position.Y, wallTop(t.Position.Z)))
 end
+check("wall grass", grass > 0 and cliffs > 0, grass .. " grass slabs over " .. cliffs .. " cliffs")
 
 -- obstacles look natural: rock rows are ragged bands of mixed stones, not a straight line of equal balls, and most
 -- logs lie at an angle across the path (a Log collider is a cylinder along its own X axis)
@@ -221,14 +222,14 @@ for id, r in pairs(rows) do
 end
 check("logs at angles", logs == 0 or angled >= logs * 0.6, ("%d of %d logs angled"):format(angled, logs))
 
--- the canyon takes each zone's colours: beside zone k the cliffs lean to its soil and the tufts wear its grass
+-- the canyon takes each zone's colours: beside zone k the cliffs lean to its soil and their grass tops wear its grass
 local HUB_ROCK = Color3.fromRGB(150, 120, 95)
 local function rgbDist(a, b) return Vector3.new(a.R - b.R, a.G - b.G, a.B - b.B).Magnitude end
 for _, d in ipairs(map.Wall:GetChildren()) do
 	local k = Util.WorldAt(d.Position)
 	if k > 1 then
 		local theme = Config.Themes[k]
-		if d.Name == "CliffTuft" then check("cliff tufts in zone colours", d.Color == theme.Grass, d:GetFullName() .. " in zone " .. k) end
+		if d.Name == "WallGrass" then check("wall grass in zone colours", d.Color == theme.Grass, d:GetFullName() .. " in zone " .. k) end
 		if d.Name == "Cliff" then
 			check("cliffs in zone colours", rgbDist(d.Color, theme.Soil) < rgbDist(HUB_ROCK, theme.Soil), d:GetFullName() .. " in zone " .. k)
 		end

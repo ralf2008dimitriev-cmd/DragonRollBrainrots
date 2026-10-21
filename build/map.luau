@@ -706,23 +706,16 @@ local function cliffColumn(pos, along)
 		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, drng:NextNumber(18, 26)), CFrame = cf,
 			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = { "MapWall" } })
 	end
+	-- a flat slab of grass over the whole top, a little wider than any chunk, so the top reads as one lawn
+	part({ Name = "WallGrass", Size = Vector3.new(38, 2, 32),
+		CFrame = CFrame.fromMatrix(Vector3.new(pos.X, H, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis),
+		Color = theme and theme.Grass or C(110, 210, 80), Parent = wall, Tags = { "MapWall" } })
 end
 -- columns every 24 studs; chunks are >= 26 wide, so neighbours always overlap
 for i, a in ipairs(WALL_LOOP) do
 	local b = WALL_LOOP[i % #WALL_LOOP + 1]
 	local steps = math.ceil((b - a).Magnitude / 24)
 	for s = 0, steps - 1 do cliffColumn(a:Lerp(b, s / steps), (b - a).Unit) end
-end
--- grass along every wall top: tufts all the same size, evenly spaced (<= 11 apart), half sunk into the level top
-for i, a in ipairs(WALL_LOOP) do
-	local b = WALL_LOOP[i % #WALL_LOOP + 1]
-	local n = math.ceil((b - a).Magnitude / 11)
-	for s = 0, n - 1 do
-		local p = a:Lerp(b, s / n)
-		local theme = zoneTheme(p.X, p.Y)
-		deco({ Name = "CliffTuft", Shape = Enum.PartType.Ball, Size = Vector3.one * 14, CFrame = CFrame.new(p.X, wallHeight(p.Y) - 2, p.Y),
-			Color = theme and theme.Grass or C(110, 210, 80), CastShadow = false, Parent = wall })
-	end
 end
 -- one slab under the base, one under the terrace and the canyon (to the loop's lines, under the cliff columns)
 local L = WALL_LOOP
