@@ -51,53 +51,6 @@ local rigs = {} -- [model] = { root, base, lastSet, phase, motors, parts, face, 
 local idleOf = {}
 for _, def in ipairs(Config.Brainrots) do idleOf[def.Name] = def.Idle end
 
--- face parts on their Face_ motors: how each one squashes (blink, grin) and slides (glance, brow) in its own axes
-local function faceRig(model, root, joints)
-	local up, right = root.CFrame.UpVector, root.CFrame.RightVector
-	local face, eyeH, eyeC, mouthTop = {}, 0, 0, -math.huge
-	for _, mo in ipairs(joints:GetChildren()) do
-		local p = mo:IsA("Motor6D") and mo.Name:sub(1, 5) == "Face_" and mo.Part1
-		if p then
-			local u = p.CFrame:VectorToObjectSpace(up)
-			local axis = (math.abs(u.X) > math.abs(u.Y) and math.abs(u.X) > math.abs(u.Z)) and "X" or math.abs(u.Y) > math.abs(u.Z) and "Y" or "Z"
-			local f = { mo = mo, part = p, size = p.Size, axis = axis, up = u, right = p.CFrame:VectorToObjectSpace(right),
-				c = p.Position:Dot(up), h = p.Size[axis] }
-			local n = p.Name
-			f.kind = n:match("^EyePupil") and "pupil" or n:match("^EyeShine") and "pupil" or n:match("^Eye") and "eye"
-				or n:match("^Brow") and "brow" or (n:match("^Mouth") or n:match("^Teeth") or n:match("^Tongue")) and "mouth" or nil
-			if f.kind == "eye" and f.h > eyeH then eyeH, eyeC = f.h, f.c end
-			if f.kind == "mouth" then mouthTop = math.max(mouthTop, f.c + f.h / 2) end
-			if f.kind then table.insert(face, f) end
-		end
-	end
-	return { parts = face, eyeH = eyeH, eyeC = eyeC, mouthTop = mouthTop }
-end
-
-local function animateFace(face, t, seed)
-	local pose = Visuals.FacePose(t, seed)
-	local blink = math.max(0.1, pose.blink)
-	local grin = 0.85 + 0.35 * pose.grin
-	for _, f in ipairs(face.parts) do
-		local scale, lift, slide = 1, 0, 0
-		if f.kind == "eye" or f.kind == "pupil" then
-			scale = blink
-			lift = (face.eyeC - f.c) * (1 - blink) -- squash toward the eye's middle line
-			if f.kind == "pupil" then
-				slide = pose.look.X * face.eyeH * 0.15
-				lift += pose.look.Y * face.eyeH * 0.1
-			end
-		elseif f.kind == "brow" then
-			lift = pose.brow * face.eyeH * 0.12
-		elseif f.kind == "mouth" then
-			scale = grin
-			lift = (face.mouthTop - f.c) * (1 - grin) -- open downward from the top lip
-		end
-		local s = f.size
-		f.part.Size = f.axis == "X" and Vector3.new(s.X * scale, s.Y, s.Z) or f.axis == "Y" and Vector3.new(s.X, s.Y * scale, s.Z) or Vector3.new(s.X, s.Y, s.Z * scale)
-		f.mo.Transform = CFrame.new(f.up * lift + f.right * slide)
-	end
-end
-
 local function rigFor(model)
 	local r = rigs[model]
 	if r then return r end
@@ -107,14 +60,14 @@ local function rigFor(model)
 	local joints = model:FindFirstChild("Joints")
 	if joints then
 		for _, m in ipairs(joints:GetChildren()) do r.motors[m.Name] = m end
-		r.face = faceRig(model, root, joints)
+		r.face = Visuals.FaceRig(model)
 	end
 	if model:GetAttribute("Rainbow") then
 		for _, p in ipairs(model:GetDescendants()) do
 			if p:IsA("BasePart") and p.Transparency < 1 and not Visuals.IsFace(p) and not p:GetAttribute("Prop") then table.insert(r.parts, p) end
 		end
 	end
-	r.idle = idleOf[model.Name] or "chill"
+	r.idle = idleOf[model:GetAttribute("Brainrot")] or "chill" -- plots name models by save id
 	r.scale = model:GetScale()
 	r.glow = root:FindFirstChild("RarityGlow")
 	r.secret = model:GetAttribute("Rarity") == "Secret"
@@ -123,10 +76,26 @@ local function rigFor(model)
 	return r
 end
 
-local t = 0
+local FACE_RANGE = 60 -- faces are tiny further out: don't spend Size writes on them
+
+-- back to rest: the body on its spot, every joint straight, every face part its own size
+local function rest(r)
+	r.root.CFrame = r.base
+	r.lastSet = r.base
+	for _, mo in pairs(r.motors) do mo.Transform = CFrame.identity end
+	if r.face then Visuals.ResetFace(r.face) end
+	r.faceOn = false
+end
+
+local t, wasOn = 0, true
 RunService.RenderStepped:Connect(function(dt)
 	t += dt
-	if not UI.Settings.Animations then return end
+	if not UI.Settings.Animations then
+		if wasOn then for _, r in pairs(rigs) do rest(r) end end -- turning animations off leaves no one mid-pose
+		wasOn = false
+		return
+	end
+	wasOn = true
 	local camPos = workspace.CurrentCamera.CFrame.Position
 	for _, plot in ipairs(plots:GetChildren()) do
 		local folder = plot:FindFirstChild("Brainrots")
@@ -152,7 +121,15 @@ RunService.RenderStepped:Connect(function(dt)
 				local tail = m["Tail" .. i]
 				if tail then tail.Transform = CFrame.Angles(0, math.sin(p * 2.2 - i * 0.6) * 0.18, 0) end
 			end
-			if r.face then animateFace(r.face, t, r.phase) end
+			if r.face then
+				if (r.root.Position - camPos).Magnitude <= FACE_RANGE then
+					Visuals.AnimateFace(r.face, t, r.phase)
+					r.faceOn = true
+				elseif r.faceOn then
+					Visuals.ResetFace(r.face)
+					r.faceOn = false
+				end
+			end
 			if #r.parts > 0 then
 				for i, part in ipairs(r.parts) do part.Color = Color3.fromHSV((t * 0.25 + i * 0.02) % 1, 0.8, 1) end
 			end

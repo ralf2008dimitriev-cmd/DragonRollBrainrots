@@ -54,6 +54,13 @@ for a, sa in pairs(sig) do
 		end
 	end
 end
+-- plots rename models to their save id, so the client finds the character through the Brainrot attribute
+for _, def in ipairs(Config.Brainrots) do
+	local m = Visuals.Create(def.Name)
+	local tag = m and m:GetAttribute("Brainrot")
+	if m then m:Destroy() end
+	if tag ~= def.Name then return ("FAIL Visuals.Create(%q) has Brainrot attribute %s"):format(def.Name, tostring(tag)) end
+end
 -- the galaxy cow's saucer ring (Ring joint) keeps turning
 local r0, r1 = Visuals.IdlePose("float", 0, 1.3).ring, Visuals.IdlePose("float", 2, 1.3).ring
 if type(r0) ~= "number" or math.abs(r1 - r0) < 1 then return "FAIL pose.ring doesn't turn the saucer ring" end

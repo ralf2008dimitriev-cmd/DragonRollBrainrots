@@ -26,6 +26,8 @@ for _, def in ipairs(Config.Brainrots) do
 	for _, need in ipairs({ "EyeWhite", "EyePupil", "Mouth" }) do -- sleepy eyes have no shine
 		if not face[need] then return ("FAIL %s has no %s on a Face_ motor"):format(def.Name, need) end
 	end
+	-- streaming must deliver a brainrot whole, or the face animation rigs half a face
+	if m.ModelStreamingMode ~= Enum.ModelStreamingMode.Atomic then return "FAIL " .. def.Name .. " streams in pieces (ModelStreamingMode not Atomic)" end
 	if def.Look == "GalaxyCow" and not joints:FindFirstChild("Ring") then return "FAIL the galaxy cow has no Ring joint" end
 	local _, s = m:GetBoundingBox()
 	local old = OLD[def.Name]

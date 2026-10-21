@@ -133,6 +133,7 @@ local function rig(m, info, pivots, fix)
 	label.WorldPosition = Vector3.new(bottom.X, bottom.Y + size.Y + 0.6, bottom.Z)
 	m:ScaleTo(m:GetScale() * Config.BrainrotBaseScale * rarity.Scale) -- ScaleTo is absolute: keep the import fix
 	m:SetAttribute("Rarity", def.Rarity)
+	m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- whole or not at all, so the client rigs the whole face
 	m.Name = def.Name
 	return def
 end

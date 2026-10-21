@@ -139,6 +139,75 @@ function Visuals.IdlePose(style, t, seed)
 	return { pos = pos, rot = rot, head = head, armL = armL, armR = armR, ring = (t + seed) * 1.2 }
 end
 
+-- Face rig: every part on a Face_ motor, with how it squashes (blink, grin) and slides (glance, brow) in its own axes.
+-- AnimateFace applies Visuals.FacePose and returns how many Sizes it wrote: a Size only changes when its scale does
+-- (eyes are open most of the time, the grin moves in 5% steps), since every Size write rebuilds the part.
+function Visuals.FaceRig(model)
+	local root, joints = model.PrimaryPart, model:FindFirstChild("Joints")
+	local rig = { parts = {}, eyeH = 0, eyeC = 0, mouthTop = -math.huge }
+	if not (root and joints) then return rig end
+	local up, right = root.CFrame.UpVector, root.CFrame.RightVector
+	for _, mo in ipairs(joints:GetChildren()) do
+		local p = mo:IsA("Motor6D") and mo.Name:sub(1, 5) == "Face_" and mo.Part1
+		if p then
+			local u = p.CFrame:VectorToObjectSpace(up)
+			local axis = (math.abs(u.X) > math.abs(u.Y) and math.abs(u.X) > math.abs(u.Z)) and "X" or math.abs(u.Y) > math.abs(u.Z) and "Y" or "Z"
+			local f = { mo = mo, part = p, size = p.Size, axis = axis, up = u, right = p.CFrame:VectorToObjectSpace(right),
+				c = p.Position:Dot(up), h = p.Size[axis], scale = 1 }
+			local n = p.Name
+			f.kind = n:match("^EyePupil") and "pupil" or n:match("^EyeShine") and "pupil" or n:match("^Eye") and "eye"
+				or n:match("^Brow") and "brow" or (n:match("^Mouth") or n:match("^Teeth") or n:match("^Tongue")) and "mouth" or nil
+			if f.kind == "eye" and f.h > rig.eyeH then rig.eyeH, rig.eyeC = f.h, f.c end
+			if f.kind == "mouth" then rig.mouthTop = math.max(rig.mouthTop, f.c + f.h / 2) end
+			if f.kind then table.insert(rig.parts, f) end
+		end
+	end
+	return rig
+end
+
+local function setScale(f, scale)
+	if scale == f.scale then return 0 end
+	f.scale = scale
+	local s = f.size
+	f.part.Size = f.axis == "X" and Vector3.new(s.X * scale, s.Y, s.Z) or f.axis == "Y" and Vector3.new(s.X, s.Y * scale, s.Z)
+		or Vector3.new(s.X, s.Y, s.Z * scale)
+	return 1
+end
+
+function Visuals.AnimateFace(rig, t, seed)
+	local pose = Visuals.FacePose(t, seed)
+	local hasEyes = rig.eyeH > 0 -- eye whites not streamed in yet: leave the eyes alone
+	local blink = hasEyes and math.max(0.1, pose.blink) or 1
+	local grin = math.floor((0.85 + 0.35 * pose.grin) * 20 + 0.5) / 20
+	local writes = 0
+	for _, f in ipairs(rig.parts) do
+		local scale, lift, slide = 1, 0, 0
+		if (f.kind == "eye" or f.kind == "pupil") and hasEyes then
+			scale = blink
+			lift = (rig.eyeC - f.c) * (1 - blink) -- squash toward the eye's middle line
+			if f.kind == "pupil" then
+				slide = pose.look.X * rig.eyeH * 0.15
+				lift += pose.look.Y * rig.eyeH * 0.1
+			end
+		elseif f.kind == "brow" then
+			lift = pose.brow * rig.eyeH * 0.12
+		elseif f.kind == "mouth" then
+			scale = grin
+			lift = (rig.mouthTop - f.c) * (1 - grin) -- open downward from the top lip
+		end
+		writes += setScale(f, scale)
+		f.mo.Transform = CFrame.new(f.up * lift + f.right * slide)
+	end
+	return writes
+end
+
+function Visuals.ResetFace(rig)
+	for _, f in ipairs(rig.parts) do
+		setScale(f, 1)
+		f.mo.Transform = CFrame.identity
+	end
+end
+
 local function bodyParts(model)
 	local parts = {}
 	for _, p in ipairs(model:GetDescendants()) do
@@ -338,6 +407,7 @@ function Visuals.Create(name, mutation)
 	Visuals.ApplyRarity(model, def and Config.Rarities[def.Rarity])
 	Visuals.ApplyMutation(model, mutation)
 	model:SetAttribute("Rarity", def and def.Rarity or "Common")
+	model:SetAttribute("Brainrot", name) -- plots rename models to their save id
 	return model
 end
 
