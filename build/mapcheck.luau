@@ -167,15 +167,13 @@ for k = 1, NW do
 	check("eggs zone " .. k, count == 6 and sizes.Small == 2 and sizes.Medium == 2 and sizes.Large == 2, count)
 end
 
--- Blender structures (once imported): every zone arch is its theme's model, with no part-built arch left behind it,
--- and the hub shop wears the Shop model over its counter, which keeps the prompt and still blocks
+-- no arches anywhere: no area arch (part-built or Blender model), no finish arch, no flags that stood on them; the
+-- hub shop wears the Shop model over its counter, which keeps the prompt and still blocks
 local props = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Props")
-for k = 1, NW do
-	local name = Config.Themes[k].ArchModel
-	if props and props:FindFirstChild(name) then
-		local sf = map:FindFirstChild("Stadium") and map.Stadium:FindFirstChild("World" .. k)
-		check("zone arch model " .. k, sf and sf:FindFirstChild(name) and not sf:FindFirstChild("Arch"), name)
-	end
+local ARCHY = { Arch = true, ArchGlow = true, FinishPost = true, FinishGlow = true, FinishBar = true, Checker = true, FinishBanner = true,
+	FlagPole = true, Flag = true }
+for _, d in ipairs(map:GetDescendants()) do
+	check("no arches", not ARCHY[d.Name] and not d.Name:match("^Arch_"), d:GetFullName())
 end
 if props and props:FindFirstChild("Shop") then
 	local hub = map:FindFirstChild("Hub")

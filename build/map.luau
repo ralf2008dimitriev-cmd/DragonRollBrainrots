@@ -165,48 +165,10 @@ local function skyBeam(holder, from, to, color, width)
 	b.Parent = holder
 end
 
--- Arch across the path (posts just outside its walls).
+-- where the sky beams rise, just inside the canyon walls
 local archHalf = hw + 3.5
-local function buildArch(sf, theme, z, y1)
-	if theme.ArchModel and prop(theme.ArchModel) then
-		-- the zone's Blender arch: posts / ring feet 2 studs below the path, like the part-built one; visual only
-		placeProp(prop(theme.ArchModel), CFrame.new(M.TrackX, y1 - 2, z), 1, sf)
-		return
-	end
-	local look = { Name = "Arch", Color = theme.ArchColor, Material = theme.ArchMaterial, Transparency = theme.ArchMaterial == Enum.Material.Glass and 0.15 or 0, Parent = sf }
-	local glow = { Name = "ArchGlow", Color = theme.Neon, Material = Enum.Material.Neon, CastShadow = false, Parent = sf }
-	if theme.Arch == "Ring" then
-		local center, n = Vector3.new(M.TrackX, y1, z), 16
-		local rc, rGlow = archHalf, archHalf - 2.8
-		local chord = 2 * math.sin(math.pi / n / 2)
-		for i = 0, n - 1 do
-			local a = math.pi * (i + 0.5) / n
-			local radial, tangent = Vector3.new(math.cos(a), math.sin(a), 0), Vector3.new(-math.sin(a), math.cos(a), 0)
-			with(look, { Size = Vector3.new(rc * chord + 0.8, 5, 4), CFrame = CFrame.fromMatrix(center + radial * rc, tangent, radial) })
-			with(glow, { Size = Vector3.new(rGlow * chord + 0.4, 0.7, 4.6), CFrame = CFrame.fromMatrix(center + radial * rGlow, tangent, radial) })
-		end
-		return
-	end
-	-- "Frame" (goal posts) or "Log": two posts and a crossbar, neon on the inside
-	local top, log = y1 + 40, theme.Arch == "Log"
-	local postH = top - y1 + 2
-	for _, x in ipairs({ M.TrackX - archHalf, M.TrackX + archHalf }) do
-		if log then
-			with(look, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(postH, 5, 5), CFrame = CFrame.new(x, y1 - 2 + postH / 2, z) * A(0, 0, rad(90)) })
-		else
-			with(look, { Size = Vector3.new(5, postH, 4), CFrame = CFrame.new(x, y1 - 2 + postH / 2, z) })
-		end
-		with(glow, { Size = Vector3.new(0.7, top - y1 - 2.5, 4.6), CFrame = CFrame.new(x + (x < M.TrackX and 2.7 or -2.7), y1 + (top - y1 - 2.5) / 2, z) })
-	end
-	if log then
-		with(look, { Shape = Enum.PartType.Cylinder, Size = Vector3.new(archHalf * 2 + 5, 5, 5), CFrame = CFrame.new(M.TrackX, top, z) })
-	else
-		with(look, { Size = Vector3.new(archHalf * 2 + 5, 4, 4), CFrame = CFrame.new(M.TrackX, top, z) })
-	end
-	with(glow, { Size = Vector3.new(archHalf * 2 - 5, 0.7, 4.6), CFrame = CFrame.new(M.TrackX, top - 2.7, z) })
-end
 
--- Small line on top, big title below, in the theme's font and colours. Also used for the finish and hub signs.
+-- Small line on top, big title below, in the theme's font and colours. Also used for the hub signs.
 local function bannerFace(panel, face, top, title, theme, pxPerStud)
 	local g = Instance.new("SurfaceGui")
 	g.Face = face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -330,12 +292,7 @@ end
 
 local function buildProps(sf, theme, k, z, y1)
 	local zTop, zBottom = zoneStart(k + 1), zoneStart(k)
-	if theme.Props == "Flags" then
-		for _, x in ipairs({ M.TrackX - archHalf, M.TrackX + archHalf }) do
-			deco({ Name = "FlagPole", Size = Vector3.new(0.4, 8, 0.4), CFrame = CFrame.new(x, y1 + 44, z), Color = C(250, 250, 250), Parent = sf })
-			deco({ Name = "Flag", Size = Vector3.new(0.15, 2.4, 3.6), CFrame = CFrame.new(x, y1 + 46.6, z + 1.9), Color = C(255, 120, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
-		end
-	elseif theme.Props == "Lanterns" then
+	if theme.Props == "Lanterns" then
 		for zz = zBottom - 20, zTop + 20, -40 do
 			for _, side in ipairs({ -1, 1 }) do
 				local base = Util.TrackFrame(M.TrackX + side * (hw + 1), zz).Position + Vector3.new(0, 10, 0)
@@ -457,36 +414,12 @@ local function buildDecor(sf, theme, k)
 	end
 end
 
--- Finish: an arch over the bottom of the path with a checkered bar and a FINISH banner.
-local FINISH_LOOK = { Font = "LuckiestGuy", Title = C(255, 220, 80), TitleStroke = C(70, 30, 0), TitleGradient = { C(255, 250, 200), C(255, 160, 30) } }
-local function buildFinishArch(finishCF)
-	local sf = folder("Finish", stadium)
-	local y0, z = finishCF.Position.Y, M.FinishZ
-	local half = archHalf
-	local top = y0 + 30
-	for _, x in ipairs({ M.TrackX - half, M.TrackX + half }) do
-		deco({ Name = "FinishPost", Size = Vector3.new(3, top - y0 + 2, 3), CFrame = CFrame.new(x, (top + y0 - 2) / 2, z), Color = C(245, 245, 250), Parent = sf })
-		deco({ Name = "FinishGlow", Size = Vector3.new(0.6, top - y0 - 3, 3.4), CFrame = CFrame.new(x + (x < M.TrackX and 1.8 or -1.8), y0 + (top - y0 - 3) / 2, z),
-			Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = sf })
-	end
-	local len = half * 2 + 3
-	deco({ Name = "FinishBar", Size = Vector3.new(len, 3, 3), CFrame = CFrame.new(M.TrackX, top, z), Color = C(245, 245, 250), Parent = sf })
-	for i = 0, 15 do -- two-row checkerboard on the bar
-		deco({ Name = "Checker", Size = Vector3.new(len / 16, 1.5, 3.2), CFrame = CFrame.new(M.TrackX - len / 2 + (i + 0.5) * len / 16, top + (i % 2 == 0 and 0.75 or -0.75), z),
-			Color = C(20, 20, 24), CastShadow = false, Parent = sf })
-	end
-	local panel = deco({ Name = "FinishBanner", Size = Vector3.new(38, 10, 1), CFrame = CFrame.new(M.TrackX, top - 7.5, z - 2.2), Color = C(14, 14, 24),
-		CastShadow = false, Parent = sf })
-	bannerFace(panel, Enum.NormalId.Front, "🏁 🏁 🏁", "FINISH", FINISH_LOOK) -- faces the rolling egg
-	bannerFace(panel, Enum.NormalId.Back, "🏁 FINISH 🏁", "HATCH!", FINISH_LOOK) -- faces the hatch camera
-end
 
 for k, world in ipairs(Config.Worlds) do
 	local theme = Config.Themes[k]
 	local sf = folder("World" .. k, stadium)
-	local z = k == 1 and M.FootZ - 32 or zoneStart(k) - 4 -- level 1's arch stands just past the finish
+	local z = k == 1 and M.FootZ - 32 or zoneStart(k) - 4 -- level 1's sign hangs just past the finish
 	local y = Util.TrackY(z)
-	buildArch(sf, theme, z, y)
 	buildBanner(sf, k, world, theme, z + 3.5, y)
 	buildOdds(sf, world, theme, z - 14)
 	buildProps(sf, theme, k, z, y)
@@ -496,7 +429,6 @@ end
 local finishCF = Util.TrackFrame(M.TrackX, M.FinishZ)
 part({ Name = "FinishLine", Size = Vector3.new(M.TrackWidth, 0.2, 3), CFrame = finishCF * CFrame.new(0, 0.1, 0),
 	Color = C(255, 255, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = track })
-buildFinishArch(finishCF)
 
 ---------------------------------------------------------------- OBSTACLES
 local function obstacleTags(p, kind, moving)

@@ -228,7 +228,7 @@ Config.Pity = {
 Config.Look = { StudTexture = "" }
 -- One theme per world, in Config.Worlds order. build/map.luau uses it for the level arches, banners,
 -- stands, field lines, props and particles. Font is an Enum.Font name (unknown names fall back to FredokaOne).
--- Arch = "Frame" (goal posts), "Log" or "Ring". TitleGradient (top, bottom) overrides Title on the banner.
+-- TitleGradient (top, bottom) overrides Title on the banner.
 -- Tree = the Blender tree model (ReplicatedStorage.Models.Props) for that world's trees; Giant = its big themed obstacle.
 -- Sign = how its level sign hangs between the canyon walls: Board/Trim colours (TrimNeon glows), a Block or Log Beam
 -- across the canyon, Rope or Chain hangers, and an Extra touch (Vines, Moss, Icicles, Drips or Clouds); Title/TitleStroke
@@ -239,31 +239,21 @@ Config.Look = { StudTexture = "" }
 Config.HubMood = { ClockTime = 14.5, Brightness = 2.4, OutdoorAmbient = Color3.fromRGB(150,140,130), TintColor = Color3.fromRGB(255,252,245),
 	Saturation = 0.2, Contrast = 0.08, Bloom = 0.8, AtmosphereColor = Color3.fromRGB(215,230,255), Decay = Color3.fromRGB(130,160,200), Density = 0.2, Haze = 0.3, Glare = 0.05 }
 Config.Themes = {
-	{ Tree = "Tree_Grassy", Sign = { Board = Color3.fromRGB(196,150,96), Trim = Color3.fromRGB(120,80,45), Beam = "Block", BeamColor = Color3.fromRGB(130,88,50), Hanger = "Rope", HangerColor = Color3.fromRGB(190,165,120), Extra = "Vines", ExtraColor = Color3.fromRGB(90,170,60) }, Giant = "Giant_Mushroom", Decor = { Edge = { "Deco_Flowers", "Deco_Bush", "Deco_Mushroom", "Deco_Fence" }, Top = { "Deco_Bush", "Deco_Flowers", "Deco_Fence" }, Big = { "Deco_Windmill" } }, ArchModel = "Arch_Grassy", Font = "FredokaOne", Title = Color3.fromRGB(140,255,90), TitleStroke = Color3.fromRGB(15,70,25),
-	  Arch = "Frame", ArchColor = Color3.fromRGB(240,248,255), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(0,225,255),
-	  Lines = Color3.fromRGB(255,255,255), Beam = Color3.fromRGB(215,240,255),
-	  Particles = "Pollen", Props = "Flags",
+	{ Tree = "Tree_Grassy", Sign = { Board = Color3.fromRGB(196,150,96), Trim = Color3.fromRGB(120,80,45), Beam = "Block", BeamColor = Color3.fromRGB(130,88,50), Hanger = "Rope", HangerColor = Color3.fromRGB(190,165,120), Extra = "Vines", ExtraColor = Color3.fromRGB(90,170,60) }, Giant = "Giant_Mushroom", Decor = { Edge = { "Deco_Flowers", "Deco_Bush", "Deco_Mushroom", "Deco_Fence" }, Top = { "Deco_Bush", "Deco_Flowers", "Deco_Fence" }, Big = { "Deco_Windmill" } }, Font = "FredokaOne", Title = Color3.fromRGB(140,255,90), TitleStroke = Color3.fromRGB(15,70,25), 	  Lines = Color3.fromRGB(255,255,255), Beam = Color3.fromRGB(215,240,255),
+	  Particles = "Pollen",
 	  Soil = Color3.fromRGB(150,100,60), Grass = Color3.fromRGB(110,210,80), },
-	{ Tree = "Tree_Forest", Sign = { Board = Color3.fromRGB(120,80,50), Trim = Color3.fromRGB(70,45,28), Beam = "Log", BeamColor = Color3.fromRGB(100,68,40), Hanger = "Rope", HangerColor = Color3.fromRGB(175,150,105), Extra = "Moss", ExtraColor = Color3.fromRGB(80,140,60) }, Giant = "Giant_Stump", Decor = { Edge = { "Deco_Stump", "Deco_Mushroom", "Deco_LogPile", "Deco_Pine" }, Top = { "Deco_Pine", "Deco_Pine", "Deco_Stump" }, Big = { "Deco_Campfire" } }, ArchModel = "Arch_Forest", Font = "LuckiestGuy", Title = Color3.fromRGB(255,225,120), TitleStroke = Color3.fromRGB(75,40,15),
-	  Arch = "Log", ArchColor = Color3.fromRGB(125,82,45), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(120,255,90),
-	  Lines = Color3.fromRGB(255,240,200), Beam = Color3.fromRGB(255,215,150),
+	{ Tree = "Tree_Forest", Sign = { Board = Color3.fromRGB(120,80,50), Trim = Color3.fromRGB(70,45,28), Beam = "Log", BeamColor = Color3.fromRGB(100,68,40), Hanger = "Rope", HangerColor = Color3.fromRGB(175,150,105), Extra = "Moss", ExtraColor = Color3.fromRGB(80,140,60) }, Giant = "Giant_Stump", Decor = { Edge = { "Deco_Stump", "Deco_Mushroom", "Deco_LogPile", "Deco_Pine" }, Top = { "Deco_Pine", "Deco_Pine", "Deco_Stump" }, Big = { "Deco_Campfire" } }, Font = "LuckiestGuy", Title = Color3.fromRGB(255,225,120), TitleStroke = Color3.fromRGB(75,40,15), 	  Lines = Color3.fromRGB(255,240,200), Beam = Color3.fromRGB(255,215,150),
 	  Particles = "Fireflies", Props = "Lanterns",
 	  Soil = Color3.fromRGB(115,75,45), Grass = Color3.fromRGB(50,135,65), },
-	{ Tree = "Tree_Ice", Sign = { Board = Color3.fromRGB(185,225,245), Trim = Color3.fromRGB(240,250,255), Beam = "Block", BeamColor = Color3.fromRGB(160,210,240), Hanger = "Rope", HangerColor = Color3.fromRGB(205,235,255), Extra = "Icicles", ExtraColor = Color3.fromRGB(220,240,255), Title = Color3.fromRGB(25,80,150), TitleStroke = Color3.fromRGB(240,250,255) }, Giant = "Giant_Iceberg", Decor = { Edge = { "Deco_SnowPile", "Deco_IceCrystal", "Deco_Snowman" }, Top = { "Deco_IceCrystal", "Deco_SnowPile", "Deco_Snowman" }, Big = { "Deco_Igloo" } }, ArchModel = "Arch_Ice", Font = "Michroma", Icon = "❄", Title = Color3.fromRGB(205,245,255), TitleStroke = Color3.fromRGB(25,85,150),
-	  Arch = "Ring", ArchColor = Color3.fromRGB(185,230,255), ArchMaterial = Enum.Material.Glass, Neon = Color3.fromRGB(140,235,255),
-	  Lines = Color3.fromRGB(110,215,255), Beam = Color3.fromRGB(190,240,255),
+	{ Tree = "Tree_Ice", Sign = { Board = Color3.fromRGB(185,225,245), Trim = Color3.fromRGB(240,250,255), Beam = "Block", BeamColor = Color3.fromRGB(160,210,240), Hanger = "Rope", HangerColor = Color3.fromRGB(205,235,255), Extra = "Icicles", ExtraColor = Color3.fromRGB(220,240,255), Title = Color3.fromRGB(25,80,150), TitleStroke = Color3.fromRGB(240,250,255) }, Giant = "Giant_Iceberg", Decor = { Edge = { "Deco_SnowPile", "Deco_IceCrystal", "Deco_Snowman" }, Top = { "Deco_IceCrystal", "Deco_SnowPile", "Deco_Snowman" }, Big = { "Deco_Igloo" } }, Font = "Michroma", Icon = "❄", Title = Color3.fromRGB(205,245,255), TitleStroke = Color3.fromRGB(25,85,150), 	  Lines = Color3.fromRGB(110,215,255), Beam = Color3.fromRGB(190,240,255),
 	  Particles = "Snow",
 	  Soil = Color3.fromRGB(120,140,170), Grass = Color3.fromRGB(235,245,255), },
-	{ Tree = "Tree_Lava", Sign = { Board = Color3.fromRGB(70,50,48), Trim = Color3.fromRGB(255,110,30), TrimNeon = true, Beam = "Block", BeamColor = Color3.fromRGB(60,55,58), Hanger = "Chain", HangerColor = Color3.fromRGB(85,82,86), Extra = "Drips", ExtraColor = Color3.fromRGB(255,120,30) }, Giant = "Giant_Volcano", Decor = { Edge = { "Deco_LavaPool", "Deco_Obsidian", "Deco_Vent" }, Top = { "Deco_Obsidian", "Deco_Vent", "Deco_LavaPool" }, Big = { "Deco_Vent" } }, ArchModel = "Arch_Lava", Font = "Bangers", Title = Color3.fromRGB(255,170,40), TitleStroke = Color3.fromRGB(95,10,0),
-	  TitleGradient = { Color3.fromRGB(255,235,90), Color3.fromRGB(255,60,20) },
-	  Arch = "Ring", ArchColor = Color3.fromRGB(55,40,38), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,120,20),
-	  Lines = Color3.fromRGB(255,105,20), LinesNeon = true, Beam = Color3.fromRGB(255,150,60),
+	{ Tree = "Tree_Lava", Sign = { Board = Color3.fromRGB(70,50,48), Trim = Color3.fromRGB(255,110,30), TrimNeon = true, Beam = "Block", BeamColor = Color3.fromRGB(60,55,58), Hanger = "Chain", HangerColor = Color3.fromRGB(85,82,86), Extra = "Drips", ExtraColor = Color3.fromRGB(255,120,30) }, Giant = "Giant_Volcano", Decor = { Edge = { "Deco_LavaPool", "Deco_Obsidian", "Deco_Vent" }, Top = { "Deco_Obsidian", "Deco_Vent", "Deco_LavaPool" }, Big = { "Deco_Vent" } }, Font = "Bangers", Title = Color3.fromRGB(255,170,40), TitleStroke = Color3.fromRGB(95,10,0),
+	  TitleGradient = { Color3.fromRGB(255,235,90), Color3.fromRGB(255,60,20) }, 	  Lines = Color3.fromRGB(255,105,20), LinesNeon = true, Beam = Color3.fromRGB(255,150,60),
 	  Particles = "Embers", Props = "Lava",
 	  Soil = Color3.fromRGB(90,50,45), Grass = Color3.fromRGB(72,58,54), },
-	{ Tree = "Tree_Sky", Sign = { Board = Color3.fromRGB(245,240,230), Trim = Color3.fromRGB(255,205,90), Beam = "Block", BeamColor = Color3.fromRGB(230,190,90), Hanger = "Rope", HangerColor = Color3.fromRGB(255,215,120), Extra = "Clouds", ExtraColor = Color3.fromRGB(255,255,255), Title = Color3.fromRGB(170,110,20), TitleStroke = Color3.fromRGB(255,250,235) }, Giant = "Giant_Cloud", Decor = { Edge = { "Deco_Cloud", "Deco_Star" }, Top = { "Deco_Cloud", "Deco_Island", "Deco_Star" }, Big = { "Deco_Rainbow", "Deco_Island" } }, ArchModel = "Arch_Sky", Font = "Merriweather", Title = Color3.fromRGB(255,225,110), TitleStroke = Color3.fromRGB(120,80,10),
-	  TitleGradient = { Color3.fromRGB(255,255,235), Color3.fromRGB(255,200,60) },
-	  Arch = "Ring", ArchColor = Color3.fromRGB(248,246,240), ArchMaterial = Enum.Material.SmoothPlastic, Neon = Color3.fromRGB(255,215,80),
-	  Lines = Color3.fromRGB(255,210,70), LinesNeon = true, Beam = Color3.fromRGB(255,230,140),
+	{ Tree = "Tree_Sky", Sign = { Board = Color3.fromRGB(245,240,230), Trim = Color3.fromRGB(255,205,90), Beam = "Block", BeamColor = Color3.fromRGB(230,190,90), Hanger = "Rope", HangerColor = Color3.fromRGB(255,215,120), Extra = "Clouds", ExtraColor = Color3.fromRGB(255,255,255), Title = Color3.fromRGB(170,110,20), TitleStroke = Color3.fromRGB(255,250,235) }, Giant = "Giant_Cloud", Decor = { Edge = { "Deco_Cloud", "Deco_Star" }, Top = { "Deco_Cloud", "Deco_Island", "Deco_Star" }, Big = { "Deco_Rainbow", "Deco_Island" } }, Font = "Merriweather", Title = Color3.fromRGB(255,225,110), TitleStroke = Color3.fromRGB(120,80,10),
+	  TitleGradient = { Color3.fromRGB(255,255,235), Color3.fromRGB(255,200,60) }, 	  Lines = Color3.fromRGB(255,210,70), LinesNeon = true, Beam = Color3.fromRGB(255,230,140),
 	  Particles = "Sparkles", Props = "SkyBeams",
 	  Soil = Color3.fromRGB(235,205,150), Grass = Color3.fromRGB(175,240,170), },
 }
