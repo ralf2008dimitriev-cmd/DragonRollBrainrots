@@ -47,7 +47,9 @@ refreshGates()
 
 ---------------------------------------------------------------- brainrot idle animation
 local plots = workspace:WaitForChild("Plots")
-local rigs = {} -- [model] = { root, base, lastSet, phase, motors, parts, face }
+local rigs = {} -- [model] = { root, base, lastSet, phase, motors, parts, face, idle, scale }
+local idleOf = {}
+for _, def in ipairs(Config.Brainrots) do idleOf[def.Name] = def.Idle end
 
 -- face parts on their Face_ motors: how each one squashes (blink, grin) and slides (glance, brow) in its own axes
 local function faceRig(model, root, joints)
@@ -112,6 +114,8 @@ local function rigFor(model)
 			if p:IsA("BasePart") and p.Transparency < 1 and not Visuals.IsFace(p) and not p:GetAttribute("Prop") then table.insert(r.parts, p) end
 		end
 	end
+	r.idle = idleOf[model.Name] or "chill"
+	r.scale = model:GetScale()
 	r.glow = root:FindFirstChild("RarityGlow")
 	r.secret = model:GetAttribute("Rarity") == "Secret"
 	rigs[model] = r
@@ -133,14 +137,16 @@ RunService.RenderStepped:Connect(function(dt)
 			-- the server moved it (slot change): adopt the new resting spot
 			if (r.root.CFrame.Position - r.lastSet.Position).Magnitude > 0.05 then r.base = r.root.CFrame end
 			local p = t + r.phase
-			local cf = r.base * CFrame.new(0, math.abs(math.sin(p * 2)) * 0.35, 0) * CFrame.Angles(0, math.sin(p * 0.6) * 0.3, 0)
+			-- each character's own idle (Config.Brainrots[].Idle): body offset, head and arms
+			local pose = Visuals.IdlePose(r.idle, t, r.phase)
+			local cf = r.base * CFrame.new(pose.pos * r.scale) * CFrame.Angles(pose.rot.X, pose.rot.Y, pose.rot.Z)
 			r.root.CFrame = cf
 			r.lastSet = cf
 			local m = r.motors
 			if m.Neck then m.Neck.Transform = CFrame.Angles(math.sin(p * 2) * 0.12, 0, 0) end
-			if m.Head then m.Head.Transform = CFrame.Angles(0, math.sin(p * 1.3) * 0.25, 0) end
-			if m.WingL then m.WingL.Transform = CFrame.Angles(0, 0, math.sin(p * 3) * 0.3) end
-			if m.WingR then m.WingR.Transform = CFrame.Angles(0, 0, -math.sin(p * 3) * 0.3) end
+			if m.Head then m.Head.Transform = CFrame.Angles(pose.head.X, pose.head.Y, pose.head.Z) end
+			if m.WingL then m.WingL.Transform = CFrame.Angles(pose.armL.X, pose.armL.Y, pose.armL.Z) end
+			if m.WingR then m.WingR.Transform = CFrame.Angles(pose.armR.X, pose.armR.Y, pose.armR.Z) end
 			for i = 1, 5 do
 				local tail = m["Tail" .. i]
 				if tail then tail.Transform = CFrame.Angles(0, math.sin(p * 2.2 - i * 0.6) * 0.18, 0) end

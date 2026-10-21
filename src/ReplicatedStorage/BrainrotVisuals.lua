@@ -45,6 +45,98 @@ function Visuals.FacePose(t, seed)
 	return { blink = blink, look = look, brow = math.max(0, math.sin(t * 0.9 + seed)) ^ 3, grin = 0.5 + 0.5 * math.sin(t * 1.3 + seed * 0.7) }
 end
 
+-- Whole-body idle pose at time t, one style per character (Config.Brainrots[].Idle): pos = body offset in studs
+-- at model scale 1, rot = body pitch/yaw/roll, head / armL / armR = joint angles (X nod or swing forward, Y turn,
+-- Z roll; a negative armL.Z or positive armR.Z lifts the arm out to the side). Smooth in t.
+local sin, cos, abs, max, tanh = math.sin, math.cos, math.abs, math.max, math.tanh
+local V = Vector3.new
+local function up(x) return max(0, x) end
+local idle = {
+	jog = function(p) -- sporty sardine: running on the spot, arms pumping
+		return V(0, abs(sin(p * 8)) * 0.25, 0), V(0.08, 0, 0), V(sin(p * 16) * 0.05, 0, 0), V(sin(p * 8) * 0.8, 0, 0), V(-sin(p * 8) * 0.8, 0, 0)
+	end,
+	hop = function(p) -- jumpy toast: hops with its arms flung up
+		local h = up(sin(p * 5.2))
+		return V(0, h * 0.9, 0), V(0, 0, 0), V(-h * 0.15, 0, 0), V(0, 0, -(0.3 + 0.6 * h)), V(0, 0, 0.3 + 0.6 * h)
+	end,
+	ponder = function(p) -- thinking potato: slow sway, head tilting, hand tapping its chin
+		return V(0, 0, 0), V(0, 0, sin(p * 0.8) * 0.06), V(-0.1, 0, sin(p * 0.6) * 0.25), V(0, 0, -0.1), V(-0.3 + sin(p * 1.5) * 0.1, 0, 0)
+	end,
+	waddle = function(p) -- penguin chef: rocks side to side, flippers flapping
+		local w = abs(sin(p * 3))
+		return V(0, w * 0.12, 0), V(0, 0, sin(p * 3) * 0.18), V(0, 0, -sin(p * 3) * 0.1), V(0, 0, -0.2 - w * 0.4), V(0, 0, 0.2 + w * 0.4)
+	end,
+	chill = function(p) -- fridge: barely moves, a slow lean and a look around
+		return V(0, 0.08 + sin(p * 1.2) * 0.08, 0), V(sin(p * 0.6) * 0.05, 0, 0), V(0, sin(p * 0.4) * 0.3, 0), V(0, 0, -0.05), V(0, 0, 0.05)
+	end,
+	twirl = function(p) -- ballerina: pirouettes with her arms raised
+		local b = sin(p * 2.4)
+		return V(0, abs(b) * 0.15, 0), V(0, p * 1.2, 0), V(0, 0, b * 0.1), V(0, 0, -1.2 + b * 0.2), V(0, 0, 1.2 - b * 0.2)
+	end,
+	ninja = function(p) -- ninja coffee: dips into a crouch, karate chops, head snapping side to side
+		local chop = sin(p * 6) * up(sin(p * 0.9))
+		return V(0, -up(sin(p * 0.9)) * 0.15, 0), V(0.1 * up(sin(p * 0.9)), 0, 0), V(0, 0.4 * tanh(sin(p * 1.1) * 6), 0),
+			V(chop * 0.9, 0, -0.2), V(-chop * 0.9, 0, 0.2)
+	end,
+	chomp = function(p) -- shark: swims in place, snapping its jaws
+		return V(0, 0, 0), V(0, sin(p * 2) * 0.25, 0), V(abs(sin(p * 5)) * 0.3, 0, 0), V(0, 0, -0.2 - sin(p * 2) * 0.15), V(0, 0, 0.2 - sin(p * 2) * 0.15)
+	end,
+	spin = function(p) -- washer cat: the machine rattles, the cat tilts its head
+		return V(sin(p * 31) * 0.03, abs(sin(p * 13)) * 0.03, sin(p * 27) * 0.03), V(0, 0, sin(p * 23) * 0.02),
+			V(0, 0, sin(p * 0.9) * 0.2), V(0, 0, -0.1), V(0, 0, 0.1)
+	end,
+	fly = function(p) -- plane croc: hovers and banks
+		return V(0, 0.5 + sin(p * 1.6) * 0.25, 0), V(sin(p * 1.6) * 0.05, 0, sin(p * 0.8) * 0.25), V(0, sin(p * 0.8) * 0.15, 0),
+			V(0, 0, sin(p * 0.8) * 0.2), V(0, 0, sin(p * 0.8) * 0.2)
+	end,
+	pound = function(p) -- melon gorilla: pounds its chest, left, right
+		local s = sin(p * 4)
+		return V(0, abs(s) * 0.1, 0), V(-0.05, 0, 0), V(-0.05, 0, s * 0.05), V(-0.3 - up(s) * 0.9, 0, 0), V(-0.3 - up(-s) * 0.9, 0, 0)
+	end,
+	chat = function(p) -- phone octopus: bobbles its head, chatting away, waving the phone
+		return V(0, 0.05 + sin(p * 2) * 0.05, 0), V(0, 0, 0), V(sin(p * 4.7) * 0.08, 0, sin(p * 3.1) * 0.15), V(0, 0, -0.2), V(0, 0, 0.6 + sin(p * 2) * 0.3)
+	end,
+	derp = function(p) -- pasta giraffe: a big goofy head sway
+		return V(0, 0, 0), V(0, 0, sin(p * 1.3) * 0.06), V(0, sin(p * 0.7) * 0.4, sin(p * 1.3) * 0.35), V(0, 0, -0.1), V(0, 0, 0.1)
+	end,
+	stomp = function(p) -- toaster rhino: stomps, then lowers its horn to charge
+		local charge = up(sin(p * 0.5)) ^ 4
+		return V(0, up(sin(p * 3)) * 0.15, 0), V(charge * 0.2, 0, 0), V(charge * 0.35, 0, 0), V(0, 0, -0.1), V(0, 0, 0.1)
+	end,
+	shy = function(p) -- cactus elephant: small sway, looking down and away
+		return V(0, 0, 0), V(0, 0, sin(p * 0.9) * 0.05), V(0.15 + sin(p * 0.7) * 0.08, sin(p * 0.5) * 0.3, 0), V(0, 0, 0.1), V(0, 0, -0.1)
+	end,
+	zoom = function(p) -- pizza bomber: swoops back and forth, banking into the turns
+		return V(sin(p * 0.9) * 0.4, 0.6 + sin(p * 1.8) * 0.2, 0), V(0, sin(p * 0.9) * 0.3, -cos(p * 0.9) * 0.3), V(0, 0, 0),
+			V(0, 0, -0.1), V(0, 0, 0.1)
+	end,
+	proud = function(p) -- bulb lion: chest out, breathing, now and then a roar to the sky
+		local roar = up(sin(p * 0.4)) ^ 6
+		return V(0, 0.05 + sin(p * 1.2) * 0.05, 0), V(-0.04 - roar * 0.08, 0, 0), V(-0.15 - roar * 0.4, 0, 0), V(0, 0, -0.1), V(0, 0, 0.1)
+	end,
+	hover = function(p) -- rocket turtle: rides its rocket, wobbling
+		return V(0, 0.4 + sin(p * 2.2) * 0.15, 0), V(sin(p * 1.1) * 0.08, 0, sin(p * 0.7) * 0.08), V(0, sin(p * 0.5) * 0.2, 0),
+			V(0, 0, -0.3), V(0, 0, 0.3)
+	end,
+	float = function(p) -- galaxy cow: drifts high and turns slowly, like its saucer
+		return V(0, 0.8 + sin(p * 0.9) * 0.3, 0), V(0, p * 0.5, 0), V(0, 0, sin(p * 0.7) * 0.1), V(0, 0, -0.2), V(0, 0, 0.2)
+	end,
+	menace = function(p) -- log king: sways, head crooked, tapping its bat
+		return V(0, 0, 0), V(0, 0, sin(p * 0.5) * 0.08), V(0, 0, 0.2 + sin(p * 0.6) * 0.1), V(0, 0, -0.1), V(-up(sin(p * 1.6)) ^ 2, 0, 0)
+	end,
+	regal = function(p) -- lasagna emperor: dignified, chin up, raising the sceptre
+		return V(0, 0.06 + sin(p * 0.8) * 0.06, 0), V(0, 0, 0), V(-0.08, 0, 0), V(0, 0, -0.1), V(0, 0, 0.3 + up(sin(p * 0.6)) * 0.6)
+	end,
+}
+Visuals.IdleStyles = {}
+for name in pairs(idle) do table.insert(Visuals.IdleStyles, name) end
+table.sort(Visuals.IdleStyles)
+
+function Visuals.IdlePose(style, t, seed)
+	local pos, rot, head, armL, armR = (idle[style] or idle.chill)(t + seed)
+	return { pos = pos, rot = rot, head = head, armL = armL, armR = armR }
+end
+
 local function bodyParts(model)
 	local parts = {}
 	for _, p in ipairs(model:GetDescendants()) do

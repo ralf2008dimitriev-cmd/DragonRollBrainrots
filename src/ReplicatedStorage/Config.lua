@@ -17,37 +17,37 @@ Config.Rarities = {
 
 ---------------------------------------------------------------- BRAINROTS
 -- Blocky Italian-brainrot characters, built by build/brainrots.luau into ReplicatedStorage.Brainrots.
--- Look = which design the builder uses.
+-- Look = which design the builder uses. Idle = its whole-body idle animation (BrainrotVisuals.IdlePose).
 Config.BrainrotBaseScale = 0.9 -- size multiplier for a Common brainrot; rarity Scale multiplies it
 
 Config.Brainrots = {
-	{ Name = "Sardinello Scarpetto",     Rarity = "Common",    Look = "SneakerSardine" },
-	{ Name = "Toastino Saltellino",      Rarity = "Common",    Look = "Toast" },
-	{ Name = "Patatino Pensierino",      Rarity = "Common",    Look = "Potato" },
+	{ Name = "Sardinello Scarpetto",     Rarity = "Common",    Look = "SneakerSardine", Idle = "jog" },
+	{ Name = "Toastino Saltellino",      Rarity = "Common",    Look = "Toast", Idle = "hop" },
+	{ Name = "Patatino Pensierino",      Rarity = "Common",    Look = "Potato", Idle = "ponder" },
 
-	{ Name = "Pinguino Pizzaiolo",       Rarity = "Uncommon",  Look = "PizzaPenguin" },
-	{ Name = "Frigorifero Camminero",    Rarity = "Uncommon",  Look = "WalkingFridge" },
-	{ Name = "Bananita Ballerina",       Rarity = "Uncommon",  Look = "BananaBallerina" },
+	{ Name = "Pinguino Pizzaiolo",       Rarity = "Uncommon",  Look = "PizzaPenguin", Idle = "waddle" },
+	{ Name = "Frigorifero Camminero",    Rarity = "Uncommon",  Look = "WalkingFridge", Idle = "chill" },
+	{ Name = "Bananita Ballerina",       Rarity = "Uncommon",  Look = "BananaBallerina", Idle = "twirl" },
 
-	{ Name = "Espressino Ninjino",       Rarity = "Rare",      Look = "NinjaCoffee" },
-	{ Name = "Squalo Ciabatta",          Rarity = "Rare",      Look = "FlipFlopShark" },
-	{ Name = "Gattino Lavatrice",        Rarity = "Rare",      Look = "WasherCat" },
+	{ Name = "Espressino Ninjino",       Rarity = "Rare",      Look = "NinjaCoffee", Idle = "ninja" },
+	{ Name = "Squalo Ciabatta",          Rarity = "Rare",      Look = "FlipFlopShark", Idle = "chomp" },
+	{ Name = "Gattino Lavatrice",        Rarity = "Rare",      Look = "WasherCat", Idle = "spin" },
 
-	{ Name = "Coccodrillo Aeroplano",    Rarity = "Epic",      Look = "PlaneCroc" },
-	{ Name = "Anguria Gorilla",          Rarity = "Epic",      Look = "MelonGorilla" },
-	{ Name = "Polpo Telefono",           Rarity = "Epic",      Look = "PhoneOctopus" },
+	{ Name = "Coccodrillo Aeroplano",    Rarity = "Epic",      Look = "PlaneCroc", Idle = "fly" },
+	{ Name = "Anguria Gorilla",          Rarity = "Epic",      Look = "MelonGorilla", Idle = "pound" },
+	{ Name = "Polpo Telefono",           Rarity = "Epic",      Look = "PhoneOctopus", Idle = "chat" },
 
-	{ Name = "Giraffa Spaghettona",      Rarity = "Legendary", Look = "PastaGiraffe" },
-	{ Name = "Rinoceronte Tostapane",    Rarity = "Legendary", Look = "ToasterRhino" },
-	{ Name = "Elefantino Cactusino",     Rarity = "Legendary", Look = "CactusElephant" },
+	{ Name = "Giraffa Spaghettona",      Rarity = "Legendary", Look = "PastaGiraffe", Idle = "derp" },
+	{ Name = "Rinoceronte Tostapane",    Rarity = "Legendary", Look = "ToasterRhino", Idle = "stomp" },
+	{ Name = "Elefantino Cactusino",     Rarity = "Legendary", Look = "CactusElephant", Idle = "shy" },
 
-	{ Name = "Bombardone Pizzicone",     Rarity = "Mythic",    Look = "PizzaBomber" },
-	{ Name = "Leone Lampadina",          Rarity = "Mythic",    Look = "BulbLion" },
-	{ Name = "Tartaruga Razzo",          Rarity = "Mythic",    Look = "RocketTurtle" },
+	{ Name = "Bombardone Pizzicone",     Rarity = "Mythic",    Look = "PizzaBomber", Idle = "zoom" },
+	{ Name = "Leone Lampadina",          Rarity = "Mythic",    Look = "BulbLion", Idle = "proud" },
+	{ Name = "Tartaruga Razzo",          Rarity = "Mythic",    Look = "RocketTurtle", Idle = "hover" },
 
-	{ Name = "Mucca Galattica Spaziale", Rarity = "Secret",    Look = "GalaxyCow" },
-	{ Name = "Re Tungolo Mazzone",       Rarity = "Secret",    Look = "LogKing" },
-	{ Name = "Imperatore Lasagnone",     Rarity = "Secret",    Look = "LasagnaEmperor" },
+	{ Name = "Mucca Galattica Spaziale", Rarity = "Secret",    Look = "GalaxyCow", Idle = "float" },
+	{ Name = "Re Tungolo Mazzone",       Rarity = "Secret",    Look = "LogKing", Idle = "menace" },
+	{ Name = "Imperatore Lasagnone",     Rarity = "Secret",    Look = "LasagnaEmperor", Idle = "regal" },
 }
 
 -- Old (dragon-era) names -> new names. Saved brainrots are renamed on load, same rarity, mutation kept.
