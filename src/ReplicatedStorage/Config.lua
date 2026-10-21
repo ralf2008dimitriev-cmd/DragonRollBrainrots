@@ -102,13 +102,23 @@ Config.ObstacleKinds = { "Rock", "Log", "Tree", "RockRow", "RollingBoulder" }
 ---------------------------------------------------------------- MAP LAYOUT (used by the map builder and the server)
 -- One straight path: players walk up it and their eggs roll back down it. World k is the k-th stretch of ZoneLength.
 Config.Map = {
-	FootZ = -80,          -- bottom of the path, where it meets the hub
+	FootZ = -180,         -- bottom of the path; between it and the hub lies the flat arena terrace
 	ZoneLength = 280,     -- flat distance of each world's stretch
 	WorldHeight = 60,     -- height gained per world
 	TrackX = 0,           -- centre line of the path
 	TrackWidth = 120,
-	FinishZ = -95,        -- crossing this (rolling toward +Z) hatches the egg
+	FinishZ = -195,       -- crossing this (rolling toward +Z) hatches the egg: on the slope, uphill of the terrace
 }
+-- the flat terrace at the foot of the path that holds the running arena (z from the hub's edge down to FootZ)
+Config.Map.TerraceZ = { -70, Config.Map.FootZ }
+-- One cliff wall around the map, as the line its columns stand on (x, z). The base's walls stand ~6 studs off the
+-- outer plots (plot edges at x +-130.5, back at z 135.5; a column's inner face is ~12.5 inside the line); from the
+-- hub's back edge the canyon cliffs beside the path are the map's edge, up past the summit.
+do
+	local topZ = Config.Map.FootZ - #Config.Worlds * Config.Map.ZoneLength
+	Config.Map.WallLoop = { Vector2.new(-149, 154), Vector2.new(149, 154), Vector2.new(149, -70), Vector2.new(110, -70),
+		Vector2.new(110, topZ - 25), Vector2.new(-110, topZ - 25), Vector2.new(-110, -70), Vector2.new(-149, -70) }
+end
 
 ---------------------------------------------------------------- RUNNING
 Config.Movement = {

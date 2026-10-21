@@ -619,7 +619,8 @@ part({ Name = "PathSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-
 -- Economy gives Speed while you run on a treadmill you own (more the longer you keep going); the belt pushes you
 -- back toward the kiosks, so you have to keep running toward the console.
 local arena = folder("Arena")
-local AX, AZ = 225, 5
+-- on the flat terrace at the foot of the path, below the finish line, so rolling eggs never reach it
+local AX, AZ = M.TrackX, (M.TerraceZ[1] + M.TerraceZ[2]) / 2
 part({ Name = "ArenaFloor", Size = Vector3.new(118, 0.4, 72), CFrame = CFrame.new(AX, 0.2, AZ), Color = C(255, 232, 196), Parent = arena })
 for _, dz in ipairs({ -34, 34 }) do
 	deco({ Name = "ArenaStripe", Size = Vector3.new(118, 0.1, 2), CFrame = CFrame.new(AX, 0.45, AZ + dz), Color = C(255, 120, 60), Parent = folder("Arena", stadium) })
@@ -682,10 +683,9 @@ for t, def in ipairs(Config.Treadmills) do
 end
 
 ---------------------------------------------------------------- WALL & GROUND
--- One cliff wall around hub, plots, arena and path. Inside gets its own grass ground; outside is void.
--- the hub's walls hug what is in it (30% less area than before); the canyon is 220 wide around the 120-wide path
-local WALL_LOOP = { Vector2.new(-172, 170), Vector2.new(310, 170), Vector2.new(310, -70), Vector2.new(110, -70),
-	Vector2.new(110, -1505), Vector2.new(-110, -1505), Vector2.new(-110, -70), Vector2.new(-172, -70) }
+-- One cliff wall around the map (Config.Map.WallLoop): the base's walls stand right beside the plots and from the
+-- hub's back edge the canyon cliffs are the map's edge. Inside gets its own grass ground; outside is void.
+local WALL_LOOP = M.WallLoop
 local CLIFF = { C(150, 120, 95), C(130, 105, 85), C(165, 135, 105), C(120, 100, 90) }
 local wall, ground = folder("Wall"), folder("Ground")
 -- 70 around the hub; along the path 70 above it, which keeps it >= 40 above anywhere a player can stand
@@ -724,9 +724,14 @@ for i, a in ipairs(WALL_LOOP) do
 			Color = theme and theme.Grass or C(110, 210, 80), CastShadow = false, Parent = wall })
 	end
 end
-for _, g in ipairs({ { Vector3.new(482, 2, 240), Vector3.new(69, -1.05, 50) }, { Vector3.new(220, 2, 1435), Vector3.new(0, -1.05, -787.5) } }) do
-	part({ Name = "Ground", Size = g[1], CFrame = CFrame.new(g[2]), Color = C(110, 210, 80), Parent = ground })
-end
+-- one slab under the base, one under the terrace and the canyon (to the loop's lines, under the cliff columns)
+local L = WALL_LOOP
+local baseW, baseD = L[2].X - L[1].X, L[1].Y - L[3].Y
+local canyonW, canyonD = L[4].X - L[7].X, L[4].Y - L[5].Y
+part({ Name = "Ground", Size = Vector3.new(baseW, 2, baseD), CFrame = CFrame.new((L[1].X + L[2].X) / 2, -1.05, (L[1].Y + L[3].Y) / 2),
+	Color = C(110, 210, 80), Parent = ground })
+part({ Name = "Ground", Size = Vector3.new(canyonW, 2, canyonD), CFrame = CFrame.new((L[4].X + L[7].X) / 2, -1.05, (L[4].Y + L[5].Y) / 2),
+	Color = C(110, 210, 80), Parent = ground })
 
 ---------------------------------------------------------------- PLOTS
 -- Six 30 x 35 plots. Each floor holds 10 spots in two columns of five running front to back. Floors 2 and 3 stand

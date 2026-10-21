@@ -266,7 +266,10 @@ end
 
 -- the map is walled in: no baseplate, nothing outside the wall loop, and walls in every escape direction
 check("baseplate", workspace:FindFirstChild("Baseplate") == nil, "workspace.Baseplate still exists")
-local LOOP = { { -172, 170 }, { 310, 170 }, { 310, -70 }, { 110, -70 }, { 110, -1505 }, { -110, -1505 }, { -110, -70 }, { -172, -70 } }
+check("wall loop in Config", typeof(M.WallLoop) == "table" and #M.WallLoop >= 4 and typeof(M.TerraceZ) == "table", "Config.Map.WallLoop / TerraceZ")
+if failure then return failure end
+local LOOP = {}
+for _, v in ipairs(M.WallLoop) do table.insert(LOOP, { v.X, v.Y }) end
 local function inside(x, z)
 	local hit, j = false, #LOOP
 	for i = 1, #LOOP do
@@ -294,7 +297,10 @@ for k = 1, NW do
 		table.insert(samples, { Vector3.new(M.TrackX, Util.TrackY(z) + 5, z), { X, -X } })
 	end
 end
-for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-150, 5, 150), Vector3.new(250, 5, 150), Vector3.new(225, 5, 5) }) do table.insert(samples, { p, { X, -X, Z, -Z } }) end
+local terraceMid = (M.TerraceZ[1] + M.TerraceZ[2]) / 2
+for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-115, 5, 120), Vector3.new(115, 5, 120), Vector3.new(0, 5, terraceMid) }) do
+	table.insert(samples, { p, { X, -X, Z, -Z } })
+end
 for _, s in ipairs(samples) do
 	for _, dir in ipairs(s[2]) do check("wall ray", wallHit(s[1], dir), tostring(s[1]) .. " toward " .. tostring(dir)) end
 end
@@ -306,6 +312,36 @@ for _, dir in ipairs({ -Z, X, -X }) do
 	local down = hit and workspace:Raycast(Vector3.new(hit.Position.X, 1000, hit.Position.Z) + dir * 3, Vector3.new(0, -1000, 0), params)
 	check("summit wall", down and down.Position.Y >= stand + 40, tostring(dir) .. " top " .. tostring(down and math.floor(down.Position.Y)))
 end
+
+-- the base ends at the plots: from each outer plot's side and back the wall is 4-10 studs away, and no wall part comes
+-- within 4 studs of any plot part (ramps and landings included)
+local plotParts, minX, maxX, maxZ = {}, math.huge, -math.huge, -math.huge
+for _, plot in ipairs(workspace.Plots:GetChildren()) do
+	for _, d in ipairs(plot:GetDescendants()) do
+		if d:IsA("BasePart") and d.Name ~= "Spawn" then
+			table.insert(plotParts, d)
+			minX = math.min(minX, d.Position.X - d.Size.X / 2); maxX = math.max(maxX, d.Position.X + d.Size.X / 2)
+			maxZ = math.max(maxZ, d.Position.Z + d.Size.Z / 2)
+		end
+	end
+end
+for _, ray in ipairs({ { Vector3.new(minX, 5, 118), -X }, { Vector3.new(maxX, 5, 118), X }, { Vector3.new(-115, 5, maxZ), Z }, { Vector3.new(115, 5, maxZ), Z } }) do
+	local hit = workspace:Raycast(ray[1], ray[2] * 40, params)
+	local d = hit and (hit.Position - ray[1]).Magnitude
+	check("base wall hugs the plots", d and d >= 4 and d <= 10, tostring(ray[1]) .. " toward " .. tostring(ray[2]) .. ": " .. tostring(d and math.floor(d * 10) / 10))
+end
+local op = OverlapParams.new()
+op.FilterType = Enum.RaycastFilterType.Include
+op.FilterDescendantsInstances = { wallFolder or Instance.new("Folder") }
+for _, d in ipairs(plotParts) do
+	local near = workspace:GetPartBoundsInBox(d.CFrame, d.Size + Vector3.one * 8, op)
+	check("wall clear of plots", #near == 0, d:GetFullName())
+end
+local function onTerrace(z) return z <= M.TerraceZ[1] and z >= M.TerraceZ[2] end
+for _, tag in ipairs({ "Treadmill", "TreadmillShop" }) do
+	for _, b in ipairs(CS:GetTagged(tag)) do check("arena on the terrace", onTerrace(b.Position.Z) and b.Position.Y < 4, b:GetFullName()) end
+end
+for _, o in ipairs(CS:GetTagged("Obstacle")) do check("terrace clear", not onTerrace(o.Position.Z), o:GetFullName()) end
 
 -- running arena: one treadmill and one shop kiosk per tier
 local tiers = {}
