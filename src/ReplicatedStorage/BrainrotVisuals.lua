@@ -25,11 +25,20 @@ local function emitter(parent, props)
 	return e
 end
 
+-- the face: mutations leave it alone so it still reads
+local FACE = { "Eye", "Brow", "Mouth", "Teeth", "Tongue", "Cheek" }
+function Visuals.IsFace(part)
+	for _, prefix in FACE do
+		if part.Name:sub(1, #prefix) == prefix then return true end
+	end
+	return false
+end
+
 local function bodyParts(model)
 	local parts = {}
 	for _, p in ipairs(model:GetDescendants()) do
-		-- eyes keep their colour so the face still reads; twist props are tagged Prop
-		if p:IsA("BasePart") and p.Transparency < 1 and not p.Name:match("^Eye") and not p:GetAttribute("Prop") then
+		-- the face keeps its colour so it still reads; twist props are tagged Prop
+		if p:IsA("BasePart") and p.Transparency < 1 and not Visuals.IsFace(p) and not p:GetAttribute("Prop") then
 			table.insert(parts, p)
 		end
 	end
