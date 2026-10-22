@@ -77,9 +77,11 @@ local function say(player, text, color)
 end
 
 ---------------------------------------------------------------- roll lifecycle
-local function cleanup(player, respawn)
+-- end the player's roll (and respawn them); a timer passes the roll it was set for (`only`), so a stale timer leaves
+-- a newer roll alone
+local function cleanup(player, respawn, only)
 	local s = rolls[player]
-	if not s then return end
+	if not s or (only and s ~= only) then return end
 	rolls[player] = nil
 	for _, x in ipairs(s.trash) do if x then x:Destroy() end end
 	if s.ball then s.ball:Destroy() end
@@ -108,7 +110,7 @@ local function shatter(player, s, reason)
 	ball:Destroy(); s.ball = nil
 	eggBroke:FireClient(player, reason)
 	player:SetAttribute("LastRoll", reason)
-	task.delay(2.5, cleanup, player, true)
+	task.delay(2.5, cleanup, player, true, s)
 end
 
 local function finish(player, s)
@@ -142,7 +144,7 @@ local function finish(player, s)
 	task.delay(E.HatchSeconds * 0.6, function()
 		if player.Parent then Plots.Refresh(player); Data.Sync(player) end
 	end)
-	task.delay(E.HatchSeconds, cleanup, player, true)
+	task.delay(E.HatchSeconds, cleanup, player, true, s)
 end
 
 local function onTouched(player, s, part)

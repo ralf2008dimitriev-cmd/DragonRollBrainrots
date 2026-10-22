@@ -32,7 +32,11 @@ task.spawn(function()
 	repeat
 		task.wait(0.1)
 		local s = hook:Invoke("state", p)
-		if os.clock() - t > Config.Countdown + 5 then return done("FAIL the roll never went live") end
+		if os.clock() - t > Config.Countdown + 5 then
+			local hum = p.Character and p.Character:FindFirstChildOfClass("Humanoid")
+			return done(("FAIL the roll never went live (roll %s, last roll %s, health %s)"):format(s and "waiting" or "gone",
+				tostring(p:GetAttribute("LastRoll")), tostring(hum and hum.Health)))
+		end
 	until s and s.active
 	local owner = ball:GetNetworkOwner()
 	if owner then return done("FAIL the rolling egg is owned by " .. owner.Name .. ", not the server") end
