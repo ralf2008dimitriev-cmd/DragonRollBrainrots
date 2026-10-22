@@ -944,7 +944,7 @@ end
 
 ---------------------------------------------------------------- STUDS
 -- Classic studs on everything in Map and Plots: plain parts get stud surfaces on all six faces (Plastic), meshes a
--- stud Texture on top and, when taller than 2 studs, on their four sides. Glass, Neon, ForceField, invisible parts
+-- stud Texture on top and, when taller than 4 studs, on their four sides (keeps the Texture count under 6,000). Glass, Neon, ForceField, invisible parts
 -- and anything tagged NoStuds keep their look.
 local SEE = { [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Neon] = true }
 local FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
@@ -955,7 +955,7 @@ local function studify(root)
 			if d:IsA("MeshPart") then
 				local id = Config.Look.StudTexture
 				if id ~= "" and not d:FindFirstChild("Studs") then
-					local sides = d.Size.Y > 2 and { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
+					local sides = d.Size.Y > 4 and { Enum.NormalId.Top, Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }
 						or { Enum.NormalId.Top }
 					for _, face in ipairs(sides) do
 						local t = Instance.new("Texture")
