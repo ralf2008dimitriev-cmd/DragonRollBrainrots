@@ -110,11 +110,11 @@ Config.Map = {
 	FinishZ = -85,        -- crossing this (rolling toward +Z) hatches the egg: on the slope, just above the base
 }
 -- One cliff wall around the map, as the line its columns stand on (x, z). The base's walls stand ~6 studs off the
--- outer plots (plot edges at x +-130.5, back at z 75.5; a column's inner face is ~12.5 inside the line); from the
+-- outer plots (plot edges at x +-130.5, back at z 35.5; a column's inner face is ~12.5 inside the line); from the
 -- base's front edge (where the path starts) the canyon cliffs beside the path are the map's edge, up past the summit.
 do
 	local topZ = Config.Map.FootZ - #Config.Worlds * Config.Map.ZoneLength
-	Config.Map.WallLoop = { Vector2.new(-149, 94), Vector2.new(149, 94), Vector2.new(149, -70), Vector2.new(110, -70),
+	Config.Map.WallLoop = { Vector2.new(-149, 54), Vector2.new(149, 54), Vector2.new(149, -70), Vector2.new(110, -70),
 		Vector2.new(110, topZ - 25), Vector2.new(-110, topZ - 25), Vector2.new(-110, -70), Vector2.new(-149, -70) }
 end
 

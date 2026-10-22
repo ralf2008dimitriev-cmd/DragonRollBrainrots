@@ -722,10 +722,10 @@ end
 ---------------------------------------------------------------- HUB
 local spawn = workspace:FindFirstChild("SpawnLocation")
 if spawn then
-	spawn.CFrame = CFrame.new(0, 0.5, -30); spawn.Neutral = true
+	spawn.CFrame = CFrame.new(0, 0.5, -50); spawn.Neutral = true
 end
 -- the one shop (plot upgrades + treadmills from the menu), just past the end of the treadmill row (see TREADMILLS)
-local ROW_Z, ROW_GAP = 15, 16
+local ROW_Z, ROW_GAP = -25, 16
 local SX, SZ = (#Config.Treadmills - 1) / 2 * ROW_GAP + 22, ROW_Z
 local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(SX, 2, SZ), Color = C(200, 130, 75), Parent = hub, Tags = { "ShopStand" } })
 if prop("Shop") then
@@ -748,7 +748,7 @@ bannerFace(shopSign, Enum.NormalId.Back, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP
 local sp = Instance.new("ProximityPrompt"); sp.ActionText = "Open Shop"; sp.ObjectText = "Plot upgrades & treadmills"; sp.MaxActivationDistance = 12; sp.RequiresLineOfSight = false; sp.Parent = shop
 
 -- mutation machine
-local MX, MZ = -60, -25
+local MX, MZ = -60, -50
 local mm = Instance.new("Model"); mm.Name = "MutationMachine"; mm.Parent = hub
 part({ Name = "MachineBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 16, 16), CFrame = CFrame.new(MX, 1.5, MZ) * A(0, 0, rad(90)), Color = C(90, 90, 130), Parent = mm })
 part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 12, CFrame = CFrame.new(MX, 8, MZ), Color = C(180, 220, 255), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false, Parent = mm })
@@ -985,22 +985,23 @@ end
 -- one cascade down a canyon wall from its top to the ground, following the rock in 6-stud steps, into a pool on the
 -- path's edge: Water (mist), Frozen (still ice), Lava (glowing, dark crust edges, embers) or Light (sparkles)
 local CASCADE = {
-	Water = { Material = Enum.Material.Glass, Transparency = 0.25, Particles = "Mist" },
-	Frozen = { Material = Enum.Material.Glass, Transparency = 0.1 },
-	Lava = { Material = Enum.Material.Neon, Crust = C(60, 30, 25), Particles = "Embers" },
-	Light = { Material = Enum.Material.Neon, Transparency = 0.45, Particles = "Sparkles" },
+	Water = { Material = Enum.Material.Glass, Transparency = 0.25, Particles = "Mist", Flow = C(225, 245, 255), Splash = "Foam" },
+	Frozen = { Material = Enum.Material.Glass, Transparency = 0.1, Splash = "Ice" },
+	Lava = { Material = Enum.Material.Neon, Crust = C(60, 30, 25), Particles = "Embers", Flow = C(255, 170, 60), Splash = "Crust" },
+	Light = { Material = Enum.Material.Neon, Transparency = 0.45, Particles = "Sparkles", Flow = C(255, 245, 200), Splash = "Orbs" },
 }
 local function cascade(on, d, g, top, w)
 	local style = CASCADE[w.Cascade]
 	local m = Instance.new("Model"); m.Name = "Cascade"; m:SetAttribute("Style", w.Cascade); m.Parent = design
 	local width = wrng:NextNumber(8, 11)
 	local look = { Name = "CascadeSheet", Color = w.CascadeColor, Material = style.Material, Transparency = style.Transparency or 0, CastShadow = false, Parent = m }
-	local foot, n
+	local foot, n, first
 	for y = top - 1, g + 3.2, -6 do
 		local pos, nn = on.rock(d, y - 3.2)
 		if pos then
 			local cf = CFrame.lookAt(pos + nn * 0.6, pos + nn * 1.6)
-			with(look, { Size = Vector3.new(width, 6.4, 0.6), CFrame = cf })
+			local sheet = with(look, { Size = Vector3.new(width, 6.4, 0.6), CFrame = cf })
+			first = first or sheet
 			for _, side in ipairs(style.Crust and { -1, 1 } or {}) do
 				deco({ Name = "CascadeEdge", Size = Vector3.new(1.2, 6.4, 0.8), CFrame = cf * CFrame.new(side * (width / 2 + 0.3), 0, 0), Color = style.Crust,
 					CastShadow = false, Parent = m })
@@ -1009,8 +1010,44 @@ local function cascade(on, d, g, top, w)
 		end
 	end
 	if not foot then m:Destroy() return end
-	local pool = with(look, { Name = "CascadePool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, width + 5, width + 5),
-		CFrame = Util.TrackFrame(foot.X + n.X * 5, foot.Z) * CFrame.new(0, 0.12, 0) * A(0, 0, rad(90)) })
+	-- drops streaming down from the top into the pool (a frozen fall stands still)
+	if style.Flow then
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Flow"; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"; e.LightInfluence = 0
+		e.LightEmission = w.Cascade == "Water" and 0.3 or 1; e.Color = ColorSequence.new(style.Flow); e.Size = NumberSequence.new(0.6, 0.3)
+		e.Rate = 25; e.Speed = NumberRange.new(6, 9); e.Acceleration = Vector3.new(0, -14, 0); e.Lifetime = NumberRange.new(2.4, 2.9)
+		e.EmissionDirection = Enum.NormalId.Bottom; e.SpreadAngle = Vector2.new(4, 4); e.Parent = first
+	end
+	-- the pool it lands in: a disc of the fall's own stuff whose back edge runs under the rock, ringed with stones,
+	-- with a splash where the fall meets it
+	local r = width / 2 + 3
+	local base = Util.TrackFrame(foot.X + n.X * (r - 1.5), foot.Z)
+	local pool = with(look, { Name = "CascadePool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, r * 2, r * 2),
+		CFrame = base * CFrame.new(0, 0.2, 0) * A(0, 0, rad(90)), Transparency = math.min(style.Transparency or 0, 0.1),
+		Color = (w.Cascade == "Water" or w.Cascade == "Frozen") and w.CascadeColor:Lerp(C(30, 90, 200), 0.4) or w.CascadeColor })
+	for i = 0, 13 do
+		local a = i / 14 * math.pi * 2
+		deco({ Name = "PoolRim", Size = Vector3.new(wrng:NextNumber(2.2, 3.2), wrng:NextNumber(1.2, 2), wrng:NextNumber(2.2, 3.2)),
+			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, wrng:NextNumber(0, math.pi * 2), 0),
+			Color = w.Bands[2], CastShadow = false, Parent = m })
+	end
+	local splash = Vector3.new(foot.X + n.X * 1.5, Util.TrackY(foot.Z) + 0.4, foot.Z)
+	for _ = 1, 5 do
+		local at = splash + Vector3.new(n.X * wrng:NextNumber(0, 3), 0, wrng:NextNumber(-width / 3, width / 3))
+		if style.Splash == "Foam" then
+			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1.4, 2.4), CFrame = CFrame.new(at), Color = C(245, 252, 255), CastShadow = false, Parent = m })
+		elseif style.Splash == "Ice" then
+			local s = wrng:NextNumber(1.5, 3)
+			deco({ Name = "PoolSplash", Size = Vector3.one * s, CFrame = CFrame.new(at + Vector3.new(0, s / 4, 0)) * A(wrng:NextNumber(0, 1), wrng:NextNumber(0, 6), wrng:NextNumber(0, 1)),
+				Color = C(215, 245, 255), Material = Enum.Material.Glass, Transparency = 0.1, CastShadow = false, Parent = m })
+		elseif style.Splash == "Crust" then
+			deco({ Name = "PoolSplash", Size = Vector3.new(wrng:NextNumber(1.5, 3), 0.3, wrng:NextNumber(1.5, 3)), CFrame = CFrame.new(at) * A(0, wrng:NextNumber(0, 6), 0),
+				Color = C(55, 38, 34), CastShadow = false, Parent = m })
+		else
+			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)),
+				Color = w.CascadeColor, Material = Enum.Material.Neon, CastShadow = false, Parent = m })
+		end
+	end
 	if style.Particles then
 		local e = Instance.new("ParticleEmitter")
 		e.Name = style.Particles; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"; e.LightInfluence = 0
@@ -1073,7 +1110,7 @@ end
 -- Floor 3 adds a landing on the left strip at the back and ramp 3, which climbs it toward the front to landing 3.
 local plots = Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = workspace
 local plotColors = { C(255, 220, 220), C(220, 240, 255), C(220, 255, 225), C(255, 245, 210), C(240, 225, 255), C(255, 230, 245) }
-local PW, PD, PZ0 = 30, 35, 40
+local PW, PD, PZ0 = 30, 35, 0
 local DECK = { 14.5, 28.5 } -- platform centres of floors 2 and 3 (tops at +0.5)
 local SLOT_Y = { 1.1, 15.1, 29.1 }
 local brown, white = C(120, 85, 60), C(250, 250, 250)

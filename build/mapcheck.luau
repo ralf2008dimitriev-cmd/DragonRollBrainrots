@@ -578,7 +578,7 @@ for _, x in ipairs({ workspace:FindFirstChild("SpawnLocation"), CS:GetTagged("Mu
 	check("between the row and the path", rowZ and x.Position.Z < rowZ - 5 and x.Position.Z > M.FootZ, x:GetFullName() .. " at z " .. math.floor(x.Position.Z))
 end
 check("no arena", map:FindFirstChild("Arena") == nil and not (map:FindFirstChild("Stadium") and map.Stadium:FindFirstChild("Arena")), "Map.Arena")
-check("plots near the path", plotFront - M.FootZ <= 115, ("%.0f studs from the plots to the path"):format(plotFront - M.FootZ))
+check("plots near the path", plotFront - M.FootZ <= 75, ("%.0f studs from the plots to the path"):format(plotFront - M.FootZ))
 
 -- plots: 6 bases 46 apart, each 30 x 35 (a quarter of the old 60 x 70), 10 spots per floor in two columns of five
 -- running front to back, upper floors and their spots hidden until bought, an upgrade sign, no treadmills
@@ -655,7 +655,8 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 	if d:IsA("BasePart") then
 		check("wall design is visual", not d.CanCollide and not d.CanTouch and not d.CanQuery, d:GetFullName())
 		local canyon = d.Position.Z < -70
-		if canyon and d.Position.Z > Util.TopZ then
+		-- (a fall's pool, rim and splash lie on the ground at the path's edge: the cascade checks below cover them)
+		if canyon and d.Position.Z > Util.TopZ and not d:FindFirstAncestor("Cascade") then
 			check("wall design hugs the cliffs", math.abs(d.Position.X - M.TrackX) >= hw - 6, d:GetFullName() .. (" at x %.1f"):format(d.Position.X))
 		end
 		local k = canyon and Util.WorldAt(d.Position) or 0
@@ -743,6 +744,18 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 		if x < M.TrackX then falls[k].left += 1 else falls[k].right += 1 end
 		check("cascade top to bottom", n > 0 and lo <= g + 3 and hi >= g + 60, d:GetFullName() .. (" in area %d: %.0f..%.0f over ground %.0f"):format(k, lo, hi, g))
 		check("cascade in its style", k > 0 and d:GetAttribute("Style") == Config.Themes[k].Wall.Cascade, d:GetFullName() .. (" in area %d"):format(k))
+		-- it flows into a pool: drops stream down it (unless frozen), and it lands inside a stone-rimmed pool
+		local low, pool, rim, flow = nil, nil, 0, false
+		for _, q in ipairs(d:GetDescendants()) do
+			if q.Name == "CascadeSheet" and (not low or q.Position.Y < low.Position.Y) then low = q
+			elseif q.Name == "CascadePool" then pool = q
+			elseif q.Name == "PoolRim" then rim += 1
+			elseif q:IsA("ParticleEmitter") and q.Name == "Flow" then flow = true end
+		end
+		local gap = low and pool and Vector3.new(low.Position.X - pool.Position.X, 0, low.Position.Z - pool.Position.Z).Magnitude
+		check("fall lands in its pool", gap and gap <= pool.Size.Y / 2 and pool.Size.Y >= 14, d:GetFullName() .. (" in area %d: %s"):format(k, tostring(gap)))
+		check("pool has a rim", rim >= 8, d:GetFullName() .. (" in area %d: %d rim stones"):format(k, rim))
+		check("fall flows", flow == (d:GetAttribute("Style") ~= "Frozen"), d:GetFullName() .. (" in area %d"):format(k))
 	end
 end
 for k = 0, NW do check("wall ledges", (ledges[k] or 0) >= 6, ("area %d: %d ledges"):format(k, ledges[k] or 0)) end
