@@ -1,4 +1,4 @@
--- Training: running on an arena treadmill you don't own gives nothing; buy it at its kiosk and running on it gives
+-- Training: running on a treadmill you don't own gives nothing; buy it at the shop and running on it gives
 -- Speed, with a streak bonus that grows while you keep going (a jump doesn't break it). Runs in the background; WAITs
 -- until it reports.
 local p = game:GetService("Players"):GetPlayers()[1]
@@ -13,7 +13,7 @@ local belt
 for _, b in ipairs(game:GetService("CollectionService"):GetTagged("Treadmill")) do
 	if b:GetAttribute("Tier") == "Wooden Treadmill" then belt = b end
 end
-if not belt then return "FAIL no Wooden Treadmill in the arena" end
+if not belt then return "FAIL no Wooden Treadmill in the base" end
 if hook:Invoke("give", p, 0).Treadmills["Wooden Treadmill"] then return "FAIL a fresh save already owns the Wooden Treadmill" end
 p:SetAttribute("TrainCheck", "WAIT training")
 local hum, root = char.Humanoid, char.HumanoidRootPart

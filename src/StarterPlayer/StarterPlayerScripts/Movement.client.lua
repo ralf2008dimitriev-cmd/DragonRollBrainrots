@@ -12,7 +12,7 @@ local UI = require(script.Parent:WaitForChild("UIKit"))
 local player = Players.LocalPlayer
 local C = UI.Colors
 
----------------------------------------------------------------- walk speed (no sprint: running is the arena minigame)
+---------------------------------------------------------------- walk speed (no sprint: running is the treadmill minigame)
 -- Walking up toward an area you lack the Speed for tires you out (Util.Tiredness): you slow to a crawl, sweat, and are
 -- told what you need, well before the gate itself (which still stops you)
 local tired = 0

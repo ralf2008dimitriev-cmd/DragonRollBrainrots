@@ -102,21 +102,19 @@ Config.ObstacleKinds = { "Rock", "Log", "Tree", "RockRow", "RollingBoulder", "Gi
 ---------------------------------------------------------------- MAP LAYOUT (used by the map builder and the server)
 -- One straight path: players walk up it and their eggs roll back down it. World k is the k-th stretch of ZoneLength.
 Config.Map = {
-	FootZ = -180,         -- bottom of the path; between it and the hub lies the flat arena terrace
+	FootZ = -70,          -- bottom of the path, right at the base's front edge
 	ZoneLength = 280,     -- flat distance of each world's stretch
 	WorldHeight = 60,     -- height gained per world
 	TrackX = 0,           -- centre line of the path
 	TrackWidth = 190,     -- the playable ground across the canyon, cliff to cliff (the canyon cliffs are its walls)
-	FinishZ = -195,       -- crossing this (rolling toward +Z) hatches the egg: on the slope, uphill of the terrace
+	FinishZ = -85,        -- crossing this (rolling toward +Z) hatches the egg: on the slope, just above the base
 }
--- the flat terrace at the foot of the path that holds the running arena (z from the hub's edge down to FootZ)
-Config.Map.TerraceZ = { -70, Config.Map.FootZ }
 -- One cliff wall around the map, as the line its columns stand on (x, z). The base's walls stand ~6 studs off the
--- outer plots (plot edges at x +-130.5, back at z 135.5; a column's inner face is ~12.5 inside the line); from the
--- hub's back edge the canyon cliffs beside the path are the map's edge, up past the summit.
+-- outer plots (plot edges at x +-130.5, back at z 75.5; a column's inner face is ~12.5 inside the line); from the
+-- base's front edge (where the path starts) the canyon cliffs beside the path are the map's edge, up past the summit.
 do
 	local topZ = Config.Map.FootZ - #Config.Worlds * Config.Map.ZoneLength
-	Config.Map.WallLoop = { Vector2.new(-149, 154), Vector2.new(149, 154), Vector2.new(149, -70), Vector2.new(110, -70),
+	Config.Map.WallLoop = { Vector2.new(-149, 94), Vector2.new(149, 94), Vector2.new(149, -70), Vector2.new(110, -70),
 		Vector2.new(110, topZ - 25), Vector2.new(-110, topZ - 25), Vector2.new(-110, -70), Vector2.new(-149, -70) }
 end
 
@@ -191,7 +189,7 @@ Config.SellValueSeconds = 60  -- selling gives 60 seconds of that brainrot's inc
 
 Config.TreadmillBeltSpeed = 14 -- how fast the belt pushes you back (studs/s)
 
--- Running is its own minigame in the Running Arena: run on a treadmill you own for its SpeedPerSecond, multiplied
+-- Running is its own minigame on the treadmills in the base: run on one you own for its SpeedPerSecond, multiplied
 -- by a streak bonus that climbs from x1 to x2 over TrainStreakSeconds of non-stop running.
 Config.TrainStreakSeconds = 20
 Config.Treadmills = {
@@ -237,7 +235,7 @@ Config.Look = { StudTexture = "rbxassetid://118737721843971" }
 -- Big one or two landmarks on the wall tops.
 -- Landmarks = big pieces of the area's scenery (Blender props) that stand on the path as solid obstacles: every
 -- third obstacle is one, taking turns through the list.
--- Wall = how its walls are dressed (the base and terrace wear Grassy Base's): rock strata in the Bands colours on
+-- Wall = how its walls are dressed (the base wears Grassy Base's): rock strata in the Bands colours on
 -- every cliff, and a Feature (Vines, Roots, Crystals, Veins or Pillars) in FeatureColor with Accent touches.
 -- HubMood = the one lighting look for the whole map (Mood.client.lua); areas have no filters of their own.
 Config.HubMood = { ClockTime = 14.5, Brightness = 2.4, OutdoorAmbient = Color3.fromRGB(150,140,130), TintColor = Color3.fromRGB(255,252,245),

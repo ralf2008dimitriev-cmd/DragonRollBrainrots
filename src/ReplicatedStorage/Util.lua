@@ -131,7 +131,7 @@ function Util.TrackFrame(x, z)
 	return CFrame.new(x, Util.TrackY(z), z) * CFrame.Angles(Util.TrackAngle, 0, 0)
 end
 
--- world k whose stretch of path you are on at pos, 0 = hub, plots and arena (used by the HUD and the level lighting)
+-- world k whose stretch of path you are on at pos, 0 = the base (hub, plots and treadmills) (used by the HUD and the level lighting)
 function Util.WorldAt(pos)
 	if pos.Z > M.FootZ then return 0 end
 	return math.clamp(math.floor((M.FootZ - pos.Z) / M.ZoneLength) + 1, 1, NW)

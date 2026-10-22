@@ -695,31 +695,33 @@ end
 ---------------------------------------------------------------- HUB
 local spawn = workspace:FindFirstChild("SpawnLocation")
 if spawn then
-	spawn.CFrame = CFrame.new(0, 0.5, 70); spawn.Neutral = true
+	spawn.CFrame = CFrame.new(0, 0.5, -30); spawn.Neutral = true
 end
--- shop (plot upgrades + treadmills from the menu)
-local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(80, 2, 60), Color = C(200, 130, 75), Parent = hub, Tags = { "ShopStand" } })
+-- the one shop (plot upgrades + treadmills from the menu), just past the end of the treadmill row (see TREADMILLS)
+local ROW_Z, ROW_GAP = 15, 16
+local SX, SZ = (#Config.Treadmills - 1) / 2 * ROW_GAP + 22, ROW_Z
+local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(SX, 2, SZ), Color = C(200, 130, 75), Parent = hub, Tags = { "ShopStand" } })
 if prop("Shop") then
 	-- the Blender stall brings counter, shelves, awning and posts (front toward the path); the counter part stays as the
 	-- collider and prompt holder, lined up under the stall's own counter
-	local m = placeProp(prop("Shop"), CFrame.new(80, 0, 60) * A(0, math.pi, 0), 1, hub)
+	local m = placeProp(prop("Shop"), CFrame.new(SX, 0, SZ) * A(0, math.pi, 0), 1, hub)
 	m:PivotTo(m:GetPivot() + (shop.Position - m.Counter.Position) * Vector3.new(1, 0, 1))
 	shop.Transparency = 1
 else
-	part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(80, 11, 62), Color = C(240, 85, 85), Parent = hub })
-	for _, x in ipairs({ 73, 87 }) do
-		part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, 65), Color = C(200, 130, 75), Parent = hub })
+	part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(SX, 11, SZ + 2), Color = C(240, 85, 85), Parent = hub })
+	for _, x in ipairs({ SX - 7, SX + 7 }) do
+		part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, SZ + 5), Color = C(200, 130, 75), Parent = hub })
 	end
-	deco({ Name = "RoofGlow", Size = Vector3.new(16.2, 0.4, 0.4), CFrame = CFrame.new(80, 10.6, 57.4), Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = folder("Hub", stadium) })
+	deco({ Name = "RoofGlow", Size = Vector3.new(16.2, 0.4, 0.4), CFrame = CFrame.new(SX, 10.6, SZ - 2.6), Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = folder("Hub", stadium) })
 end
-local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(80, 13, 58), Color = C(14, 14, 24), Parent = hub })
+local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(SX, 13, SZ - 2), Color = C(14, 14, 24), Parent = hub })
 local SHOP_LOOK = { Font = "FredokaOne", Title = C(255, 220, 90), TitleStroke = C(70, 35, 0) }
 bannerFace(shopSign, Enum.NormalId.Front, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP_LOOK, 20)
 bannerFace(shopSign, Enum.NormalId.Back, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP_LOOK, 20)
 local sp = Instance.new("ProximityPrompt"); sp.ActionText = "Open Shop"; sp.ObjectText = "Plot upgrades & treadmills"; sp.MaxActivationDistance = 12; sp.RequiresLineOfSight = false; sp.Parent = shop
 
 -- mutation machine
-local MX, MZ = -80, 60
+local MX, MZ = -60, -25
 local mm = Instance.new("Model"); mm.Name = "MutationMachine"; mm.Parent = hub
 part({ Name = "MachineBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 16, 16), CFrame = CFrame.new(MX, 1.5, MZ) * A(0, 0, rad(90)), Color = C(90, 90, 130), Parent = mm })
 part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 12, CFrame = CFrame.new(MX, 8, MZ), Color = C(180, 220, 255), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false, Parent = mm })
@@ -751,28 +753,15 @@ bannerFace(mtn, Enum.NormalId.Back, "⬆ LEVELS 1–5", "WALK UP, ROLL DOWN", Co
 bannerFace(mtn, Enum.NormalId.Front, "⬆", "THE PATH", Config.Themes[1], 20)
 part({ Name = "PathSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-44, 3, -66), Color = C(120, 80, 45), Parent = hub })
 
----------------------------------------------------------------- RUNNING ARENA
--- Speed training is its own minigame: one treadmill per tier in a row, each with its own shop kiosk in front.
--- Economy gives Speed while you run on a treadmill you own (more the longer you keep going); the belt pushes you
--- back toward the kiosks, so you have to keep running toward the console.
-local arena = folder("Arena")
--- on the flat terrace at the foot of the path, below the finish line, so rolling eggs never reach it
-local AX, AZ = M.TrackX, (M.TerraceZ[1] + M.TerraceZ[2]) / 2
-part({ Name = "ArenaFloor", Size = Vector3.new(118, 0.4, 72), CFrame = CFrame.new(AX, 0.2, AZ), Color = C(255, 232, 196), Parent = arena })
-for _, dz in ipairs({ -34, 34 }) do
-	deco({ Name = "ArenaStripe", Size = Vector3.new(118, 0.1, 2), CFrame = CFrame.new(AX, 0.45, AZ + dz), Color = C(255, 120, 60), Parent = folder("Arena", stadium) })
-end
-local arenaSign = part({ Name = "ArenaSign", Size = Vector3.new(44, 9, 1), CFrame = CFrame.new(AX, 22, AZ - 30), Color = C(14, 14, 24), Parent = arena })
-local ARENA_LOOK = { Font = "LuckiestGuy", Title = C(255, 180, 60), TitleStroke = C(80, 25, 0), TitleGradient = { C(255, 240, 120), C(255, 110, 40) } }
-bannerFace(arenaSign, Enum.NormalId.Back, "🏃 TRAIN YOUR SPEED", "RUNNING ARENA", ARENA_LOOK, 12)
-bannerFace(arenaSign, Enum.NormalId.Front, "🏃 TRAIN YOUR SPEED", "RUNNING ARENA", ARENA_LOOK, 12)
-for _, x in ipairs({ AX - 21, AX + 21 }) do
-	part({ Name = "ArenaSignPost", Size = Vector3.new(1.2, 18, 1.2), CFrame = CFrame.new(x, 9, AZ - 30), Color = C(60, 60, 70), Parent = arena })
-end
+---------------------------------------------------------------- TREADMILLS
+-- Speed training is its own minigame: one treadmill per tier in a single row in front of the plots, all bought at the
+-- one SHOP stand at the row's end. Economy gives Speed while you run on a treadmill you own (more the longer you keep
+-- going); the belt pushes you back toward the plots, so you have to keep running toward the console.
+local arena = folder("Treadmills")
 local function treadmill(def, cf)
 	local m = Instance.new("Model"); m.Name = def.Name
 	part({ Name = "Frame", Size = Vector3.new(8, 0.8, 14), CFrame = cf, Color = def.Color, Parent = m })
-	-- the belt carries you toward +Z (the kiosks); run toward the console at -Z
+	-- the belt carries you toward +Z (the plots); run toward the console at -Z
 	part({ Name = "Belt", Size = Vector3.new(6, 0.3, 12), CFrame = cf * CFrame.new(0, 0.5, 0), Color = C(35, 35, 40), Parent = m,
 		Tags = { "Treadmill" }, Attrs = { Tier = def.Name, SpeedPerSecond = def.SpeedPerSecond } })
 	for _, x in ipairs({ -3.6, 3.6 }) do
@@ -792,31 +781,8 @@ local function treadmill(def, cf)
 	end
 	m.Parent = arena
 end
-local function kiosk(def, cf)
-	local m = Instance.new("Model"); m.Name = def.Name .. " Shop"
-	local counter = part({ Name = "Counter", Size = Vector3.new(7, 3.4, 2.6), CFrame = cf * CFrame.new(0, 1.7, 0), Color = def.Color:Lerp(C(255, 255, 255), 0.35), Parent = m,
-		Tags = { "TreadmillShop" }, Attrs = { Tier = def.Name } })
-	part({ Name = "Awning", Size = Vector3.new(8, 0.5, 4), CFrame = cf * CFrame.new(0, 7.6, 0.6), Color = def.Color, Parent = m })
-	for _, x in ipairs({ -3.4, 3.4 }) do
-		part({ Name = "Post", Size = Vector3.new(0.5, 4.2, 0.5), CFrame = cf * CFrame.new(x, 5.4, 1.2), Color = C(245, 245, 245), Parent = m })
-	end
-	local sign = part({ Name = "Sign", Size = Vector3.new(7, 2.4, 0.3), CFrame = cf * CFrame.new(0, 9.1, 0.6), Color = C(14, 14, 24), Parent = m })
-	surfaceText(sign, Enum.NormalId.Back, ("%s\n+%d Speed/s · %s"):format(def.Name, def.SpeedPerSecond, Util.Money(def.Price)), def.Color:Lerp(C(255, 255, 255), 0.4))
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Buy"; prompt.ObjectText = ("%s · %s"):format(def.Name, Util.Money(def.Price)); prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = 10; prompt.RequiresLineOfSight = false; prompt.Parent = counter
-	if prop("TreadmillKiosk") then
-		-- the Blender kiosk brings the counter, posts, awning and sign board; the counter part stays for the prompt
-		placeProp(prop("TreadmillKiosk"), cf, 1, m, { AwningA = def.Color })
-		counter.Transparency = 1
-		for _, r in ipairs(m:GetChildren()) do if r.Name == "Awning" or r.Name == "Post" then r:Destroy() end end
-	end
-	m.Parent = arena
-end
 for t, def in ipairs(Config.Treadmills) do
-	local x = AX - 45 + (t - 1) * 18
-	treadmill(def, CFrame.new(x, 0.8, AZ - 10))
-	kiosk(def, CFrame.new(x, 0.4, AZ + 16))
+	treadmill(def, CFrame.new((t - (#Config.Treadmills + 1) / 2) * ROW_GAP, 0.8, ROW_Z))
 end
 
 ---------------------------------------------------------------- WALL & GROUND
@@ -1011,7 +977,7 @@ end
 -- Floor 3 adds a landing on the left strip at the back and ramp 3, which climbs it toward the front to landing 3.
 local plots = Instance.new("Folder"); plots.Name = "Plots"; plots.Parent = workspace
 local plotColors = { C(255, 220, 220), C(220, 240, 255), C(220, 255, 225), C(255, 245, 210), C(240, 225, 255), C(255, 230, 245) }
-local PW, PD, PZ0 = 30, 35, 100
+local PW, PD, PZ0 = 30, 35, 40
 local DECK = { 14.5, 28.5 } -- platform centres of floors 2 and 3 (tops at +0.5)
 local SLOT_Y = { 1.1, 15.1, 29.1 }
 local brown, white = C(120, 85, 60), C(250, 250, 250)

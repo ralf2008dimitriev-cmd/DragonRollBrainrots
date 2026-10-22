@@ -23,7 +23,7 @@ if not map then return "FAIL map: workspace.Map missing" end
 
 -- tags the game scripts rely on
 for _, tag in ipairs({ "Gate", "EggPedestal", "Obstacle", "TrackFloor", "TrackWall", "ShopStand", "MutationMachine", "MachineCore", "MachineRing",
-	"Treadmill", "TreadmillShop", "PlotUpgrade" }) do
+	"Treadmill", "PlotUpgrade" }) do
 	check("tag " .. tag, #CS:GetTagged(tag) >= 1, "no instances")
 end
 check("start pads gone", #CS:GetTagged("StartPad") == 0, #CS:GetTagged("StartPad") .. " START ROLL pads")
@@ -266,7 +266,9 @@ end
 
 -- the map is walled in: no baseplate, nothing outside the wall loop, and walls in every escape direction
 check("baseplate", workspace:FindFirstChild("Baseplate") == nil, "workspace.Baseplate still exists")
-check("wall loop in Config", typeof(M.WallLoop) == "table" and #M.WallLoop >= 4 and typeof(M.TerraceZ) == "table", "Config.Map.WallLoop / TerraceZ")
+check("wall loop in Config", typeof(M.WallLoop) == "table" and #M.WallLoop >= 4, "Config.Map.WallLoop")
+-- no terrace: the path starts right at the base's front edge (the loop's step from the base into the canyon)
+check("no terrace", M.TerraceZ == nil and M.FootZ == M.WallLoop[4].Y, ("FootZ %s, base edge %s"):format(tostring(M.FootZ), tostring(M.WallLoop[4].Y)))
 if failure then return failure end
 local LOOP = {}
 for _, v in ipairs(M.WallLoop) do table.insert(LOOP, { v.X, v.Y }) end
@@ -298,8 +300,7 @@ for k = 1, NW do
 		table.insert(samples, { Vector3.new(M.TrackX, Util.TrackY(z) + 5, z), { X, -X } })
 	end
 end
-local terraceMid = (M.TerraceZ[1] + M.TerraceZ[2]) / 2
-for _, p in ipairs({ Vector3.new(0, 5, 85), Vector3.new(-115, 5, 120), Vector3.new(115, 5, 120), Vector3.new(0, 5, terraceMid) }) do
+for _, p in ipairs({ Vector3.new(0, 5, M.FootZ + 30), Vector3.new(-115, 5, M.FootZ + 90), Vector3.new(115, 5, M.FootZ + 90) }) do
 	table.insert(samples, { p, { X, -X, Z, -Z } })
 end
 for _, s in ipairs(samples) do
@@ -316,17 +317,18 @@ end
 
 -- the base ends at the plots: from each outer plot's side and back the wall is 4-10 studs away, and no wall part comes
 -- within 4 studs of any plot part (ramps and landings included)
-local plotParts, minX, maxX, maxZ = {}, math.huge, -math.huge, -math.huge
+local plotParts, minX, maxX, minZ, maxZ = {}, math.huge, -math.huge, math.huge, -math.huge
 for _, plot in ipairs(workspace.Plots:GetChildren()) do
 	for _, d in ipairs(plot:GetDescendants()) do
 		if d:IsA("BasePart") and d.Name ~= "Spawn" then
 			table.insert(plotParts, d)
 			minX = math.min(minX, d.Position.X - d.Size.X / 2); maxX = math.max(maxX, d.Position.X + d.Size.X / 2)
-			maxZ = math.max(maxZ, d.Position.Z + d.Size.Z / 2)
+			minZ = math.min(minZ, d.Position.Z - d.Size.Z / 2); maxZ = math.max(maxZ, d.Position.Z + d.Size.Z / 2)
 		end
 	end
 end
-for _, ray in ipairs({ { Vector3.new(minX, 5, 118), -X }, { Vector3.new(maxX, 5, 118), X }, { Vector3.new(-115, 5, maxZ), Z }, { Vector3.new(115, 5, maxZ), Z } }) do
+local midZ = (minZ + maxZ) / 2
+for _, ray in ipairs({ { Vector3.new(minX, 5, midZ), -X }, { Vector3.new(maxX, 5, midZ), X }, { Vector3.new(-115, 5, maxZ), Z }, { Vector3.new(115, 5, maxZ), Z } }) do
 	local hit = workspace:Raycast(ray[1], ray[2] * 40, params)
 	local d = hit and (hit.Position - ray[1]).Magnitude
 	check("base wall hugs the plots", d and d >= 4 and d <= 10, tostring(ray[1]) .. " toward " .. tostring(ray[2]) .. ": " .. tostring(d and math.floor(d * 10) / 10))
@@ -338,11 +340,6 @@ for _, d in ipairs(plotParts) do
 	local near = workspace:GetPartBoundsInBox(d.CFrame, d.Size + Vector3.one * 8, op)
 	check("wall clear of plots", #near == 0, d:GetFullName())
 end
-local function onTerrace(z) return z <= M.TerraceZ[1] and z >= M.TerraceZ[2] end
-for _, tag in ipairs({ "Treadmill", "TreadmillShop" }) do
-	for _, b in ipairs(CS:GetTagged(tag)) do check("arena on the terrace", onTerrace(b.Position.Z) and b.Position.Y < 4, b:GetFullName()) end
-end
-for _, o in ipairs(CS:GetTagged("Obstacle")) do check("terrace clear", not onTerrace(o.Position.Z), o:GetFullName()) end
 
 -- classic studs on everything: plain parts get stud surfaces, meshes a stud texture; see-through, glowing and
 -- force-field parts are left alone; the texture count stays bounded
@@ -493,7 +490,7 @@ end
 local canyonW = M.WallLoop[4].X - M.WallLoop[7].X
 local cliffWalls = 0
 for _, d in ipairs(map.Wall:GetChildren()) do
-	if d.Name == "Cliff" and d.Position.Z < M.TerraceZ[2] and CS:HasTag(d, "TrackWall") then cliffWalls += 1 end
+	if d.Name == "Cliff" and d.Position.Z < M.FootZ and CS:HasTag(d, "TrackWall") then cliffWalls += 1 end
 end
 check("canyon cliffs are walls", cliffWalls > 50, cliffWalls .. " canyon cliffs tagged TrackWall")
 for _, g in ipairs(CS:GetTagged("Gate")) do check("gates span the canyon", g.Size.X >= canyonW, g:GetFullName() .. " " .. g.Size.X) end
@@ -568,20 +565,46 @@ for _, d in ipairs(map:GetDescendants()) do
 	if d.Name == "OddsSign" then check("odds board themed", lum(d.Color) > 0.15, d:GetFullName()) end
 end
 
--- running arena: one treadmill and one shop kiosk per tier
-local tiers = {}
-for _, t in ipairs(Config.Treadmills) do tiers[t.Name] = { belt = 0, shop = 0 } end
+-- treadmills: one per tier in a single evenly spaced row inside the base, between the plots and the path; no kiosks
+-- (the one SHOP stand at the row's end sells them all); the spawn and the mutation machine stand in the open space
+-- between the row and the path; no arena; and the plots are a short walk from the path
+local tiers, belts = {}, {}
+for _, t in ipairs(Config.Treadmills) do tiers[t.Name] = 0 end
 for _, b in ipairs(CS:GetTagged("Treadmill")) do
-	local t = tiers[b:GetAttribute("Tier") or ""]
-	check("treadmill tier", t ~= nil, b:GetFullName())
-	if t then t.belt += 1 end
+	local name = b:GetAttribute("Tier") or ""
+	check("treadmill tier", tiers[name] ~= nil, b:GetFullName())
+	tiers[name] = (tiers[name] or 0) + 1
+	table.insert(belts, b)
 end
-for _, s in ipairs(CS:GetTagged("TreadmillShop")) do
-	local t = tiers[s:GetAttribute("Tier") or ""]
-	check("treadmill shop", t ~= nil and s:FindFirstChildOfClass("ProximityPrompt") ~= nil, s:GetFullName())
-	if t then t.shop += 1 end
+for name, n in pairs(tiers) do check("one treadmill per tier", n == 1, ("%s: %d"):format(name, n)) end
+table.sort(belts, function(a, b) return a.Position.X < b.Position.X end)
+local plotFront = math.huge
+for _, plot in ipairs(workspace.Plots:GetChildren()) do
+	local f = plot:FindFirstChild("Floor")
+	if f then plotFront = math.min(plotFront, f.Position.Z - f.Size.Z / 2) end
 end
-for name, t in pairs(tiers) do check("arena " .. name, t.belt == 1 and t.shop == 1, ("%d belts, %d shops"):format(t.belt, t.shop)) end
+local rowZ = belts[1] and belts[1].Position.Z
+for i, b in ipairs(belts) do
+	check("treadmills in one row", math.abs(b.Position.Z - rowZ) < 0.5 and b.Position.Y < 4, b:GetFullName())
+	check("treadmills between the plots and the path", b.Position.Z + b.Size.Z / 2 < plotFront - 8 and b.Position.Z > M.FootZ + 40, b:GetFullName())
+	if i > 2 then
+		check("treadmills evenly spaced", math.abs((b.Position.X - belts[i - 1].Position.X) - (belts[2].Position.X - belts[1].Position.X)) < 0.5, b:GetFullName())
+	end
+end
+check("no kiosks", #CS:GetTagged("TreadmillShop") == 0, #CS:GetTagged("TreadmillShop") .. " treadmill kiosks")
+local stands = CS:GetTagged("ShopStand")
+check("one shop", #stands == 1, #stands .. " shop stands")
+if stands[1] and rowZ then
+	local st = stands[1].Position
+	local past = st.X < belts[1].Position.X - 6 or st.X > belts[#belts].Position.X + 6
+	local near = math.min(math.abs(st.X - belts[1].Position.X), math.abs(st.X - belts[#belts].Position.X)) < 30
+	check("shop at the row's end", past and near and math.abs(st.Z - rowZ) < 10, stands[1]:GetFullName() .. " at " .. tostring(st))
+end
+for _, x in ipairs({ workspace:FindFirstChild("SpawnLocation"), CS:GetTagged("MutationMachine")[1] }) do
+	check("between the row and the path", rowZ and x.Position.Z < rowZ - 5 and x.Position.Z > M.FootZ, x:GetFullName() .. " at z " .. math.floor(x.Position.Z))
+end
+check("no arena", map:FindFirstChild("Arena") == nil and not (map:FindFirstChild("Stadium") and map.Stadium:FindFirstChild("Arena")), "Map.Arena")
+check("plots near the path", plotFront - M.FootZ <= 115, ("%.0f studs from the plots to the path"):format(plotFront - M.FootZ))
 
 -- plots: 6 bases 46 apart, each 30 x 35 (a quarter of the old 60 x 70), 10 spots per floor in two columns of five
 -- running front to back, upper floors and their spots hidden until bought, an upgrade sign, no treadmills
