@@ -87,17 +87,17 @@ Config.Worlds = {
 	  Obstacles = { "Rock", "Log", "Tree", "Giant" }, Spacing = 38 },
 	{ Name = "Frozen Cliffs", Egg = "Ice Egg", EggModel = "Egg_Ice",       MinSpeed = 150,  EggColor = Color3.fromRGB(170,225,255),
 	  Odds = { Uncommon = 35, Rare = 35, Epic = 22, Legendary = 8 },
-	  Obstacles = { "Rock", "Log", "Tree", "RockRow", "Giant" }, Spacing = 32 },
+	  Obstacles = { "Rock", "Log", "Tree", "IceBlock", "Giant" }, Spacing = 32 },
 	{ Name = "Volcano Ridge", Egg = "Lava Egg", EggModel = "Egg_Lava",      MinSpeed = 500,  EggColor = Color3.fromRGB(255,110,40),
 	  Odds = { Rare = 35, Epic = 35, Legendary = 22, Mythic = 8 },
-	  Obstacles = { "Rock", "Log", "Tree", "RockRow", "RollingBoulder", "Giant" }, Spacing = 28 },
+	  Obstacles = { "Rock", "Log", "Tree", "RollingBoulder", "Giant" }, Spacing = 28 },
 	{ Name = "Sky Peak",      Egg = "Celestial Egg", EggModel = "Egg_Celestial", MinSpeed = 1500, EggColor = Color3.fromRGB(255,240,160),
 	  Odds = { Epic = 40, Legendary = 35, Mythic = 22, Secret = 3 },
-	  Obstacles = { "Tree", "RockRow", "RollingBoulder", "Log", "Giant" }, Spacing = 24 },
+	  Obstacles = { "Tree", "RollingBoulder", "Log", "Giant" }, Spacing = 24 },
 }
 
 -- every obstacle kind the map builder knows; world lists may only use these
-Config.ObstacleKinds = { "Rock", "Log", "Tree", "RockRow", "RollingBoulder", "Giant", "Landmark" }
+Config.ObstacleKinds = { "Rock", "Log", "Tree", "RollingBoulder", "Giant", "Landmark", "IceBlock" }
 
 ---------------------------------------------------------------- MAP LAYOUT (used by the map builder and the server)
 -- One straight path: players walk up it and their eggs roll back down it. World k is the k-th stretch of ZoneLength.

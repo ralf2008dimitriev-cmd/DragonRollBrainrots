@@ -73,30 +73,13 @@ for _, g in ipairs(gates) do
 	check("gate passable on server", not g.CanCollide, g:GetFullName())
 end
 
--- obstacles: natural kinds only, and every rock row leaves room for a Large egg
+-- obstacles: natural kinds only, all on the path
 local allowed = {}
 for _, kind in ipairs(Config.ObstacleKinds) do allowed[kind] = true end
-local rows = {}
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	local kind = o:GetAttribute("Kind")
 	check("obstacle kind", allowed[kind], kind)
 	check("obstacle on path", math.abs(o.Position.X - M.TrackX) <= hw, o:GetFullName())
-	if kind == "RockRow" then
-		local row = o:GetAttribute("Row")
-		check("rock row id", row ~= nil, o:GetFullName())
-		rows[row or 0] = rows[row or 0] or {}
-		table.insert(rows[row or 0], o)
-	end
-end
-for row, rocks in pairs(rows) do
-	table.sort(rocks, function(a, b) return a.Position.X < b.Position.X end)
-	local edge, widest = M.TrackX - hw, 0
-	for _, r in ipairs(rocks) do
-		widest = math.max(widest, r.Position.X - r.Size.X / 2 - edge)
-		edge = math.max(edge, r.Position.X + r.Size.X / 2)
-	end
-	widest = math.max(widest, M.TrackX + hw - edge)
-	check("rock row gap", widest >= 16, ("row %s widest clear span %.1f"):format(tostring(row), widest))
 end
 
 -- cartoon look: smooth materials or classic studded Plastic, on the map and on the plots
@@ -200,22 +183,13 @@ for _, d in ipairs(map.Wall:GetChildren()) do
 end
 check("wall grass", grass > 0 and cliffs > 0, grass .. " grass slabs over " .. cliffs .. " cliffs")
 
--- obstacles look natural: rock rows are ragged bands of mixed stones, not a straight line of equal balls, and most
--- logs lie at an angle across the path (a Log collider is a cylinder along its own X axis)
-local rows, logs, angled = {}, 0, 0
+-- obstacles look natural: most logs lie at an angle across the path (a Log collider is a cylinder along its own X axis)
+local logs, angled = 0, 0
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
-	if o:GetAttribute("Kind") == "RockRow" then
-		local r = rows[o:GetAttribute("Row") or 0] or { zmin = math.huge, zmax = -math.huge, smin = math.huge, smax = -math.huge }
-		r.zmin = math.min(r.zmin, o.Position.Z); r.zmax = math.max(r.zmax, o.Position.Z)
-		r.smin = math.min(r.smin, o.Size.X); r.smax = math.max(r.smax, o.Size.X)
-		rows[o:GetAttribute("Row") or 0] = r
-	elseif o:GetAttribute("Kind") == "Log" then
+	if o:GetAttribute("Kind") == "Log" then
 		logs += 1
 		if math.abs(o.CFrame.RightVector:Dot(Vector3.xAxis)) < math.cos(math.rad(8)) then angled += 1 end
 	end
-end
-for id, r in pairs(rows) do
-	check("rock rows ragged", r.zmax - r.zmin >= 2.5 and r.smax - r.smin >= 1.5, ("row %s: z spread %.1f, sizes %.1f-%.1f"):format(tostring(id), r.zmax - r.zmin, r.smin, r.smax))
 end
 check("logs at angles", logs == 0 or angled >= logs * 0.6, ("%d of %d logs angled"):format(angled, logs))
 
@@ -386,7 +360,7 @@ local function footprint(cf, size) -- width x depth in the object's own frame (a
 end
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	local kind = o:GetAttribute("Kind")
-	if o.Transparency == 1 and (kind == "Rock" or kind == "RockRow" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant" or kind == "Landmark") then
+	if o.Transparency == 1 and (kind == "Rock" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant" or kind == "Landmark") then
 		local best, nearest = nil, math.huge -- the look whose middle is nearest the collider's (not a pebble beside it)
 		for _, m in ipairs(map:GetDescendants()) do
 			if m:IsA("Model") and table.find(VOXEL, m.Name) then
@@ -694,6 +668,57 @@ for k = 1, NW do
 	local w = Config.Themes[k].Wall
 	local name = w and FEATURE[w.Feature]
 	check("wall feature", name ~= nil and (feat[k .. name] or 0) >= 20, ("area %d: %s x%d"):format(k, tostring(name), name and feat[k .. name] or 0))
+end
+
+-- obstacles stand in even rows: each zone's rows are exactly its Spacing apart, and a row holds two obstacles at
+-- least a lane apart, or one that sweeps the whole width (a rolling boulder, or sliding ice) alone; across the map
+-- the five lanes get even shares; no rock rows anywhere; the snow area has sliding ice, and only it does
+local SWEEP = { RollingBoulder = true, IceBlock = true }
+local LANE_W = (2 * hw - 16) / 5
+local rowsAt, lanes, ice = {}, { 0, 0, 0, 0, 0 }, {}
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	local kind, id = o:GetAttribute("Kind"), o:GetAttribute("Row")
+	check("no rock rows", kind ~= "RockRow", o:GetFullName())
+	check("obstacle in a row", id ~= nil and o:GetAttribute("RowZ") ~= nil, o:GetFullName())
+	if id then
+		rowsAt[id] = rowsAt[id] or { z = o:GetAttribute("RowZ"), items = {} }
+		table.insert(rowsAt[id].items, o)
+	end
+	if kind == "IceBlock" then
+		local k = Util.WorldAt(o.Position)
+		ice[k] = (ice[k] or 0) + 1
+		check("ice slides", CS:HasTag(o, "Slider") and o:GetAttribute("Moving") == true and o:GetAttribute("Glide") == true, o:GetFullName())
+	elseif not SWEEP[kind] then
+		local lane = math.clamp(math.floor((o.Position.X - (M.TrackX - hw + 8)) / LANE_W) + 1, 1, 5)
+		lanes[lane] += 1
+	end
+end
+local byZone = {}
+for id, r in pairs(rowsAt) do
+	local n = #r.items
+	if SWEEP[r.items[1]:GetAttribute("Kind")] then
+		check("sweeper alone", n == 1, ("row %d: %d"):format(id, n))
+	else
+		check("two per row", n == 2, ("row %d: %d obstacles"):format(id, n))
+		if n == 2 then check("a lane apart", math.abs(r.items[1].Position.X - r.items[2].Position.X) >= LANE_W, ("row %d"):format(id)) end
+	end
+	local k = Util.WorldAt(Vector3.new(0, 0, r.z))
+	byZone[k] = byZone[k] or {}
+	table.insert(byZone[k], r.z)
+end
+for k = 1, NW do
+	local zs = byZone[k] or {}
+	table.sort(zs)
+	check("rows per area", #zs >= 4, ("area %d: %d rows"):format(k, #zs))
+	for i = 2, #zs do
+		check("rows evenly spaced", math.abs(zs[i] - zs[i - 1] - Config.Worlds[k].Spacing) < 0.5, ("area %d: %.1f apart"):format(k, zs[i] - zs[i - 1]))
+	end
+end
+local mean = (lanes[1] + lanes[2] + lanes[3] + lanes[4] + lanes[5]) / 5
+for i, n in ipairs(lanes) do check("lanes evenly used", n >= mean * 0.6 and n <= mean * 1.4, ("lane %d: %d (mean %.1f)"):format(i, n, mean)) end
+for k = 1, NW do
+	local snow = Config.Themes[k].Particles == "Snow"
+	check("sliding ice in the snow area", (ice[k] or 0) >= (snow and 2 or 0) and (snow or (ice[k] or 0) == 0), ("area %d: %d ice blocks"):format(k, ice[k] or 0))
 end
 
 -- an egg rolling down against either cliff still hatches: wherever a ball of any size fits beside the finish, the

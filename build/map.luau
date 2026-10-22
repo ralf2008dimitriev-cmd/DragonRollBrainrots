@@ -471,20 +471,22 @@ local function pebbles(ground, reach, k)
 			drng:NextNumber(0.35, 0.75), obstacles, { Cap = Config.Themes[k].Grass })
 	end
 end
-function builders.Rock(z, k)
+function builders.Rock(z, k, x)
 	local s = rng:NextNumber(4, 9)
-	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z)
+	local ground = Util.TrackFrame(x or M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z)
 	local p = stone("Rock", s, ground * CFrame.new(0, s * 0.3, 0))
 	obstacleTags(p, "Rock")
 	dressRock(p, ground, s, k)
 	pebbles(ground, s * 0.6 + 1, k)
+	return p
 end
 -- a fallen log lying at an angle across part of the path
-function builders.Log(z)
+function builders.Log(z, k, x)
 	local len = 36
 	local yaw = rad(rng:NextNumber(12, 32)) * (rng:NextNumber() < 0.5 and -1 or 1)
 	local reach = math.cos(yaw) * len / 2 + 2
-	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + reach, hw - reach), z) * A(0, yaw, 0)
+	local cx = x and math.clamp(x, M.TrackX - hw + reach, M.TrackX + hw - reach) or M.TrackX + rng:NextNumber(-hw + reach, hw - reach)
+	local ground = Util.TrackFrame(cx, z) * A(0, yaw, 0)
 	local p = part({ Name = "Log", Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, 3.4, 3.4), CFrame = ground * CFrame.new(0, 1.7, 0),
 		Color = C(150, 95, 55), Parent = obstacles })
 	obstacleTags(p, "Log")
@@ -494,11 +496,12 @@ function builders.Log(z)
 		local _, size = look:GetBoundingBox()
 		placeProp(look, ground, len / size.X, obstacles)
 	end
+	return p
 end
 -- only the trunk is an obstacle; the canopy is decoration (no collide/touch/query) tinted like the world's grass
-function builders.Tree(z, k)
+function builders.Tree(z, k, x)
 	local s = rng:NextNumber(0.85, 1.3) -- trees of different sizes
-	local base = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + 4, hw - 4), z).Position
+	local base = Util.TrackFrame(x or M.TrackX + rng:NextNumber(-hw + 4, hw - 4), z).Position
 	local trunk = part({ Name = "TreeTrunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(10 * s, 3 * s, 3 * s),
 		CFrame = CFrame.new(base + Vector3.new(0, 5 * s, 0)) * A(0, 0, rad(90)), Color = C(130, 85, 50), Parent = obstacles })
 	obstacleTags(trunk, "Tree")
@@ -506,7 +509,7 @@ function builders.Tree(z, k)
 	if model then
 		trunk.Transparency = 1
 		placeProp(model, CFrame.new(base) * A(0, drng:NextNumber(0, math.pi * 2), 0), s, obstacles)
-		return
+		return trunk
 	end
 	local leaf = Config.Themes[k].Grass:Lerp(C(0, 0, 0), 0.15)
 	for i, off in ipairs({ Vector3.new(0, 11.5, 0), Vector3.new(2.4, 9.8, 1), Vector3.new(-2.2, 10, -1.2) }) do
@@ -514,30 +517,13 @@ function builders.Tree(z, k)
 			Color = leaf, CanCollide = false, CastShadow = false, Parent = obstacles })
 		ball.CanTouch = false; ball.CanQuery = false
 	end
-end
--- a ragged band of mixed stones across the path with one gap: no stone (<= 7 across) within 12 studs of the gap
--- centre leaves >= 17 studs clear
-local rowId = 0
-function builders.RockRow(z, k)
-	rowId += 1
-	local gapCenter = rng:NextNumber(-hw + 12, hw - 12)
-	local x = -hw + 2
-	while x < hw - 2 do
-		local s = rng:NextNumber(3.5, 7)
-		if math.abs(x - gapCenter) >= 12 then
-			local ground = Util.TrackFrame(M.TrackX + x, z + rng:NextNumber(-2.5, 2.5))
-			local p = stone("RowRock", s, ground * CFrame.new(0, s * 0.3, 0))
-			obstacleTags(p, "RockRow")
-			p:SetAttribute("Row", rowId)
-			dressRock(p, ground, s, k)
-		end
-		x += rng:NextNumber(4.5, 7)
-	end
+	return trunk
 end
 -- a giant obstacle in the area's own theme (Config.Themes[k].Giant): a big collider ball half sunk into the path
-function builders.Giant(z, k)
+function builders.Giant(z, k, x)
 	local s = rng:NextNumber(14, 18)
-	local ground = Util.TrackFrame(M.TrackX + rng:NextNumber(-hw + s / 2 + 4, hw - s / 2 - 4), z)
+	local lim = hw - s / 2 - 4
+	local ground = Util.TrackFrame(M.TrackX + math.clamp(x and x - M.TrackX or rng:NextNumber(-lim, lim), -lim, lim), z)
 	local p = stone("Giant", s, ground * CFrame.new(0, s * 0.3, 0))
 	obstacleTags(p, "Giant")
 	local look = prop(Config.Themes[k].Giant)
@@ -545,16 +531,18 @@ function builders.Giant(z, k)
 		p.Transparency = 1
 		placeProp(look, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles)
 	end
+	return p
 end
 -- a big piece of the area's scenery standing on the path (Config.Themes[k].Landmarks, taking turns), 14-20 studs
 -- across and upright, sunk into the slope; a solid block 92% of its footprint and as tall as it is takes the hits
 local landmarkCount = {}
-function builders.Landmark(z, k)
+function builders.Landmark(z, k, at)
 	local set = Config.Themes[k].Landmarks
 	landmarkCount[k] = (landmarkCount[k] or 0) + 1
 	local name = set[(landmarkCount[k] - 1) % #set + 1]
 	local s = rng:NextNumber(14, 20)
-	local x = M.TrackX + rng:NextNumber(-hw + s / 2 + 4, hw - s / 2 - 4)
+	local lim = hw - s / 2 - 4
+	local x = M.TrackX + math.clamp(at and at - M.TrackX or rng:NextNumber(-lim, lim), -lim, lim)
 	local foot = CFrame.new(Util.TrackFrame(x, z).Position - Vector3.new(0, s / 2 * math.tan(Util.TrackAngle), 0)) * A(0, rng:NextNumber(0, math.pi * 2), 0)
 	local t = prop(name)
 	local p
@@ -567,6 +555,7 @@ function builders.Landmark(z, k)
 	end
 	obstacleTags(p, "Landmark")
 	p:SetAttribute("Look", name)
+	return p
 end
 function builders.RollingBoulder(z)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 4.5, 0)
@@ -587,24 +576,62 @@ function builders.RollingBoulder(z)
 			end
 		end
 	end
+	return p
+end
+-- a big block of ice gliding back and forth across the whole path (moved by Obstacles.lua like a boulder, but it
+-- glides instead of rolling), with a cap of snow riding on it
+function builders.IceBlock(z)
+	local s = rng:NextNumber(9, 12)
+	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, s / 2, 0)
+	local p = part({ Name = "IceBlock", Size = Vector3.one * s, CFrame = cf, Color = C(165, 220, 255), Material = Enum.Material.Glass,
+		Transparency = 0.15, Parent = obstacles })
+	p:SetAttribute("BaseCF", cf); p:SetAttribute("Range", hw - s / 2 - 2); p:SetAttribute("Freq", rng:NextNumber(0.8, 1.4) * 25 / (hw - 5))
+	p:SetAttribute("Phase", rng:NextNumber(0, 6.28)); p:SetAttribute("Glide", true)
+	CS:AddTag(p, "Slider")
+	obstacleTags(p, "IceBlock", true)
+	local cap = part({ Name = "IceBlockSnow", Size = Vector3.new(s + 0.6, 1.4, s + 0.6), CFrame = cf * CFrame.new(0, s / 2 + 0.3, 0),
+		Color = C(250, 252, 255), Anchored = false, CanCollide = false, Massless = true, Parent = p })
+	cap.CanTouch = false; cap.CanQuery = false
+	local w = Instance.new("WeldConstraint"); w.Part0 = p; w.Part1 = cap; w.Parent = cap
+	return p
 end
 
--- each zone's own stretch, kept clear near its gates (and level 1's bottom, where eggs hatch)
-local count = {}
+-- each zone's own stretch, kept clear near its gates (and level 1's bottom, where eggs hatch), in rows exactly its
+-- Spacing apart. A row holds two obstacles in two of five lanes, at least a lane apart and taking turns, so the whole
+-- width gets even shares. In an area with a sweeper (a rolling boulder, or sliding ice) every third row is one, alone,
+-- since it sweeps the whole width. Every third obstacle is a landmark, and each area gets a giant past its middle.
+local LANES, SWEEP = 5, { RollingBoulder = true, IceBlock = true }
+local laneW = (2 * hw - 16) / LANES
+local count, rows = {}, 0
 for k, world in ipairs(Config.Worlds) do
+	local singles, sweeper = {}, nil
+	for _, kind in ipairs(world.Obstacles) do
+		if SWEEP[kind] then sweeper = kind elseif kind ~= "Giant" then table.insert(singles, kind) end -- one giant per area, below
+	end
+	local zoneRow = 0
 	local z = zoneStart(k + 1) + 15
 	local stop = zoneStart(k) - (k == 1 and 45 or 15)
 	count[k] = 0
 	local giant, middle, owed = false, (z + stop) / 2, 0
 	while z < stop do
-		local kind = world.Obstacles[rng:NextInteger(1, #world.Obstacles)]
-		if count[k] % 3 == 1 then owed += 1 end -- every third obstacle is a landmark (the next one, if a giant took its slot)
-		if not giant and z > middle and table.find(world.Obstacles, "Giant") then kind = "Giant" -- every area gets one
-		elseif owed > 0 then kind = "Landmark"; owed -= 1 end
-		if kind == "Giant" then giant = true end
-		builders[kind](z, k)
-		count[k] += 1
-		z += world.Spacing * rng:NextNumber(0.85, 1.15)
+		rows += 1; zoneRow += 1
+		local placed = {}
+		if sweeper and zoneRow % 3 == 0 then
+			placed[1] = builders[sweeper](z, k)
+			count[k] += 1
+		else
+			for i, lane in ipairs({ rows % LANES + 1, (rows + 2) % LANES + 1 }) do
+				local kind = singles[rng:NextInteger(1, #singles)]
+				if count[k] % 3 == 1 then owed += 1 end -- every third obstacle is a landmark (the next one, if a giant took its slot)
+				if not giant and z > middle and table.find(world.Obstacles, "Giant") then kind = "Giant"
+				elseif owed > 0 then kind = "Landmark"; owed -= 1 end
+				if kind == "Giant" then giant = true end
+				placed[i] = builders[kind](z, k, M.TrackX - hw + 8 + (lane - 0.5) * laneW + rng:NextNumber(-4, 4))
+				count[k] += 1
+			end
+		end
+		for _, p in ipairs(placed) do p:SetAttribute("Row", rows); p:SetAttribute("RowZ", z) end
+		z += world.Spacing
 	end
 end
 

@@ -11,7 +11,8 @@ function Obstacles.Start()
 		t += dt
 		for _, b in ipairs(CS:GetTagged("Slider")) do
 			local x = b:GetAttribute("Range") * math.sin(t * b:GetAttribute("Freq") + b:GetAttribute("Phase"))
-			b.CFrame = b:GetAttribute("BaseCF") * CFrame.new(x, 0, 0) * CFrame.Angles(0, 0, -x / (b.Size.X / 2))
+			-- a boulder rolls as it goes; a Glide obstacle (sliding ice) keeps its face
+			b.CFrame = b:GetAttribute("BaseCF") * CFrame.new(x, 0, 0) * CFrame.Angles(0, 0, b:GetAttribute("Glide") and 0 or -x / (b.Size.X / 2))
 		end
 	end)
 end
