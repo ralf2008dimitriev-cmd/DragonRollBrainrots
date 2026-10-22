@@ -164,7 +164,7 @@ end
 UI.StateChanged.Event:Connect(refreshShop)
 
 ---------------------------------------------------------------- settings
-local _, setBody = UI.Panel("Settings", "⚙️ Settings", UDim2.fromOffset(460, 300))
+local _, setBody = UI.Panel("Settings", "⚙️ Settings", UDim2.fromOffset(460, 370))
 UI.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = setBody })
 local function toggle(order, key, text)
 	local row = UI.Round(UI.new("Frame", { BackgroundColor3 = C.PanelLight, Size = UDim2.new(1, 0, 0, 54), LayoutOrder = order, Parent = setBody }), 10)
@@ -182,6 +182,7 @@ end
 toggle(1, "CameraShake", "📳 Camera Shake")
 toggle(2, "Sounds", "🔊 Sound Effects")
 toggle(3, "Animations", "🐉 Brainrot Animations")
+toggle(4, "Detail", "✨ High Detail")
 
 ---------------------------------------------------------------- mutation machine
 local machine, mBody = UI.Panel("Machine", "🧬 Mutation Machine", UDim2.fromOffset(820, 500))
@@ -329,7 +330,7 @@ end, false, Enum.KeyCode.I, Enum.KeyCode.ButtonY)
 CAS:BindAction("OpenShop", function(_, state)
 	if state == Enum.UserInputState.Begin then UI.Open("Shop") end
 	return Enum.ContextActionResult.Pass
-end, false, Enum.KeyCode.P, Enum.KeyCode.ButtonX)
+end, false, Enum.KeyCode.P) -- not on a gamepad's X: that's the button for "Grab & Roll" and the other prompts
 CAS:BindAction("ClosePanels", function(_, state)
 	if state == Enum.UserInputState.Begin then UI.Close() end
 	return Enum.ContextActionResult.Pass

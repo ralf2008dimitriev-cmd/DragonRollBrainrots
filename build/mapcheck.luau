@@ -781,6 +781,21 @@ for k = 1, NW do
 	check("a cascade down each wall", f.left == 1 and f.right == 1, ("area %d: %d left, %d right"):format(k, f.left, f.right))
 end
 
+-- every platform: a visual-only mesh (nothing collides with, touches or rays it) keeps just a box for collision, and
+-- the dressing (signs, decorations, particles holders, wall design) casts no shadows
+for _, root in ipairs({ map, workspace:FindFirstChild("Plots") }) do
+	for _, d in ipairs(root and root:GetDescendants() or {}) do
+		if d:IsA("MeshPart") and not d.CanCollide and not d.CanTouch and not d.CanQuery then
+			check("visual meshes use box collision", d.CollisionFidelity == Enum.CollisionFidelity.Box, d:GetFullName())
+		end
+	end
+end
+for _, folder in ipairs({ map:FindFirstChild("Stadium"), map:FindFirstChild("WallDesign") }) do
+	for _, d in ipairs(folder and folder:GetDescendants() or {}) do
+		if d:IsA("BasePart") then check("decorations cast no shadow", not d.CastShadow, d:GetFullName()) end
+	end
+end
+
 -- an egg rolling down against either cliff still hatches: wherever a ball of any size fits beside the finish, the
 -- finish line (Util.AtFinish) counts it
 do

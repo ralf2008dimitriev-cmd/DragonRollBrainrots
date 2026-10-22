@@ -1249,6 +1249,17 @@ local function studify(root)
 	end
 	return surfaced, textured
 end
+-- every platform: a visual-only mesh keeps just a box for collision (less memory and loading everywhere), and the
+-- dressing casts no shadows (fewer shadow casters where shadows draw)
+for _, root in ipairs({ map, plots }) do
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("MeshPart") and not d.CanCollide and not d.CanTouch and not d.CanQuery then d.CollisionFidelity = Enum.CollisionFidelity.Box end
+	end
+end
+for _, f in ipairs({ stadium, design }) do
+	for _, d in ipairs(f:GetDescendants()) do if d:IsA("BasePart") then d.CastShadow = false end end
+end
+
 local studParts, studTex = studify(map)
 local sp2, st2 = studify(plots)
 studParts += sp2; studTex += st2

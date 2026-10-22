@@ -144,6 +144,15 @@ function Util.AtFinish(pos)
 	return pos.Z >= M.FinishZ and math.abs(pos.X - M.TrackX) < CANYON_HALF
 end
 
+-- How big the UI draws on a w x h screen (the space left inside Roblox's top bar and the notch). A PC keeps the
+-- 1280x720 reference (0.55-1.25); a touch screen gets bigger buttons, up to 0.9, as long as the biggest panel
+-- (820 x 500 plus margins) still fits.
+function Util.UIScale(w, h, touch)
+	local s = math.clamp(math.min(w / 1280, h / 720), 0.55, 1.25)
+	if touch then s = math.max(s, math.min(w / 840, h / 520, 0.9)) end
+	return s
+end
+
 -- The falls' animation (Falls.client.lua). A streak slides down its fall from Top over Length studs at Speed studs/s,
 -- Phase studs into its run, and wraps back to the top.
 function Util.StreakCFrame(top, length, speed, phase, t)

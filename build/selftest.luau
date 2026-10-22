@@ -112,6 +112,19 @@ do
 	assert(s0 == 2 and f0 == 0 and math.abs(s1 - 8) < 1e-6 and math.abs(f1 - 0.5) < 1e-6 and s2 < 2.2, "ripple grows, fades and starts over")
 end
 
+-- the UI's scale on a w x h screen (what's left inside Roblox's top bar and the notch): a PC keeps the 1280x720
+-- reference (0.55-1.25); a touch screen gets bigger buttons while the biggest panel (820 x 500 plus margins) still fits
+assert(type(Util.UIScale) == "function", "Util.UIScale missing")
+do
+	assert(math.abs(Util.UIScale(1280, 720, false) - 1) < 1e-6, "PC at the reference size")
+	assert(math.abs(Util.UIScale(1920, 1080, false) - 1.25) < 1e-6, "big screens capped")
+	assert(math.abs(Util.UIScale(844, 332, false) - 0.55) < 1e-6, "a small screen without touch keeps the floor")
+	local phone = Util.UIScale(844, 332, true)
+	assert(phone > 0.6 and 840 * phone <= 844 and 520 * phone <= 332, "phone: bigger than the floor and the biggest panel fits")
+	local tablet = Util.UIScale(1180, 770, true)
+	assert(tablet >= 0.9 and 520 * tablet <= 770, "tablet")
+end
+
 -- the finish line counts right across the canyon: an egg hugging either cliff still hatches, one short of it doesn't
 assert(type(Util.AtFinish) == "function", "Util.AtFinish missing")
 do

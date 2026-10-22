@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
 local Net = require(RS:WaitForChild("Net"))
+local Util = require(RS:WaitForChild("Util"))
 
 local player = Players.LocalPlayer
 local UI = {}
@@ -25,19 +26,22 @@ UI.Rainbow = ColorSequence.new({
 
 UI.State = { Money = 0, Speed = 0, Brainrots = {}, Treadmills = {}, Slots = Config.Slots.Start, Floors = 1, Pity = 0, Income = 0 }
 UI.StateChanged = Instance.new("BindableEvent")
-UI.Settings = { CameraShake = true, Sounds = true, Animations = true }
+-- Detail: phones and tablets (touch, no keyboard) start on low detail (Detail.client.lua, Falls.client.lua)
+UI.Settings = { CameraShake = true, Sounds = true, Animations = true,
+	Detail = not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) }
 UI.SettingsChanged = Instance.new("BindableEvent")
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "GameUI"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Name = "GameUI"; gui.ResetOnSpawn = false; gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- clear of Roblox's top-bar buttons and the phone's notch
 gui.Parent = player:WaitForChild("PlayerGui")
 UI.Gui = gui
 local scale = Instance.new("UIScale"); scale.Parent = gui
 local function rescale()
-	local vp = workspace.CurrentCamera.ViewportSize
-	scale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.55, 1.25)
+	local size = gui.AbsoluteSize -- the space left inside the safe insets
+	scale.Scale = Util.UIScale(size.X, size.Y, UserInputService.TouchEnabled)
 end
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 rescale()
 
 function UI.new(class, props, children)
