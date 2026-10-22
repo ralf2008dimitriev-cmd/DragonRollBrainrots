@@ -756,6 +756,23 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 		check("fall lands in its pool", gap and gap <= pool.Size.Y / 2 and pool.Size.Y >= 14, d:GetFullName() .. (" in area %d: %s"):format(k, tostring(gap)))
 		check("pool has a rim", rim >= 8, d:GetFullName() .. (" in area %d: %d rim stones"):format(k, rim))
 		check("fall flows", flow == (d:GetAttribute("Style") ~= "Frozen"), d:GetFullName() .. (" in area %d"):format(k))
+		-- connected: one straight sheet from the cliff's top right down into the pool; and animated: streaks that slide
+		-- down it and ripples that spread over the pool (tags Falls.client.lua moves, with their settings)
+		local sheets, streaks, ripples = 0, 0, 0
+		for _, q in ipairs(d:GetDescendants()) do
+			if q.Name == "CascadeSheet" then sheets += 1 end
+			if CS:HasTag(q, "FallStreak") and typeof(q:GetAttribute("Top")) == "CFrame" and q:GetAttribute("Length") and q:GetAttribute("Speed") and q:GetAttribute("Phase") then
+				streaks += 1
+			end
+			if CS:HasTag(q, "PoolRipple") and q:GetAttribute("MaxSize") and q:GetAttribute("Period") and q:GetAttribute("BaseTransparency") then ripples += 1 end
+		end
+		check("fall is one sheet", sheets == 1, d:GetFullName() .. (" in area %d: %d sheets"):format(k, sheets))
+		if low and pool then
+			local bottom, topY = low.Position.Y - low.Size.Y / 2, low.Position.Y + low.Size.Y / 2
+			check("fall connected to its pool", bottom <= pool.Position.Y + 0.6 and bottom >= pool.Position.Y - 2 and gap <= pool.Size.Y / 2 - 1 and topY >= g + 69,
+				d:GetFullName() .. (" in area %d: bottom %.1f, pool %.1f, top %.1f over ground %.1f"):format(k, bottom, pool.Position.Y, topY, g))
+		end
+		check("fall animated", streaks >= 4 and ripples >= 2, d:GetFullName() .. (" in area %d: %d streaks, %d ripples"):format(k, streaks, ripples))
 	end
 end
 for k = 0, NW do check("wall ledges", (ledges[k] or 0) >= 6, ("area %d: %d ledges"):format(k, ledges[k] or 0)) end

@@ -97,6 +97,21 @@ do
 	assert(Util.Tiredness(at(4, 50), 200) > 0 and Util.Tiredness(at(4, 50), 200) < 1, "partly tired on the way")
 end
 
+-- the falls' animation: a streak slides down its fall from Top over Length at Speed and wraps to the top; a pool
+-- ripple grows from MinSize to MaxSize over Period while it fades out (Falls.client.lua drives both)
+assert(type(Util.StreakCFrame) == "function" and type(Util.Ripple) == "function", "Util.StreakCFrame / Util.Ripple missing")
+do
+	local top = CFrame.new(5, 80, -300)
+	assert((Util.StreakCFrame(top, 60, 20, 0, 0).Position - top.Position).Magnitude < 1e-3, "streak starts at the top")
+	assert((Util.StreakCFrame(top, 60, 20, 0, 1.5).Position - Vector3.new(5, 50, -300)).Magnitude < 1e-3, "streak halfway down")
+	assert((Util.StreakCFrame(top, 60, 20, 10, 0).Position - Vector3.new(5, 70, -300)).Magnitude < 1e-3, "phase moves it down")
+	assert(Util.StreakCFrame(top, 60, 20, 0, 3.01).Position.Y > 79, "wraps to the top")
+	local s0, f0 = Util.Ripple(2, 14, 2, 0, 0)
+	local s1, f1 = Util.Ripple(2, 14, 2, 0, 1)
+	local s2 = Util.Ripple(2, 14, 2, 0, 2.01)
+	assert(s0 == 2 and f0 == 0 and math.abs(s1 - 8) < 1e-6 and math.abs(f1 - 0.5) < 1e-6 and s2 < 2.2, "ripple grows, fades and starts over")
+end
+
 -- the finish line counts right across the canyon: an egg hugging either cliff still hatches, one short of it doesn't
 assert(type(Util.AtFinish) == "function", "Util.AtFinish missing")
 do

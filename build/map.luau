@@ -990,38 +990,59 @@ local CASCADE = {
 	Lava = { Material = Enum.Material.Neon, Crust = C(60, 30, 25), Particles = "Embers", Flow = C(255, 170, 60), Splash = "Crust" },
 	Light = { Material = Enum.Material.Neon, Transparency = 0.45, Particles = "Sparkles", Flow = C(255, 245, 200), Splash = "Orbs" },
 }
+local STREAK = { -- how each fall's streaks look and move, and how its pool ripples
+	Water = { Color = C(240, 250, 255), Transparency = 0.35, Speed = 22, Period = 2.4, Ripple = 0.3 },
+	Frozen = { Color = C(255, 255, 255), Transparency = 0.5, Neon = true, Speed = 3, Period = 6, Ripple = 0.6 },
+	Lava = { Color = C(255, 220, 90), Neon = true, Speed = 9, Period = 3.5, Ripple = 0.2 },
+	Light = { Color = C(255, 255, 235), Transparency = 0.3, Neon = true, Speed = 14, Period = 2, Ripple = 0.3 },
+}
 local function cascade(on, d, g, top, w)
-	local style = CASCADE[w.Cascade]
+	local style, motion = CASCADE[w.Cascade], STREAK[w.Cascade]
+	local q, inward = on.at(d), on.inward
+	-- the fall drops straight down from the cliff's lip: its sheet stands in front of the rock's outermost point and of
+	-- the grass overhang on top (~16.6 in from the wall's line), from just above the top into its pool
+	local depth = 16.8
+	for y = g + 2, top - 2, 6 do
+		local pos = on.rock(d, y)
+		if pos then depth = math.max(depth, Vector3.new(pos.X - q.X, 0, pos.Z - q.Y):Dot(inward) + 0.5) end
+	end
 	local m = Instance.new("Model"); m.Name = "Cascade"; m:SetAttribute("Style", w.Cascade); m.Parent = design
 	local width = wrng:NextNumber(8, 11)
+	local r = width / 2 + 3
+	local foot = Vector3.new(q.X, 0, q.Y) + inward * depth
+	local surface = Util.TrackY(foot.Z) + 0.4 -- the pool's surface; the sheet reaches 1.2 below it (the slope dips across its width)
+	local h = top + 0.6 - (surface - 1.2)
+	local mid = foot + Vector3.new(0, surface - 1.2 + h / 2, 0)
+	local face = CFrame.lookAt(mid, mid + inward)
 	local look = { Name = "CascadeSheet", Color = w.CascadeColor, Material = style.Material, Transparency = style.Transparency or 0, CastShadow = false, Parent = m }
-	local foot, n, first
-	for y = top - 1, g + 3.2, -6 do
-		local pos, nn = on.rock(d, y - 3.2)
-		if pos then
-			local cf = CFrame.lookAt(pos + nn * 0.6, pos + nn * 1.6)
-			local sheet = with(look, { Size = Vector3.new(width, 6.4, 0.6), CFrame = cf })
-			first = first or sheet
-			for _, side in ipairs(style.Crust and { -1, 1 } or {}) do
-				deco({ Name = "CascadeEdge", Size = Vector3.new(1.2, 6.4, 0.8), CFrame = cf * CFrame.new(side * (width / 2 + 0.3), 0, 0), Color = style.Crust,
-					CastShadow = false, Parent = m })
-			end
-			foot, n = pos, nn
-		end
+	local sheet = with(look, { Size = Vector3.new(width, h, 0.6), CFrame = face })
+	-- it pours over the lip: a short stream on the grass running to the drop
+	with(look, { Name = "CascadeSpout", Size = Vector3.new(width, 0.4, 6), CFrame = face * CFrame.new(0, h / 2 + 0.4, 3) })
+	for _, side in ipairs(style.Crust and { -1, 1 } or {}) do
+		deco({ Name = "CascadeEdge", Size = Vector3.new(1.2, h, 0.8), CFrame = face * CFrame.new(side * (width / 2 + 0.3), 0, 0), Color = style.Crust,
+			CastShadow = false, Parent = m })
 	end
-	if not foot then m:Destroy() return end
-	-- drops streaming down from the top into the pool (a frozen fall stands still)
+	-- drops streaming down it (a frozen fall stands still)
 	if style.Flow then
 		local e = Instance.new("ParticleEmitter")
 		e.Name = "Flow"; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"; e.LightInfluence = 0
 		e.LightEmission = w.Cascade == "Water" and 0.3 or 1; e.Color = ColorSequence.new(style.Flow); e.Size = NumberSequence.new(0.6, 0.3)
 		e.Rate = 25; e.Speed = NumberRange.new(6, 9); e.Acceleration = Vector3.new(0, -14, 0); e.Lifetime = NumberRange.new(2.4, 2.9)
-		e.EmissionDirection = Enum.NormalId.Bottom; e.SpreadAngle = Vector2.new(4, 4); e.Parent = first
+		e.EmissionDirection = Enum.NormalId.Bottom; e.SpreadAngle = Vector2.new(4, 4); e.Parent = sheet
 	end
-	-- the pool it lands in: a disc of the fall's own stuff whose back edge runs under the rock, ringed with stones,
-	-- with a splash where the fall meets it
-	local r = width / 2 + 3
-	local base = Util.TrackFrame(foot.X + n.X * (r - 1.5), foot.Z)
+	-- streaks sliding down its face and wrapping to the top (Falls.client.lua moves them): flowing water, lava or light,
+	-- or slow glints on ice
+	for i = 1, 6 do
+		local len = wrng:NextNumber(6, 9)
+		local topCF = face * CFrame.new(-width / 2 + (i - 0.5) * width / 6, h / 2 - len / 2, -0.45)
+		local travel, phase = h - len, wrng:NextNumber(0, h - len)
+		deco({ Name = "FallStreak", Size = Vector3.new(wrng:NextNumber(0.5, 0.9), len, 0.2), CFrame = Util.StreakCFrame(topCF, travel, motion.Speed, phase, 0),
+			Color = motion.Color, Material = motion.Neon and Enum.Material.Neon or nil, Transparency = motion.Transparency or 0, CastShadow = false,
+			Parent = m, Tags = { "FallStreak" }, Attrs = { Top = topCF, Length = travel, Speed = motion.Speed, Phase = phase } })
+	end
+	-- the pool it lands in: a disc of its own stuff, centred so the fall comes down 2 studs inside its back edge,
+	-- ringed with stones, with a splash where the fall meets it and rings rippling out over it
+	local base = Util.TrackFrame(foot.X + inward.X * (r - 2), foot.Z + inward.Z * (r - 2))
 	local pool = with(look, { Name = "CascadePool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, r * 2, r * 2),
 		CFrame = base * CFrame.new(0, 0.2, 0) * A(0, 0, rad(90)), Transparency = math.min(style.Transparency or 0, 0.1),
 		Color = (w.Cascade == "Water" or w.Cascade == "Frozen") and w.CascadeColor:Lerp(C(30, 90, 200), 0.4) or w.CascadeColor })
@@ -1031,9 +1052,14 @@ local function cascade(on, d, g, top, w)
 			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, wrng:NextNumber(0, math.pi * 2), 0),
 			Color = w.Bands[2], CastShadow = false, Parent = m })
 	end
-	local splash = Vector3.new(foot.X + n.X * 1.5, Util.TrackY(foot.Z) + 0.4, foot.Z)
+	for i = 0, 1 do
+		deco({ Name = "PoolRipple", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, 2, 2), CFrame = base * CFrame.new(0, 0.43, 0) * A(0, 0, rad(90)),
+			Color = motion.Color, Material = motion.Neon and Enum.Material.Neon or nil, Transparency = motion.Ripple, CastShadow = false, Parent = m,
+			Tags = { "PoolRipple" }, Attrs = { MinSize = 2, MaxSize = r * 2 - 1.5, Period = motion.Period, Phase = i * motion.Period / 2, BaseTransparency = motion.Ripple } })
+	end
+	local splash = Vector3.new(foot.X, surface, foot.Z)
 	for _ = 1, 5 do
-		local at = splash + Vector3.new(n.X * wrng:NextNumber(0, 3), 0, wrng:NextNumber(-width / 3, width / 3))
+		local at = splash + inward * wrng:NextNumber(0, 2.5) + face.RightVector * wrng:NextNumber(-width / 3, width / 3)
 		if style.Splash == "Foam" then
 			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1.4, 2.4), CFrame = CFrame.new(at), Color = C(245, 252, 255), CastShadow = false, Parent = m })
 		elseif style.Splash == "Ice" then
@@ -1063,7 +1089,8 @@ for i, a in ipairs(WALL_LOOP) do
 	local b = WALL_LOOP[i % #WALL_LOOP + 1]
 	local len = (b - a).Magnitude
 	local inward = Vector3.new((b - a).Unit.Y, 0, -(b - a).Unit.X)
-	local on = {}
+	local on = { inward = inward }
+	function on.at(d) return a:Lerp(b, math.clamp(d, 0, len) / len) end -- the wall's line at distance d (x, z)
 	-- the rock face at distance d along this stretch of wall, height y (nil where a ray finds no cliff)
 	function on.rock(d, y)
 		local q = a:Lerp(b, math.clamp(d, 0, len) / len)

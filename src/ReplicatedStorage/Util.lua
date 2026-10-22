@@ -144,6 +144,18 @@ function Util.AtFinish(pos)
 	return pos.Z >= M.FinishZ and math.abs(pos.X - M.TrackX) < CANYON_HALF
 end
 
+-- The falls' animation (Falls.client.lua). A streak slides down its fall from Top over Length studs at Speed studs/s,
+-- Phase studs into its run, and wraps back to the top.
+function Util.StreakCFrame(top, length, speed, phase, t)
+	return top * CFrame.new(0, -((phase + t * speed) % length), 0)
+end
+-- A pool ripple grows from minSize to maxSize across period seconds (phase seconds into its cycle) while it fades out:
+-- returns its size and how far it has faded (0 = fresh, 1 = gone).
+function Util.Ripple(minSize, maxSize, period, phase, t)
+	local f = ((t + phase) % period) / period
+	return minSize + (maxSize - minSize) * f, f
+end
+
 -- How worn out you get walking up toward the first area you lack the Speed for: 0 = fresh, 1 = too tired to go on.
 -- It builds over the last TIRED_FROM studs before that area's gate, is full from TIRED_FULL studs out to just past
 -- it, and lets go 10 studs past (someone who flew over isn't stuck crawling). Also returns that area's index.
