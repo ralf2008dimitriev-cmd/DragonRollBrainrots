@@ -128,7 +128,7 @@ part({ Name = "TopCap", Size = Vector3.new(CANYON_W, 14, 2), CFrame = Util.Track
 	Color = Config.Themes[NW].Soil, Parent = path, Tags = { "TrackWall" } })
 
 ---------------------------------------------------------------- LEVEL DRESSING (visual only)
--- Each zone gets an arch with its LEVEL banner, an egg-odds sign, a dirt stripe up the middle, props and particles.
+-- Each zone gets its LEVEL sign hung across the canyon, an egg-odds board, props, decorations and particles.
 -- Every part here has CanCollide, CanTouch and CanQuery off, so walking and egg physics never notice it.
 local stadium = folder("Stadium")
 local PARTICLES = {
@@ -166,7 +166,7 @@ local function skyBeam(holder, from, to, color, width)
 end
 
 -- where the sky beams rise, just inside the canyon walls
-local archHalf = hw + 3.5
+local beamHalf = hw + 3.5
 
 -- Small line on top, big title below, in the theme's font and colours. Also used for the hub signs.
 local function bannerFace(panel, face, top, title, theme, pxPerStud)
@@ -190,9 +190,9 @@ local function bannerFace(panel, face, top, title, theme, pxPerStud)
 	text("Title", title, UDim2.fromScale(0.03, 0.34), UDim2.fromScale(0.94, 0.6), 7)
 end
 
--- LEVEL sign hung high over the arch from a beam across the canyon, its ends set into the cliffs, all in the area's
+-- LEVEL sign hung high over the path from a beam across the canyon, its ends set into the cliffs, all in the area's
 -- style (Config.Themes[k].Sign): a board with a trim, Rope or Chain hangers, a Block or Log beam and an Extra touch.
--- Its top line gives the Speed the area needs (the gates under the arches carry no text).
+-- Its top line gives the Speed the area needs (the gates carry no text).
 local function buildBanner(sf, k, world, theme, z, y1)
 	local st = theme.Sign
 	local y, beamY = y1 + 50, y1 + 66 -- the beam sits just under the wall tops (y1 + 71), with ~5 studs of hangers
@@ -264,7 +264,7 @@ local function buildBanner(sf, k, world, theme, z, y1)
 	bannerFace(panel, Enum.NormalId.Front, line, title, look)
 end
 
--- Egg-odds board standing on the left wall just past the arch, facing the path.
+-- Egg-odds board standing on the left wall just past the sign, facing the path.
 local function buildOdds(sf, world, theme, z)
 	local y = Util.TrackY(z) + 10
 	local board = deco({ Name = "OddsSign", Size = Vector3.new(0.6, 9, 13), CFrame = CFrame.new(M.TrackX - hw - 1, y + 4.5, z), Color = theme.Sign.Board,
@@ -352,7 +352,7 @@ local function buildProps(sf, theme, k, z, y1)
 			end
 		end
 	elseif theme.Props == "SkyBeams" then
-		for _, x in ipairs({ M.TrackX - archHalf, M.TrackX + archHalf }) do
+		for _, x in ipairs({ M.TrackX - beamHalf, M.TrackX + beamHalf }) do
 			local holder = deco({ Name = "SkyBeam", Size = Vector3.one, CFrame = CFrame.new(x, y1 + 1, z), Transparency = 1, Parent = sf })
 			skyBeam(holder, holder.Position, holder.Position + Vector3.new(x < M.TrackX and -45 or 45, 230, -30), theme.Beam, 6)
 		end
@@ -384,15 +384,18 @@ local function buildDecor(sf, theme, k)
 	local set = theme.Decor
 	if not set then return end
 	local zTop, zBottom = zoneStart(k + 1), zoneStart(k)
-	local function put(name, cf, s)
+	-- (a wall-top piece is marked OnWall and dropped onto the grass under it once the walls stand, see WALL & GROUND;
+	-- a floating one keeps its Lift above it)
+	local function put(name, cf, s, onWall)
 		local t = prop(name)
 		if not t then return end
-		if FLOATS[name] then cf += Vector3.new(0, drng:NextNumber(4, 12), 0) end
-		local m = placeProp(t, cf * A(0, drng:NextNumber(0, math.pi * 2), 0), s, sf)
+		local lift = FLOATS[name] and drng:NextNumber(4, 12) or 0
+		local m = placeProp(t, (cf + Vector3.new(0, lift, 0)) * A(0, drng:NextNumber(0, math.pi * 2), 0), s, sf)
 		m:SetAttribute("Decor", true)
+		if onWall then m:SetAttribute("OnWall", true); m:SetAttribute("Lift", lift) end
 	end
 	local z = zBottom - 12
-	while z > zTop + 12 do -- along the path's edges, against its low walls
+	while z > zTop + 12 do -- along the path's edges, at the foot of the cliffs
 		for _, side in ipairs({ -1, 1 }) do
 			if drng:NextNumber() < 0.75 then
 				put(set.Edge[drng:NextInteger(1, #set.Edge)], Util.TrackFrame(M.TrackX + side * (hw - drng:NextNumber(6, 9)), z), drng:NextNumber(1.6, 2.4))
@@ -403,14 +406,14 @@ local function buildDecor(sf, theme, k)
 	z = zBottom - 10
 	while z > zTop + 10 do -- up on the wall tops, on the inner half of the grass
 		for _, side in ipairs({ -1, 1 }) do
-			put(set.Top[drng:NextInteger(1, #set.Top)], CFrame.new(M.TrackX + side * drng:NextNumber(101, 107), wallTop(z), z), drng:NextNumber(2.2, 3.2))
+			put(set.Top[drng:NextInteger(1, #set.Top)], CFrame.new(M.TrackX + side * drng:NextNumber(101, 107), wallTop(z), z), drng:NextNumber(2.2, 3.2), true)
 		end
 		z -= 26 * drng:NextNumber(0.8, 1.2)
 	end
 	for i, name in ipairs(set.Big or {}) do -- landmarks, one per side
 		local bz = zBottom - (zBottom - zTop) * (0.3 + 0.4 * (i - 1)) + drng:NextNumber(-15, 15)
 		local side = i % 2 == 1 and -1 or 1
-		put(name, CFrame.new(M.TrackX + side * 104, wallTop(bz), bz), 1.8)
+		put(name, CFrame.new(M.TrackX + side * 104, wallTop(bz), bz), 1.8, true)
 	end
 end
 
@@ -886,6 +889,18 @@ part({ Name = "Ground", Size = Vector3.new(baseW, 2, baseD), CFrame = CFrame.new
 	Color = C(110, 210, 80), Parent = ground })
 part({ Name = "Ground", Size = Vector3.new(canyonW, 2, canyonD), CFrame = CFrame.new((L[4].X + L[7].X) / 2, -1.05, (L[4].Y + L[5].Y) / 2),
 	Color = C(110, 210, 80), Parent = ground })
+-- wall-top decorations onto the grass of the column right under them: each column's top is level, so the top steps
+-- up the slope where buildDecor placed them on a smooth one
+local wallOnly = RaycastParams.new()
+wallOnly.FilterType = Enum.RaycastFilterType.Include
+wallOnly.FilterDescendantsInstances = { wall }
+for _, m in ipairs(stadium:GetDescendants()) do
+	if m:IsA("Model") and m:GetAttribute("OnWall") then
+		local at = m:GetPivot()
+		local r = workspace:Raycast(Vector3.new(at.X, at.Y + 60, at.Z), Vector3.new(0, -120, 0), wallOnly)
+		if r then m:PivotTo(at + Vector3.new(0, r.Position.Y + m:GetAttribute("Lift") - at.Y, 0)) end
+	end
+end
 
 ---------------------------------------------------------------- WALL DESIGN (visual only)
 -- All along the wall loop each area's own feature is stuck onto the rock faces with rays (Config.Themes[k].Wall; the
@@ -1051,6 +1066,13 @@ local function cascade(on, d, g, top, w)
 		deco({ Name = "PoolRim", Size = Vector3.new(wrng:NextNumber(2.2, 3.2), wrng:NextNumber(1.2, 2), wrng:NextNumber(2.2, 3.2)),
 			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, wrng:NextNumber(0, math.pi * 2), 0),
 			Color = w.Bands[2], CastShadow = false, Parent = m })
+	end
+	-- the edge decorations its pool and rim landed on make way
+	for _, dm in ipairs(stadium:GetDescendants()) do
+		if dm:IsA("Model") and dm:GetAttribute("Decor") and not dm:GetAttribute("OnWall") then
+			local cf, size = dm:GetBoundingBox()
+			if Vector3.new(cf.X - base.X, 0, cf.Z - base.Z).Magnitude < r + 2 + math.max(size.X, size.Z) / 2 then dm:Destroy() end
+		end
 	end
 	for i = 0, 1 do
 		deco({ Name = "PoolRipple", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.06, 2, 2), CFrame = base * CFrame.new(0, 0.43, 0) * A(0, 0, rad(90)),
@@ -1220,8 +1242,8 @@ end
 
 ---------------------------------------------------------------- STUDS
 -- Classic studs on everything in Map and Plots: plain parts get stud surfaces on all six faces (Plastic), meshes a
--- stud Texture on top and, when taller than 4 studs, on their four sides (keeps the Texture count under 6,000). Glass, Neon, ForceField, invisible parts
--- and anything tagged NoStuds keep their look.
+-- stud Texture on top and, when taller than 4 studs, on their four sides (keeps the Texture count under 6,000).
+-- Glass, Neon, ForceField, invisible parts and anything tagged NoStuds keep their look.
 local SEE = { [Enum.Material.Glass] = true, [Enum.Material.ForceField] = true, [Enum.Material.Neon] = true }
 local FACES = { "TopSurface", "BottomSurface", "FrontSurface", "BackSurface", "LeftSurface", "RightSurface" }
 local function studify(root)

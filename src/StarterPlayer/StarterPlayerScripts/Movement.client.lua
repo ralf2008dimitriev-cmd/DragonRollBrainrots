@@ -63,13 +63,6 @@ local function refreshGates()
 		gate.CanCollide = not open
 		gate.Color = open and Color3.fromRGB(80, 255, 120) or Color3.fromRGB(255, 80, 80)
 		gate.Transparency = open and 0.85 or 0.2
-		for _, g in ipairs(gate:GetChildren()) do
-			local label = g:IsA("SurfaceGui") and g:FindFirstChild("Label")
-			if label then
-				local world = Config.Worlds[gate:GetAttribute("World")]
-				label.Text = open and ("✅ " .. world.Name .. " unlocked") or ("🔒 Need " .. need .. " Speed\n→ " .. world.Name)
-			end
-		end
 	end
 end
 player:GetAttributeChangedSignal("Speed"):Connect(refreshGates)

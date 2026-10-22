@@ -781,6 +781,33 @@ for k = 1, NW do
 	check("a cascade down each wall", f.left == 1 and f.right == 1, ("area %d: %d left, %d right"):format(k, f.left, f.right))
 end
 
+-- polish: no edge decoration stands in a fall's pool, and wall-top decorations stand on the grass right under them
+-- (each cliff column's top is level, so the top steps up the slope; clouds, stars and islands hover their Lift above)
+local wallRay = RaycastParams.new()
+wallRay.FilterType = Enum.RaycastFilterType.Include
+wallRay.FilterDescendantsInstances = { map.Wall }
+local pools, onWall = {}, 0
+for _, d in ipairs(design and design:GetDescendants() or {}) do if d.Name == "CascadePool" then table.insert(pools, d) end end
+for _, m in ipairs(map.Stadium:GetDescendants()) do
+	if m:IsA("Model") and m:GetAttribute("Decor") then
+		local p = m:GetPivot()
+		if m:GetAttribute("OnWall") then
+			onWall += 1
+			local r = workspace:Raycast(Vector3.new(p.X, p.Y + 60, p.Z), Vector3.new(0, -120, 0), wallRay)
+			local want = r and r.Position.Y + (m:GetAttribute("Lift") or 0)
+			check("wall-top decor on the grass", want and math.abs(p.Y - want) < 0.3, m:GetFullName() .. (" %.1f off"):format(want and p.Y - want or 999))
+		else
+			local cf, size = m:GetBoundingBox()
+			for _, pl in ipairs(pools) do
+				local d = Vector3.new(cf.X - pl.Position.X, 0, cf.Z - pl.Position.Z).Magnitude
+				check("no decor in a pool", d >= pl.Size.Y / 2 + 2 + math.max(size.X, size.Z) / 2,
+					m:GetFullName() .. (" at (%.0f, %.0f)"):format(cf.X, cf.Z))
+			end
+		end
+	end
+end
+check("wall-top decor", onWall >= 30, onWall .. " wall-top decorations marked OnWall")
+
 -- every platform: a visual-only mesh (nothing collides with, touches or rays it) keeps just a box for collision, and
 -- the dressing (signs, decorations, particles holders, wall design) casts no shadows
 for _, root in ipairs({ map, workspace:FindFirstChild("Plots") }) do
