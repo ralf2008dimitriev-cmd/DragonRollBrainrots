@@ -254,7 +254,7 @@ local function step()
 		local flat = Vector3.new(vel.X, 0, vel.Z)
 		if flat.Magnitude > 4 then s.ao.CFrame = CFrame.lookAt(Vector3.zero, flat) end
 
-		if pos.Z >= M.FinishZ and math.abs(pos.X - M.TrackX) < M.TrackWidth / 2 + 4 then
+		if Util.AtFinish(pos) then
 			finish(player, s)
 		elseif pos.Y < Util.TrackY(pos.Z) - 30 or math.abs(pos.X - M.TrackX) > M.TrackWidth then
 			shatter(player, s, "fell")

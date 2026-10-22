@@ -279,9 +279,10 @@ local function inside(x, z)
 	end
 	return hit
 end
-local wallFolder, groundFolder = map:FindFirstChild("Wall"), map:FindFirstChild("Ground")
+-- (the wall's own dressing sits on its rock, so a band on a corner chunk may poke past the line like the chunk does)
+local wallFolder, groundFolder, designFolder = map:FindFirstChild("Wall"), map:FindFirstChild("Ground"), map:FindFirstChild("WallDesign")
 for _, d in ipairs(workspace:GetDescendants()) do
-	if d:IsA("BasePart") and d ~= workspace.Terrain
+	if d:IsA("BasePart") and d ~= workspace.Terrain and not (designFolder and d:IsDescendantOf(designFolder))
 		and not (wallFolder and d:IsDescendantOf(wallFolder)) and not (groundFolder and d:IsDescendantOf(groundFolder)) then
 		check("inside wall", inside(d.Position.X, d.Position.Z), d:GetFullName())
 	end
@@ -372,6 +373,9 @@ local props = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Props")
 local VOXEL = { "Rock", "Rock_Meatball", "Rock_CoffeeCup", "Boulder", "Boulder_Pizza", "Log", "Log_Baguette",
 	"Tree_Grassy", "Tree_Forest", "Tree_Ice", "Tree_Lava", "Tree_Sky",
 	"Giant_Mushroom", "Giant_Stump", "Giant_Iceberg", "Giant_Volcano", "Giant_Cloud" }
+for k = 1, NW do
+	for _, n in ipairs(Config.Themes[k].Landmarks or {}) do if not table.find(VOXEL, n) then table.insert(VOXEL, n) end end
+end
 for _, n in ipairs(VOXEL) do
 	local m = props and props:FindFirstChild(n)
 	local mesh = m and m:FindFirstChildWhichIsA("MeshPart", true)
@@ -385,7 +389,7 @@ local function footprint(cf, size) -- width x depth in the object's own frame (a
 end
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	local kind = o:GetAttribute("Kind")
-	if o.Transparency == 1 and (kind == "Rock" or kind == "RockRow" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant") then
+	if o.Transparency == 1 and (kind == "Rock" or kind == "RockRow" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant" or kind == "Landmark") then
 		local best, nearest = nil, math.huge -- the look whose middle is nearest the collider's (not a pebble beside it)
 		for _, m in ipairs(map:GetDescendants()) do
 			if m:IsA("Model") and table.find(VOXEL, m.Name) then
@@ -621,6 +625,69 @@ for i, plot in ipairs(plotList) do
 	end
 	local sign = plot:FindFirstChild("UpgradeSign")
 	check("upgrade sign", sign and CS:HasTag(sign, "PlotUpgrade") and sign:FindFirstChildOfClass("ProximityPrompt") and sign:FindFirstChild("Label", true), plot.Name)
+end
+
+-- landmarks: every third obstacle is a big piece of its area's scenery (Config.Themes[k].Landmarks) on a solid
+-- collider the size of its look; at least two per area, all inside the path
+local marks = {}
+for k = 1, NW do
+	local set = Config.Themes[k].Landmarks
+	check("landmark set", type(set) == "table" and #set >= 2, "Config.Themes[" .. k .. "].Landmarks")
+	for _, n in ipairs(set or {}) do check("landmark prop", props and props:FindFirstChild(n) ~= nil, n) end
+end
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	if o:GetAttribute("Kind") == "Landmark" then
+		local k = Util.WorldAt(o.Position)
+		marks[k] = (marks[k] or 0) + 1
+		check("landmark is big", math.max(o.Size.X, o.Size.Z) >= 13, o:GetFullName())
+		check("landmark is solid", o.CanCollide and o.Anchored, o:GetFullName())
+		check("landmark inside the path", math.abs(o.Position.X - M.TrackX) + math.max(o.Size.X, o.Size.Z) / 2 <= hw, o:GetFullName())
+		check("landmark in its theme", table.find(Config.Themes[k].Landmarks or {}, o:GetAttribute("Look")) ~= nil,
+			o:GetFullName() .. " in area " .. k .. ": " .. tostring(o:GetAttribute("Look")))
+	end
+end
+for k = 1, NW do check("landmarks per area", (marks[k] or 0) >= 2, ("area %d: %d"):format(k, marks[k] or 0)) end
+
+-- wall design: rock strata on every cliff, and each area's own feature on its canyon walls (Config.Themes[k].Wall);
+-- all of it visual only, and in the canyon it hugs the cliffs instead of floating over the path
+local FEATURE = { Vines = "WallVine", Roots = "WallRoot", Crystals = "WallCrystal", Veins = "WallVein", Pillars = "WallPillar" }
+local design = map:FindFirstChild("WallDesign")
+check("wall design", design ~= nil, "Map/WallDesign missing")
+local strata, feat = {}, {}
+for _, d in ipairs(design and design:GetDescendants() or {}) do
+	if d:IsA("BasePart") then
+		check("wall design is visual", not d.CanCollide and not d.CanTouch and not d.CanQuery, d:GetFullName())
+		local canyon = d.Position.Z < -70
+		if canyon and d.Position.Z > Util.TopZ then
+			check("wall design hugs the cliffs", math.abs(d.Position.X - M.TrackX) >= hw - 6, d:GetFullName() .. (" at x %.1f"):format(d.Position.X))
+		end
+		local k = canyon and Util.WorldAt(d.Position) or 0
+		if d.Name == "Strata" then strata[k] = (strata[k] or 0) + 1 end
+		feat[k .. d.Name] = (feat[k .. d.Name] or 0) + 1
+	end
+end
+for k = 0, NW do check("wall strata", (strata[k] or 0) >= 20, ("area %d: %d bands"):format(k, strata[k] or 0)) end
+for k = 1, NW do
+	local w = Config.Themes[k].Wall
+	local name = w and FEATURE[w.Feature]
+	check("wall feature", name ~= nil and (feat[k .. name] or 0) >= 20, ("area %d: %s x%d"):format(k, tostring(name), name and feat[k .. name] or 0))
+end
+
+-- an egg rolling down against either cliff still hatches: wherever a ball of any size fits beside the finish, the
+-- finish line (Util.AtFinish) counts it
+do
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Include
+	rp.FilterDescendantsInstances = { map.Wall }
+	for z = M.FinishZ, M.FinishZ + 15 do
+		for _, r in ipairs({ 2.5, 4, 6.5 }) do
+			for _, side in ipairs({ -1, 1 }) do
+				local hit = workspace:Raycast(Vector3.new(M.TrackX, Util.TrackY(z) + r, z), Vector3.new(side * 200, 0, 0), rp)
+				local x = hit and hit.Position.X - side * r or M.TrackX + side * 200
+				check("finish reaches the cliffs", Util.AtFinish and Util.AtFinish(Vector3.new(x, 0, z)), ("ball %.1f at x %.1f, z %d"):format(r, x, z))
+			end
+		end
+	end
 end
 
 return failure or "PASS"

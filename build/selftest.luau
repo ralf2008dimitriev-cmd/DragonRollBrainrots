@@ -97,6 +97,14 @@ do
 	assert(Util.Tiredness(at(4, 50), 200) > 0 and Util.Tiredness(at(4, 50), 200) < 1, "partly tired on the way")
 end
 
+-- the finish line counts right across the canyon: an egg hugging either cliff still hatches, one short of it doesn't
+assert(type(Util.AtFinish) == "function", "Util.AtFinish missing")
+do
+	local M = Config.Map
+	assert(Util.AtFinish(Vector3.new(M.TrackX + 100, 0, M.FinishZ + 1)) and Util.AtFinish(Vector3.new(M.TrackX - 100, 0, M.FinishZ + 1)), "finish beside the cliffs")
+	assert(not Util.AtFinish(Vector3.new(M.TrackX, 0, M.FinishZ - 1)), "short of the finish")
+end
+
 -- egg sizes: bigger eggs are luckier and roll as a bigger ball; unknown sizes fall back to today's egg
 assert(Util.EggLuck("Small") == 0 and Util.EggLuck("Medium") == 0.10 and Util.EggLuck("Large") == 0.25, "egg luck")
 assert(Util.EggLuck(nil) == 0, "egg luck nil")

@@ -137,6 +137,13 @@ function Util.WorldAt(pos)
 	return math.clamp(math.floor((M.FootZ - pos.Z) / M.ZoneLength) + 1, 1, NW)
 end
 
+-- Has a rolling egg at pos crossed the finish line? Anywhere across the canyon counts, right up to its cliffs (the
+-- wall loop's lines; the rock always stands inside them), so an egg hugging a wall hatches too.
+local CANYON_HALF = (M.WallLoop[4].X - M.WallLoop[7].X) / 2
+function Util.AtFinish(pos)
+	return pos.Z >= M.FinishZ and math.abs(pos.X - M.TrackX) < CANYON_HALF
+end
+
 -- How worn out you get walking up toward the first area you lack the Speed for: 0 = fresh, 1 = too tired to go on.
 -- It builds over the last TIRED_FROM studs before that area's gate, is full from TIRED_FULL studs out to just past
 -- it, and lets go 10 studs past (someone who flew over isn't stuck crawling). Also returns that area's index.

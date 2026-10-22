@@ -546,6 +546,28 @@ function builders.Giant(z, k)
 		placeProp(look, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles)
 	end
 end
+-- a big piece of the area's scenery standing on the path (Config.Themes[k].Landmarks, taking turns), 14-20 studs
+-- across and upright, sunk into the slope; a solid block 92% of its footprint and as tall as it is takes the hits
+local landmarkCount = {}
+function builders.Landmark(z, k)
+	local set = Config.Themes[k].Landmarks
+	landmarkCount[k] = (landmarkCount[k] or 0) + 1
+	local name = set[(landmarkCount[k] - 1) % #set + 1]
+	local s = rng:NextNumber(14, 20)
+	local x = M.TrackX + rng:NextNumber(-hw + s / 2 + 4, hw - s / 2 - 4)
+	local foot = CFrame.new(Util.TrackFrame(x, z).Position - Vector3.new(0, s / 2 * math.tan(Util.TrackAngle), 0)) * A(0, rng:NextNumber(0, math.pi * 2), 0)
+	local t = prop(name)
+	local p
+	if t then
+		local _, size = t:GetBoundingBox()
+		local cf, look = placeProp(t, foot, s / math.max(size.X, size.Z), obstacles):GetBoundingBox()
+		p = part({ Name = "Landmark", Size = Vector3.new(look.X * 0.92, look.Y, look.Z * 0.92), CFrame = cf, Transparency = 1, Parent = obstacles })
+	else -- not imported: a plain rock of its size stands in
+		p = stone("Landmark", s, foot * CFrame.new(0, s * 0.3, 0))
+	end
+	obstacleTags(p, "Landmark")
+	p:SetAttribute("Look", name)
+end
 function builders.RollingBoulder(z)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 4.5, 0)
 	local p = stone("Boulder", 9, cf)
@@ -573,10 +595,12 @@ for k, world in ipairs(Config.Worlds) do
 	local z = zoneStart(k + 1) + 15
 	local stop = zoneStart(k) - (k == 1 and 45 or 15)
 	count[k] = 0
-	local giant, middle = false, (z + stop) / 2
+	local giant, middle, owed = false, (z + stop) / 2, 0
 	while z < stop do
 		local kind = world.Obstacles[rng:NextInteger(1, #world.Obstacles)]
-		if not giant and z > middle and table.find(world.Obstacles, "Giant") then kind = "Giant" end -- every area gets one
+		if count[k] % 3 == 1 then owed += 1 end -- every third obstacle is a landmark (the next one, if a giant took its slot)
+		if not giant and z > middle and table.find(world.Obstacles, "Giant") then kind = "Giant" -- every area gets one
+		elseif owed > 0 then kind = "Landmark"; owed -= 1 end
 		if kind == "Giant" then giant = true end
 		builders[kind](z, k)
 		count[k] += 1
@@ -800,15 +824,30 @@ end
 -- hub's back edge the canyon cliffs are the map's edge. Inside gets its own grass ground; outside is void.
 local WALL_LOOP = M.WallLoop
 local CLIFF = { C(150, 120, 95), C(130, 105, 85), C(165, 135, 105), C(120, 100, 90) }
-local wall, ground = folder("Wall"), folder("Ground")
+local wall, ground, design = folder("Wall"), folder("Ground"), folder("WallDesign")
 -- 70 around the hub; along the path 70 above it, which keeps it >= 40 above anywhere a player can stand
 local function wallHeight(z) return z > -70 and 70 or math.max(70, Util.TrackY(z) + 70) end
 -- beside the path the cliffs lean to that zone's soil and their grass wears its colour; the hub keeps brown and green
 local function zoneTheme(x, z) return Config.Themes[Util.WorldAt(Vector3.new(x, 0, z))] end
+-- rock strata: level bands across a chunk's inner face (its front faces the map's inside) at set heights over the
+-- ground in front of it, in its area's Wall.Bands colours; each band follows its chunk's tilt, so neighbouring chunks
+-- break the layers like real rock. Visual only, and no random draws, so nothing else moves.
+local BANDS = { { 12, 3 }, { 27, 1.6 }, { 46, 4 } } -- height over the ground, thickness
+local function strata(c, colours, g)
+	local face = c.CFrame * CFrame.new(0, 0, -c.Size.Z / 2)
+	for i, b in ipairs(BANDS) do
+		local t = (g + b[1] - face.Y) / c.CFrame.UpVector.Y
+		if math.abs(t) <= c.Size.Y / 2 - b[2] / 2 then
+			deco({ Name = "Strata", Size = Vector3.new(c.Size.X * 0.98, b[2], 0.5), CFrame = face * CFrame.new(0, t, -0.15),
+				Color = colours[(i - 1) % #colours + 1], CastShadow = false, Parent = design })
+		end
+	end
+end
 -- chunks stacked with 8% overlap (no cracks) to exactly the wall's height; the top one barely tilts, so the top is level
 local function cliffColumn(pos, along)
 	local H = wallHeight(pos.Y)
 	local theme = zoneTheme(pos.X, pos.Y)
+	local bands = (theme or Config.Themes[1]).Wall.Bands
 	local function tint(c) return theme and c:Lerp(theme.Soil, 0.6) or c end
 	local n = math.max(1, math.ceil(H / 75))
 	local h = H / (n - (n - 1) * 0.08)
@@ -819,9 +858,10 @@ local function cliffColumn(pos, along)
 		local turn = base and 4 or 8
 		local cf = CFrame.fromMatrix(Vector3.new(pos.X, i * h * 0.92 + h / 2, pos.Y), Vector3.new(along.X, 0, along.Y), Vector3.yAxis)
 			* A(rad(drng:NextNumber(-tilt, tilt)), rad(drng:NextNumber(-turn, turn)), rad(drng:NextNumber(-tilt, tilt)))
-		part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, base and drng:NextNumber(20, 24) or drng:NextNumber(18, 26)), CFrame = cf,
+		local c = part({ Name = "Cliff", Size = Vector3.new(drng:NextNumber(26, 34), h, base and drng:NextNumber(20, 24) or drng:NextNumber(18, 26)), CFrame = cf,
 			-- beside the mountain the cliffs are the path's walls: a rolling egg takes wall damage off them
 			Color = tint(CLIFF[drng:NextInteger(1, #CLIFF)]), Parent = wall, Tags = base and { "MapWall" } or { "MapWall", "TrackWall" } })
+		strata(c, bands, Util.TrackY(pos.Y))
 	end
 	-- a flat slab of grass over the whole top, a little wider than any chunk, so the top reads as one lawn; ragged
 	-- tongues of it hang over both edges, so it grows over the cliff instead of sitting on it like a lid
@@ -853,6 +893,116 @@ part({ Name = "Ground", Size = Vector3.new(baseW, 2, baseD), CFrame = CFrame.new
 	Color = C(110, 210, 80), Parent = ground })
 part({ Name = "Ground", Size = Vector3.new(canyonW, 2, canyonD), CFrame = CFrame.new((L[4].X + L[7].X) / 2, -1.05, (L[4].Y + L[5].Y) / 2),
 	Color = C(110, 210, 80), Parent = ground })
+
+---------------------------------------------------------------- WALL DESIGN (visual only)
+-- All along the wall loop each area's own feature is stuck onto the rock faces with rays (Config.Themes[k].Wall; the
+-- base and terrace wear Grassy Base's): Vines hang from the top, Roots snake down past shelf fungi, Crystals jut out
+-- in clusters, Veins of lava glow in zigzags, marble Pillars stand against the rock under gold veins. Its own random
+-- stream, so nothing else on the map moves.
+local wrng = Random.new(17)
+local rayWall = RaycastParams.new()
+rayWall.FilterType = Enum.RaycastFilterType.Include
+rayWall.FilterDescendantsInstances = { wall }
+local SPACING = { Vines = 18, Roots = 22, Crystals = 20, Veins = 18, Pillars = 40 }
+local FEATURES = {}
+-- a strand hanging down the rock from `top`, `length` long, wandering up to `sway` studs along the wall per step
+local function hang(on, d, top, length, width, colour, sway, name, leaf, bloom)
+	for y = top - 1.75, top - length, -3.2 do
+		on.stick({ Name = name, Size = Vector3.new(width, 3.5, width * 0.7), Color = colour }, d, y, width * 0.3)
+		if leaf and wrng:NextNumber() < 0.5 then
+			on.stick({ Name = name .. "Leaf", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1.3, 2.1), Color = leaf }, d + wrng:NextNumber(-1, 1), y, 0.5)
+		end
+		if bloom and wrng:NextNumber() < 0.15 then
+			on.stick({ Name = name .. "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.1, Color = bloom }, d + wrng:NextNumber(-1.2, 1.2), y, 0.9)
+		end
+		d += wrng:NextNumber(-sway, sway)
+	end
+end
+-- a crack running down the rock in zigzags from (d, y), `steps` pieces long, with glowing pockets at some bends
+local function zigzag(on, d, y, steps, colour, neon, pocket, name)
+	local p0 = on.rock(d, y)
+	for _ = 1, steps do
+		local d2, y2 = d + wrng:NextNumber(-4, 4), y - wrng:NextNumber(3, 5)
+		local p1, n = on.rock(d2, y2)
+		if not (p0 and p1) then return end
+		local mid, dir = (p0 + p1) / 2 + n * 0.15, p1 - p0
+		deco({ Name = name, Size = Vector3.new(0.6, dir.Magnitude + 0.5, 0.3), CFrame = CFrame.lookAt(mid, mid + n, dir.Unit), Color = colour,
+			Material = neon and Enum.Material.Neon or nil, CastShadow = false, Parent = design })
+		if pocket and wrng:NextNumber() < 0.3 then
+			deco({ Name = name .. "Glow", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1, 1.6), CFrame = CFrame.new(p1 + n * 0.2),
+				Color = pocket, Material = Enum.Material.Neon, CastShadow = false, Parent = design })
+		end
+		p0, d, y = p1, d2, y2
+	end
+end
+function FEATURES.Vines(on, d, g, top, w, theme)
+	hang(on, d, top, wrng:NextNumber(10, 28), 0.7, w.FeatureColor, 0.5, "WallVine", theme.Grass, w.Accent)
+end
+function FEATURES.Roots(on, d, g, top, w)
+	hang(on, d, top, wrng:NextNumber(20, 46), 1.5, w.FeatureColor, 1.2, "WallRoot")
+	for _ = 1, 2 do -- shelf fungi on the rock beside it, half sunk in
+		local s = wrng:NextNumber(3, 5)
+		on.stick({ Name = "WallShelf", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, s, s), Color = w.Accent },
+			d + wrng:NextNumber(-8, 8), g + wrng:NextNumber(10, 55), 0, A(0, 0, rad(90)))
+	end
+end
+function FEATURES.Crystals(on, d, g, top, w)
+	local y = g + wrng:NextNumber(10, 58)
+	for _ = 1, wrng:NextInteger(3, 5) do -- a cluster jutting out of the rock, long axis outward
+		local len, s = wrng:NextNumber(3, 6), wrng:NextNumber(1.1, 2)
+		on.stick({ Name = "WallCrystal", Size = Vector3.new(s, s, len), Color = w.FeatureColor:Lerp(C(255, 255, 255), wrng:NextNumber(0, 0.5)),
+			Material = Enum.Material.Glass, Transparency = 0.15 }, d + wrng:NextNumber(-2.5, 2.5), y + wrng:NextNumber(-2.5, 2.5), 0,
+			A(rad(wrng:NextNumber(-30, 40)), rad(wrng:NextNumber(-30, 30)), 0) * CFrame.new(0, 0, -len / 2 + 0.6))
+	end
+	on.stick({ Name = "WallFrost", Size = Vector3.new(wrng:NextNumber(4, 8), wrng:NextNumber(2, 4), 0.3), Color = w.Accent },
+		d + wrng:NextNumber(-6, 6), g + wrng:NextNumber(8, 60), 0.1)
+end
+function FEATURES.Veins(on, d, g, top, w)
+	zigzag(on, d, g + wrng:NextNumber(24, 64), wrng:NextInteger(6, 11), w.FeatureColor, true, w.Accent, "WallVein")
+end
+function FEATURES.Pillars(on, d, g, top, w)
+	local h = 34
+	local pos, n = on.rock(d, g + h / 2)
+	if pos then -- a marble column against the rock, gold foot and capital
+		local foot = Vector3.new(pos.X, g - 0.6, pos.Z) + n * 0.6
+		deco({ Name = "WallPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(h, 4.4, 4.4), CFrame = CFrame.new(foot + Vector3.new(0, h / 2, 0)) * A(0, 0, rad(90)),
+			Color = w.FeatureColor, CastShadow = false, Parent = design })
+		for _, t in ipairs({ { 0.8, 1.6 }, { h - 1, 2 } }) do
+			local at = foot + Vector3.new(0, t[1], 0)
+			deco({ Name = "WallPillar", Size = Vector3.new(5.6, t[2], 5.6), CFrame = CFrame.lookAt(at, at + Vector3.new(n.X, 0, n.Z)), Color = w.Accent,
+				CastShadow = false, Parent = design })
+		end
+	end
+	zigzag(on, d + wrng:NextNumber(10, 20), g + wrng:NextNumber(44, 64), wrng:NextInteger(3, 6), w.Accent, false, nil, "WallGoldVein")
+end
+for i, a in ipairs(WALL_LOOP) do
+	local b = WALL_LOOP[i % #WALL_LOOP + 1]
+	local len = (b - a).Magnitude
+	local inward = Vector3.new((b - a).Unit.Y, 0, -(b - a).Unit.X)
+	local on = {}
+	-- the rock face at distance d along this stretch of wall, height y (nil where a ray finds no cliff)
+	function on.rock(d, y)
+		local q = a:Lerp(b, math.clamp(d, 0, len) / len)
+		local r = workspace:Raycast(Vector3.new(q.X, y, q.Y) + inward * 30, -inward * 45, rayWall)
+		if r and r.Instance.Name == "Cliff" then return r.Position, r.Normal end
+	end
+	-- a piece set on the rock at (d, y), its front facing out of the cliff `out` studs off it, then turned by `extra`
+	function on.stick(props, d, y, out, extra)
+		local pos, n = on.rock(d, y)
+		if not pos then return end
+		props.CFrame = CFrame.lookAt(pos + n * out, pos + n * (out + 1)) * (extra or CFrame.identity)
+		props.CastShadow = false; props.Parent = design
+		return deco(props)
+	end
+	local d = wrng:NextNumber(3, 8)
+	while d < len - 3 do
+		local q = a:Lerp(b, d / len)
+		local theme = zoneTheme(q.X, q.Y) or Config.Themes[1]
+		local w = theme.Wall
+		FEATURES[w.Feature](on, d, Util.TrackY(q.Y), wallHeight(q.Y), w, theme)
+		d += SPACING[w.Feature] * wrng:NextNumber(0.7, 1.3)
+	end
+end
 
 ---------------------------------------------------------------- PLOTS
 -- Six 30 x 35 plots. Each floor holds 10 spots in two columns of five running front to back. Floors 2 and 3 stand
