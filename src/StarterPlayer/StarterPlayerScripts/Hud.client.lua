@@ -16,7 +16,7 @@ local C = UI.Colors
 local gui = UI.Gui
 
 ---------------------------------------------------------------- top-left stats
-local stats = UI.new("Frame", { Name = "Stats", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 70), Size = UDim2.fromOffset(260, 170), Parent = gui },
+local stats = UI.new("Frame", { Name = "Stats", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 10), Size = UDim2.fromOffset(260, 170), Parent = gui },
 	{ UI.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
 local function pill(order, icon, color)
 	local f = UI.Round(UI.new("Frame", { BackgroundColor3 = C.Panel, BackgroundTransparency = 0.1, Size = UDim2.fromOffset(250, 46), LayoutOrder = order, Parent = stats }), 23)
@@ -61,7 +61,8 @@ task.spawn(function()
 end)
 
 ---------------------------------------------------------------- side buttons
-local side = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.55, 0), Size = UDim2.fromOffset(80, 260), Parent = gui },
+-- right under the stats (not centred: on a short screen, such as a phone's, the two would overlap)
+local side = UI.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 190), Size = UDim2.fromOffset(80, 260), Parent = gui },
 	{ UI.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }) })
 local function sideButton(order, icon, text, color, panel)
 	local b = UI.Button({ Text = "", Color = color, Size = UDim2.fromOffset(76, 76), LayoutOrder = order, Radius = 16, Parent = side, OnClick = function() UI.Open(panel) end })
