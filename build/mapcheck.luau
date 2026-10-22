@@ -721,6 +721,36 @@ for k = 1, NW do
 	check("sliding ice in the snow area", (ice[k] or 0) >= (snow and 2 or 0) and (snow or (ice[k] or 0) == 0), ("area %d: %d ice blocks"):format(k, ice[k] or 0))
 end
 
+-- more wall design: rock ledges with their area's tops on every stretch of wall, and one cascade down each canyon
+-- wall per area in its style (Config.Themes[k].Wall.Cascade), from the wall's top down to the ground
+local ledges, falls = {}, {}
+for _, d in ipairs(design and design:GetDescendants() or {}) do
+	if d:IsA("BasePart") and d.Name == "WallLedge" then
+		local k = d.Position.Z < M.FootZ and Util.WorldAt(d.Position) or 0
+		ledges[k] = (ledges[k] or 0) + 1
+	elseif d:IsA("Model") and d.Name == "Cascade" then
+		-- measured over its parts (a model's bounding box follows its pivot, which may be tilted)
+		local lo, hi, sx, sz, n = math.huge, -math.huge, 0, 0, 0
+		for _, q in ipairs(d:GetDescendants()) do
+			if q:IsA("BasePart") then
+				lo = math.min(lo, q.Position.Y - q.Size.Y / 2); hi = math.max(hi, q.Position.Y + q.Size.Y / 2)
+				sx += q.Position.X; sz += q.Position.Z; n += 1
+			end
+		end
+		local x, z = sx / math.max(n, 1), sz / math.max(n, 1)
+		local k, g = Util.WorldAt(Vector3.new(x, 0, z)), Util.TrackY(z)
+		falls[k] = falls[k] or { left = 0, right = 0 }
+		if x < M.TrackX then falls[k].left += 1 else falls[k].right += 1 end
+		check("cascade top to bottom", n > 0 and lo <= g + 3 and hi >= g + 60, d:GetFullName() .. (" in area %d: %.0f..%.0f over ground %.0f"):format(k, lo, hi, g))
+		check("cascade in its style", k > 0 and d:GetAttribute("Style") == Config.Themes[k].Wall.Cascade, d:GetFullName() .. (" in area %d"):format(k))
+	end
+end
+for k = 0, NW do check("wall ledges", (ledges[k] or 0) >= 6, ("area %d: %d ledges"):format(k, ledges[k] or 0)) end
+for k = 1, NW do
+	local f = falls[k] or { left = 0, right = 0 }
+	check("a cascade down each wall", f.left == 1 and f.right == 1, ("area %d: %d left, %d right"):format(k, f.left, f.right))
+end
+
 -- an egg rolling down against either cliff still hatches: wherever a ball of any size fits beside the finish, the
 -- finish line (Util.AtFinish) counts it
 do

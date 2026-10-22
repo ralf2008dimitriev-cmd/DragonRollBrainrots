@@ -968,6 +968,60 @@ function FEATURES.Pillars(on, d, g, top, w)
 	end
 	zigzag(on, d + wrng:NextNumber(10, 20), g + wrng:NextNumber(44, 64), wrng:NextInteger(3, 6), w.Accent, false, nil, "WallGoldVein")
 end
+-- a rock ledge jutting out of the face above egg height, topped in the area's Ledge colour (grass, moss, snow, ash or
+-- cloud) with a few tufts
+local function ledge(on, d, g, w)
+	local len, deep = wrng:NextNumber(10, 16), wrng:NextNumber(4, 6)
+	local body = on.stick({ Name = "WallLedge", Size = Vector3.new(len, 3, deep), Color = w.Bands[2] }, d, g + wrng:NextNumber(22, 56), deep / 2 - 1)
+	if not body then return end
+	deco({ Name = "WallLedgeTop", Size = Vector3.new(len + 0.6, 0.8, deep + 0.6), CFrame = body.CFrame * CFrame.new(0, 1.9, 0), Color = w.Ledge,
+		CastShadow = false, Parent = design })
+	for _ = 1, wrng:NextInteger(1, 3) do
+		deco({ Name = "WallLedgeTuft", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1.2, 2.2),
+			CFrame = body.CFrame * CFrame.new(wrng:NextNumber(-len / 2 + 1, len / 2 - 1), 2.6, wrng:NextNumber(-deep / 2 + 1, deep / 2 - 1)),
+			Color = w.Ledge:Lerp(C(0, 0, 0), 0.15), CastShadow = false, Parent = design })
+	end
+end
+-- one cascade down a canyon wall from its top to the ground, following the rock in 6-stud steps, into a pool on the
+-- path's edge: Water (mist), Frozen (still ice), Lava (glowing, dark crust edges, embers) or Light (sparkles)
+local CASCADE = {
+	Water = { Material = Enum.Material.Glass, Transparency = 0.25, Particles = "Mist" },
+	Frozen = { Material = Enum.Material.Glass, Transparency = 0.1 },
+	Lava = { Material = Enum.Material.Neon, Crust = C(60, 30, 25), Particles = "Embers" },
+	Light = { Material = Enum.Material.Neon, Transparency = 0.45, Particles = "Sparkles" },
+}
+local function cascade(on, d, g, top, w)
+	local style = CASCADE[w.Cascade]
+	local m = Instance.new("Model"); m.Name = "Cascade"; m:SetAttribute("Style", w.Cascade); m.Parent = design
+	local width = wrng:NextNumber(8, 11)
+	local look = { Name = "CascadeSheet", Color = w.CascadeColor, Material = style.Material, Transparency = style.Transparency or 0, CastShadow = false, Parent = m }
+	local foot, n
+	for y = top - 1, g + 3.2, -6 do
+		local pos, nn = on.rock(d, y - 3.2)
+		if pos then
+			local cf = CFrame.lookAt(pos + nn * 0.6, pos + nn * 1.6)
+			with(look, { Size = Vector3.new(width, 6.4, 0.6), CFrame = cf })
+			for _, side in ipairs(style.Crust and { -1, 1 } or {}) do
+				deco({ Name = "CascadeEdge", Size = Vector3.new(1.2, 6.4, 0.8), CFrame = cf * CFrame.new(side * (width / 2 + 0.3), 0, 0), Color = style.Crust,
+					CastShadow = false, Parent = m })
+			end
+			foot, n = pos, nn
+		end
+	end
+	if not foot then m:Destroy() return end
+	local pool = with(look, { Name = "CascadePool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, width + 5, width + 5),
+		CFrame = Util.TrackFrame(foot.X + n.X * 5, foot.Z) * CFrame.new(0, 0.12, 0) * A(0, 0, rad(90)) })
+	if style.Particles then
+		local e = Instance.new("ParticleEmitter")
+		e.Name = style.Particles; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"; e.LightInfluence = 0
+		e.Rate = 10; e.Lifetime = NumberRange.new(1, 2.5); e.Speed = NumberRange.new(2, 5); e.SpreadAngle = Vector2.new(40, 40)
+		e.Size = NumberSequence.new(style.Particles == "Mist" and 1.2 or 0.4, 0)
+		e.Color = ColorSequence.new(style.Particles == "Mist" and C(240, 250, 255) or w.CascadeColor)
+		e.LightEmission = style.Particles == "Mist" and 0 or 1
+		e.Acceleration = Vector3.new(0, style.Particles == "Mist" and 0.5 or 2, 0); e.EmissionDirection = Enum.NormalId.Right
+		e.Parent = pool
+	end
+end
 for i, a in ipairs(WALL_LOOP) do
 	local b = WALL_LOOP[i % #WALL_LOOP + 1]
 	local len = (b - a).Magnitude
@@ -994,6 +1048,21 @@ for i, a in ipairs(WALL_LOOP) do
 		local w = theme.Wall
 		FEATURES[w.Feature](on, d, Util.TrackY(q.Y), wallHeight(q.Y), w, theme)
 		d += SPACING[w.Feature] * wrng:NextNumber(0.7, 1.3)
+	end
+	d = wrng:NextNumber(10, 20)
+	while d < len - 6 do
+		local q = a:Lerp(b, d / len)
+		ledge(on, d, Util.TrackY(q.Y), (zoneTheme(q.X, q.Y) or Config.Themes[1]).Wall)
+		d += 36 * wrng:NextNumber(0.75, 1.25)
+	end
+	-- a canyon side (it runs up the mountain): one cascade per area, somewhere near the middle of its stretch
+	local along = (b - a).Unit
+	if math.abs(along.X) < 1e-3 and math.min(a.Y, b.Y) < M.FootZ - M.ZoneLength then
+		for k = 1, NW do
+			local z = Util.ZoneCenterZ(k) + wrng:NextNumber(-40, 40)
+			local dk = (Vector2.new(a.X, z) - a):Dot(along)
+			if dk > 0 and dk < len then cascade(on, dk, Util.TrackY(z), wallHeight(z), Config.Themes[k].Wall) end
+		end
 	end
 end
 
