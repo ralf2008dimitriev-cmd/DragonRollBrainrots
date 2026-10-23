@@ -72,7 +72,10 @@ local function setHp(hp)
 	hpText.Text = ("🥚 EGG HP  %d / %d"):format(math.ceil(hp), Config.Egg.MaxHP)
 end
 
+-- the rumble under a rolling egg stops with its roll
+local function hush(r) if r and r.rumble then r.rumble:Destroy(); r.rumble = nil end end
 local function endRoll()
+	hush(roll)
 	roll = nil
 	hpBack.Visible = false
 	CAS:UnbindAction("EggJump")
@@ -105,6 +108,8 @@ Net.Event("RollStart").OnClientEvent:Connect(function(ball, world, countdown)
 	popText("ROLL!", C.Green, 0.8)
 	sound("rbxasset://sounds/action_jump.mp3", 0.8, 0.9)
 	r.active = true
+	r.rumble = UI.Sound("Roll", 0)
+	if r.rumble then r.rumble.Looped = true end
 end)
 
 RunService.RenderStepped:Connect(function(dt)
@@ -122,6 +127,11 @@ RunService.RenderStepped:Connect(function(dt)
 		roll.shake *= math.exp(-dt * 8)
 	end
 	cam.CFrame = cf
+	if roll.rumble then -- louder and higher the faster it rolls; silent once it stops being steered
+		local v = roll.active and ball.AssemblyLinearVelocity.Magnitude or 0
+		roll.rumble.Volume = math.clamp(v / 70, 0, 0.8)
+		roll.rumble.PlaybackSpeed = 0.7 + math.clamp(v / 90, 0, 0.8)
+	end
 
 	if roll.active then
 		-- the default controls' move direction covers every device (touch thumbstick too), already relative to this camera;
@@ -188,6 +198,7 @@ Net.Event("Hatched").OnClientEvent:Connect(function(info)
 	local ball = info.Ball
 	local r = roll
 	local center = ball.Position
+	hush(r)
 	popText("HATCHING!", C.Gold, 1.4)
 	-- camera swings in front of the egg
 	r.camPos = center + Vector3.new(0, 7, 24)
@@ -208,6 +219,8 @@ Net.Event("Hatched").OnClientEvent:Connect(function(info)
 	flash.BackgroundColor3 = Color3.new(1, 1, 1); flash.BackgroundTransparency = 0
 	TweenService:Create(flash, TweenInfo.new(0.7), { BackgroundTransparency = 1 }):Play()
 	sound("rbxasset://sounds/impact_explosion_03.mp3", 0.4, 1.6)
+	local rank = Util.RarityRank(info.Rarity) or 1 -- a fanfare from Epic up, a bigger one from Mythic up
+	UI.Sound(rank >= Util.RarityRank("Mythic") and "BigFanfare" or rank >= Util.RarityRank("Epic") and "Fanfare" or "Pop", 0.7)
 	confetti(center + Vector3.new(0, 2, 0))
 	if ball.Parent then
 		for _, p in ipairs(ball:GetDescendants()) do if p:IsA("BasePart") then p.LocalTransparencyModifier = 1 end end

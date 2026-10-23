@@ -74,4 +74,5 @@ if game:GetService("RunService"):IsStudio() then
 	require(game:GetService("ReplicatedStorage").Net).Event("DevLog").OnServerEvent:Connect(function(player, msg)
 		warn("[client " .. player.Name .. "] " .. tostring(msg))
 	end)
+	require(game:GetService("ReplicatedStorage").Net).Func("DevSound") -- build/checks/music.luau asks a client what it plays
 end

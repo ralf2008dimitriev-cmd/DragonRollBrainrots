@@ -27,7 +27,7 @@ UI.Rainbow = ColorSequence.new({
 UI.State = { Money = 0, Speed = 0, Brainrots = {}, Treadmills = {}, Slots = Config.Slots.Start, Floors = 1, Pity = 0, Income = 0 }
 UI.StateChanged = Instance.new("BindableEvent")
 -- Detail: phones and tablets (touch, no keyboard) start on low detail (Detail.client.lua, Falls.client.lua)
-UI.Settings = { CameraShake = true, Sounds = true, Animations = true,
+UI.Settings = { CameraShake = true, Sounds = true, Music = true, Animations = true,
 	Detail = not (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled) }
 UI.SettingsChanged = Instance.new("BindableEvent")
 
@@ -70,8 +70,16 @@ function UI.Label(props)
 	return l
 end
 
-local clickSound = UI.new("Sound", { SoundId = "rbxasset://sounds/volume_slider.ogg", Volume = 0.3, Parent = gui })
+local clickSound = UI.new("Sound", { SoundId = Config.Sounds.Click, Volume = 0.4, Parent = gui })
 function UI.Click() if UI.Settings.Sounds then clickSound:Play() end end
+-- one of the game's effects (Config.Sounds[name]) for this player only, unless Sound Effects is off in Settings
+function UI.Sound(name, volume, speed)
+	if not UI.Settings.Sounds then return end
+	local s = UI.new("Sound", { SoundId = Config.Sounds[name], Volume = volume or 0.6, PlaybackSpeed = speed or 1, Parent = gui })
+	s.Ended:Connect(function() s:Destroy() end)
+	s:Play()
+	return s
+end
 
 function UI.Button(props)
 	local color = props.Color or UI.Colors.Blue
@@ -115,6 +123,7 @@ local toastHolder = UI.new("Frame", {
 }, { UI.new("UIListLayout", { HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }) })
 local toastN = 0
 function UI.Toast(text, color)
+	if color == UI.Colors.Red then UI.Sound("Bad", 0.5) end -- a refusal
 	toastN += 1
 	local f = UI.Round(UI.new("Frame", { BackgroundColor3 = UI.Colors.Panel, BackgroundTransparency = 0.15, Size = UDim2.fromOffset(520, 40), LayoutOrder = toastN, Parent = toastHolder }), 10)
 	UI.Stroke(f, color or UI.Colors.Gold, 2)

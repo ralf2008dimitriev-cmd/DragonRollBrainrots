@@ -112,6 +112,45 @@ do
 	assert(s0 == 2 and f0 == 0 and math.abs(s1 - 8) < 1e-6 and math.abs(f1 - 0.5) < 1e-6 and s2 < 2.2, "ripple grows, fades and starts over")
 end
 
+-- the map's motion (Life.client.lua): each kind stays within its amp, repeats each period, and anything unknown rests
+assert(type(Util.Motion) == "function" and type(Util.Glow) == "function", "Util.Motion / Util.Glow missing")
+do
+	local function angle(cf) local _, a = cf:ToAxisAngle(); return a end
+	for i = 0, 40 do
+		local t = i * 0.37
+		assert(angle(Util.Motion("Sway", 0.05, 3, 0, t)) <= 0.05 * 1.25, "sway within its amp")
+		assert(angle(Util.Motion("Swing", 0.03, 5, 0, t)) <= 0.03 + 1e-6, "swing within its amp")
+		assert(math.abs(Util.Motion("Bob", 0.8, 6, 0, t).Y) <= 0.8 + 1e-6, "bob within its amp")
+		local hover = Util.Motion("Hover", 0.5, 2.8, 0, t).Y
+		assert(hover >= -1e-6 and hover <= 0.5 + 1e-6, "an egg hovers up, never into the ground")
+		assert(math.abs(Util.Motion("Drift", 25, 100, 0, t).X) <= 25 + 1e-6, "drift within its amp")
+		local fall = Util.Motion("Fall", 24, 10, 0, t).Y
+		assert(fall <= 1e-6 and fall >= -24, "falls from its spot to amp below it")
+		local g = Util.Glow(2, 0, t)
+		assert(g >= 0.2 - 1e-6 and g <= 1 + 1e-6, "glow between 0.2 and 1")
+	end
+	for _, kind in ipairs({ "Swing", "Bob", "Spin", "Hover", "Drift", "Turn" }) do -- (Sway's second axis wanders off the beat on purpose)
+		local a, b = Util.Motion(kind, 0.4, 4, 1, 2), Util.Motion(kind, 0.4, 4, 1, 6)
+		assert((a.Position - b.Position).Magnitude < 1e-4 and angle(a:Inverse() * b) < 1e-3, kind .. " repeats each period")
+	end
+	assert(Util.Motion("Fall", 24, 10, 0, 0).Y == 0 and Util.Motion("Fall", 24, 10, 0, 9.99).Y < -23, "a leaf starts at the top and lands")
+	assert(Util.Motion("Nope", 1, 1, 0, 0.3) == CFrame.identity, "unknown motion rests")
+end
+
+-- sound: every track, background sound and effect is a Roblox asset id (build/audiocheck.luau loads them all), every
+-- area has its music, and every effect the game plays is there
+do
+	local function id(x) return type(x) == "string" and x:match("^rbxassetid://%d+$") ~= nil end
+	assert(id(Config.HubMusic), "Config.HubMusic")
+	for k, t in ipairs(Config.Themes) do
+		assert(id(t.Music), "Config.Themes[" .. k .. "].Music")
+		assert(t.Ambience == nil or id(t.Ambience), "Config.Themes[" .. k .. "].Ambience")
+	end
+	for _, name in ipairs({ "Click", "Bad", "Buy", "Sell", "Area", "Spin", "Reveal", "Roll", "Pop", "Fanfare", "BigFanfare", "Waterfall", "LavaFall", "LavaPool", "Fire" }) do
+		assert(id(Config.Sounds[name]), "Config.Sounds." .. name)
+	end
+end
+
 -- the UI's scale on a w x h screen (what's left inside Roblox's top bar and the notch): a PC keeps the 1280x720
 -- reference (0.55-1.25); a touch screen gets bigger buttons while the biggest panel (820 x 500 plus margins) still fits
 assert(type(Util.UIScale) == "function", "Util.UIScale missing")

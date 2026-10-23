@@ -515,7 +515,7 @@ check("lava plates and embers", plates >= 8 and embers >= 3, ("%d plates, %d emb
 local function lum(c) return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B end
 for k = 1, NW do
 	local zf = map.Stadium:FindFirstChild("World" .. k)
-	local banner = zf and zf:FindFirstChild("Banner")
+	local banner = zf and zf:FindFirstChild("Banner", true)
 	check("level sign", banner ~= nil, "area " .. k)
 	if banner then
 		check("sign up high", banner.Position.Y >= Util.TrackY(banner.Position.Z) + 50, banner:GetFullName() .. " y " .. math.floor(banner.Position.Y))
@@ -523,7 +523,7 @@ for k = 1, NW do
 		local beam = zf:FindFirstChild("SignBeam")
 		check("sign beam reaches the walls", beam and beam.Size.X >= canyonW - 10 and beam.Position.Y > banner.Position.Y, "area " .. k)
 		local hangers = 0
-		for _, d in ipairs(zf:GetChildren()) do if d.Name == "SignHanger" then hangers += 1 end end
+		for _, d in ipairs(zf:GetDescendants()) do if d.Name == "SignHanger" then hangers += 1 end end
 		check("sign hangs from the beam", hangers >= 2, ("area %d: %d hangers"):format(k, hangers))
 		if k > 1 then
 			local says = false
@@ -657,7 +657,9 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 		local canyon = d.Position.Z < -70
 		-- (a fall's pool, rim and splash lie on the ground at the path's edge: the cascade checks below cover them)
 		if canyon and d.Position.Z > Util.TopZ and not d:FindFirstAncestor("Cascade") then
-			check("wall design hugs the cliffs", math.abs(d.Position.X - M.TrackX) >= hw - 6, d:GetFullName() .. (" at x %.1f"):format(d.Position.X))
+			-- (a wall build's pieces up the face, 14+ over the ground, may reach a little further over the path)
+			local high = d:FindFirstAncestor("WallBuild") and d.Position.Y > Util.TrackY(d.Position.Z) + 14
+			check("wall design hugs the cliffs", math.abs(d.Position.X - M.TrackX) >= hw - (high and 12 or 6), d:GetFullName() .. (" at x %.1f"):format(d.Position.X))
 		end
 		local k = canyon and Util.WorldAt(d.Position) or 0
 		if d.Name == "Strata" then strata[k] = (strata[k] or 0) + 1 end
@@ -838,6 +840,141 @@ do
 			end
 		end
 	end
+end
+
+-- obstacles sit in the ground: every upright look (a tree, giant or landmark) has the downhill edge of its bottom just
+-- under the slope, never floating and never sunk past half a stud there; every standing obstacle has worn ground under
+-- it and its area's cover round it (a log, cover along it); every sweeper runs on a track across the path
+local obstacleFolder = map.Track.Obstacles
+local upright = {}
+for k = 1, NW do
+	local t = Config.Themes[k]
+	upright[t.Tree], upright[t.Giant] = true, true
+	for _, n in ipairs(t.Landmarks) do upright[n] = true end
+end
+for _, m in ipairs(obstacleFolder:GetChildren()) do
+	if m:IsA("Model") and upright[m.Name] then
+		local corners, low, gap = {}, math.huge, -math.huge
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				for i = 0, 7 do
+					local c = d.CFrame * (d.Size / 2 * Vector3.new(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1))
+					table.insert(corners, c)
+					low = math.min(low, c.Y)
+				end
+			end
+		end
+		for _, c in ipairs(corners) do
+			if c.Y < low + 1 then gap = math.max(gap, c.Y - Util.TrackY(c.Z)) end
+		end
+		check("obstacle planted", gap <= 0 and gap >= -0.5, m:GetFullName() .. (" bottom edge %.2f off the slope"):format(gap))
+	end
+end
+local pieces = {}
+for _, d in ipairs(obstacleFolder:GetChildren()) do
+	if d:IsA("BasePart") and (d.Name == "Footing" or d.Name == "Cover" or d.Name == "SweepTrack") then
+		check("footing is decoration", not (d.CanCollide or d.CanTouch or d.CanQuery), d:GetFullName())
+		table.insert(pieces, d)
+	end
+end
+for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	local kind = o:GetAttribute("Kind")
+	local at = o:GetAttribute("BaseCF") and o:GetAttribute("BaseCF").Position or o.Position
+	local reach = math.max(o.Size.X, o.Size.Y, o.Size.Z) / 2 + 3
+	local n = { Footing = 0, Cover = 0, SweepTrack = 0 }
+	for _, d in ipairs(pieces) do
+		-- (a track lies across the path at its sweeper's row)
+		local off = d.Name == "SweepTrack" and math.abs(d.Position.Z - (o:GetAttribute("RowZ") or math.huge)) or Vector3.new(d.Position.X - at.X, 0, d.Position.Z - at.Z).Magnitude
+		if off < (d.Name == "SweepTrack" and 0.5 or reach) then n[d.Name] += 1 end
+	end
+	if o:GetAttribute("Moving") then
+		check("sweeper on a track", n.SweepTrack == 1, o:GetFullName())
+	else
+		check("obstacle in the ground", n.Cover >= 4 and (kind == "Log" or n.Footing >= 1), ("%s: %d footing, %d cover"):format(o:GetFullName(), n.Footing, n.Cover))
+	end
+end
+
+-- a lively map (Life.client.lua): everything tagged Lively has a motion the client knows and a period, and a model of
+-- them streams in whole; in every area at least eight things sway, bob, spin, smoke or spark, its six eggs hover and its
+-- level sign swings, clouds
+-- drift over every area and the hub, petals, leaves or ash fall where the area has them (Config.Themes[k].Fall) and
+-- nowhere else, and glows breathe in every area
+local MOTIONS = { Sway = true, Swing = true, Bob = true, Spin = true, Hover = true, Drift = true, Turn = true, Fall = true }
+local life, glowing = {}, {}
+for _, x in ipairs(CS:GetTagged("Lively")) do
+	local motion = x:GetAttribute("Motion")
+	check("lively motion", MOTIONS[motion] and (x:GetAttribute("Period") or 0) > 0, x:GetFullName() .. " " .. tostring(motion))
+	if x:IsA("Model") then check("lively models stream whole", x.ModelStreamingMode == Enum.ModelStreamingMode.Atomic, x:GetFullName()) end
+	local at = x:GetAttribute("Pivot") or (x:IsA("Model") and x:GetPivot() or x.CFrame)
+	local k = Util.WorldAt(at.Position)
+	life[k] = life[k] or {}
+	life[k][motion or "?"] = (life[k][motion or "?"] or 0) + 1
+end
+for _, p in ipairs(CS:GetTagged("Glow")) do
+	check("glow", p:IsA("BasePart") and (p:GetAttribute("Period") or 0) > 0 and (p:GetAttribute("Depth") or 0) > 0, p:GetFullName())
+	local k = Util.WorldAt(p.Position)
+	glowing[k] = (glowing[k] or 0) + 1
+end
+local puffs = {}
+for _, a in ipairs(map:GetDescendants()) do
+	if a:IsA("Attachment") and (a.Name == "Smoke" or a.Name == "Flames" or a.Name == "Sparks") and a:FindFirstChildOfClass("ParticleEmitter") then
+		local k = Util.WorldAt(a.WorldPosition)
+		puffs[k] = (puffs[k] or 0) + 1
+	end
+end
+for k = 0, NW do
+	local l = life[k] or {}
+	check("clouds drift", (l.Drift or 0) >= 2, ("area %d: %d clouds"):format(k, l.Drift or 0))
+	if k > 0 then
+		local moving = (l.Sway or 0) + (l.Bob or 0) + (l.Spin or 0) + (puffs[k] or 0)
+		check("lively area", moving >= 8 and l.Hover == 6 and l.Swing == 1,
+			("area %d: %d sway/bob/spin/smoke/sparks, %d eggs hover, %d signs swing"):format(k, moving, l.Hover or 0, l.Swing or 0))
+		local fall = Config.Themes[k].Fall
+		check("falling", fall and (l.Fall or 0) >= 30 or not fall and l.Fall == nil, ("area %d: %d falling"):format(k, l.Fall or 0))
+		check("glows", (glowing[k] or 0) >= 4, ("area %d: %d glows"):format(k, glowing[k] or 0))
+	end
+end
+
+-- the map's own sounds: every water or lava fall's pool, lava pool, fire bowl and campfire loops its sound from
+-- Config.Sounds, heard nearby, tagged WorldSound so the Sound Effects switch can silence it
+local loops, sources = {}, { Waterfall = 0, LavaFall = 0, LavaPool = 0, Fire = 0 }
+for _, s in ipairs(CS:GetTagged("WorldSound")) do
+	check("world sound", s:IsA("Sound") and s.Looped and s.Playing and s.SoundId == Config.Sounds[s.Name] and s:GetAttribute("Volume")
+		and s.RollOffMaxDistance > 0, s:GetFullName())
+	loops[s.Name] = (loops[s.Name] or 0) + 1
+end
+for _, d in ipairs(map:GetDescendants()) do
+	if d:IsA("Model") and d.Name == "Cascade" then
+		local style = d:GetAttribute("Style")
+		if style == "Water" then sources.Waterfall += 1 elseif style == "Lava" then sources.LavaFall += 1 end
+	elseif d.Name == "LavaPool" and d:IsA("BasePart") then sources.LavaPool += 1
+	elseif d.Name == "Brazier" or d:IsA("Model") and d.Name == "Deco_Campfire" then sources.Fire += 1 end
+end
+for name, n in pairs(sources) do
+	check("world sounds", n > 0 and loops[name] == n, ("%s: %d sounds for %d sources"):format(name, loops[name] or 0, n))
+end
+
+-- themed builds set into the canyon walls: at least four per area, in its own two kinds (Config.Themes[k].Wall.Builds),
+-- both kinds and both walls in every area, each on its slab of rock
+local builds = {}
+for _, m in ipairs(design and design:GetChildren() or {}) do
+	if m:IsA("Model") and m.Name == "WallBuild" then
+		local cf = m:GetBoundingBox()
+		local k = Util.WorldAt(cf.Position)
+		local style = m:GetAttribute("Style")
+		check("wall build in its theme", k > 0 and table.find(Config.Themes[k].Wall.Builds, style) ~= nil, m:GetFullName() .. (" in area %d: %s"):format(k, tostring(style)))
+		check("wall build on its rock", m:FindFirstChild("BuildRock") ~= nil, m:GetFullName())
+		builds[k] = builds[k] or { n = 0, kinds = {}, sides = {} }
+		builds[k].n += 1
+		builds[k].kinds[style or "?"] = true
+		builds[k].sides[cf.X < M.TrackX and "left" or "right"] = true
+	end
+end
+for k = 1, NW do
+	local b = builds[k] or { n = 0, kinds = {}, sides = {} }
+	local kinds = 0
+	for _, n in ipairs(Config.Themes[k].Wall.Builds or {}) do if b.kinds[n] then kinds += 1 end end
+	check("wall builds", b.n >= 4 and kinds == 2 and b.sides.left and b.sides.right, ("area %d: %d builds, %d kinds"):format(k, b.n, kinds))
 end
 
 return failure or "PASS"

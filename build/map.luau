@@ -150,6 +150,31 @@ local function with(base, extra)
 	for key, v in pairs(extra) do t[key] = v end
 	return deco(t)
 end
+-- What moves on each client (Life.client.lua, with Util.Motion and Util.Glow; see LIFE below): a "Lively" thing carries
+-- its Motion, Amp, Period and Phase (and a Pivot or Reach where it needs one) and a model of them streams in whole; a
+-- "Glow" part carries its Period, Phase and how far it dims (Depth). Its own random stream, so nothing else moves.
+local lrng = Random.new(29)
+local function lively(x, motion, amp, period, attrs)
+	CS:AddTag(x, "Lively")
+	x:SetAttribute("Motion", motion); x:SetAttribute("Amp", amp)
+	x:SetAttribute("Period", period * lrng:NextNumber(0.85, 1.15)); x:SetAttribute("Phase", lrng:NextNumber(0, period))
+	for key, v in pairs(attrs or {}) do x:SetAttribute(key, v) end
+	if x:IsA("Model") then x.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end
+	return x
+end
+local function glow(p, period, depth)
+	CS:AddTag(p, "Glow")
+	p:SetAttribute("Period", period * lrng:NextNumber(0.8, 1.2)); p:SetAttribute("Phase", lrng:NextNumber(0, period)); p:SetAttribute("Depth", depth)
+end
+-- a looping sound heard within `reach` studs of part p (Config.Sounds[name]); Music.client.lua silences the "WorldSound"
+-- ones when Sound Effects is off in Settings, and restores their Volume attribute
+local function loopSound(p, name, volume, reach)
+	local s = Instance.new("Sound")
+	s.Name = name; s.SoundId = Config.Sounds[name]; s.Looped = true; s.Playing = true; s.Volume = volume
+	s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = reach / 8; s.RollOffMaxDistance = reach
+	s:SetAttribute("Volume", volume); CS:AddTag(s, "WorldSound"); s.Parent = p
+	return s
+end
 local function fontOf(name)
 	local ok, f = pcall(function() return Enum.Font[name] end)
 	return ok and f or Enum.Font.FredokaOne
@@ -202,8 +227,10 @@ local function buildBanner(sf, k, world, theme, z, y1)
 	else
 		deco({ Name = "SignBeam", Size = Vector3.new(CANYON_W + 10, 3, 3), CFrame = CFrame.new(M.TrackX, beamY, z), Color = st.BeamColor, Parent = sf })
 	end
-	local panel = deco({ Name = "Banner", Size = Vector3.new(90, 16, 1.2), CFrame = CFrame.new(M.TrackX, y, z), Color = st.Board, CastShadow = false, Parent = sf })
-	local trim = { Name = "SignTrim", Color = st.Trim, Material = st.TrimNeon and Enum.Material.Neon or nil, CastShadow = false, Parent = sf }
+	-- the board, its trim, hangers and drips swing together from the beam (Life.client.lua)
+	local board = Instance.new("Model"); board.Name = "SignBoard"; board.Parent = sf
+	local panel = deco({ Name = "Banner", Size = Vector3.new(90, 16, 1.2), CFrame = CFrame.new(M.TrackX, y, z), Color = st.Board, CastShadow = false, Parent = board })
+	local trim = { Name = "SignTrim", Color = st.Trim, Material = st.TrimNeon and Enum.Material.Neon or nil, CastShadow = false, Parent = board }
 	for _, t in ipairs({ { 92, 1.2, 0, 8.6 }, { 92, 1.2, 0, -8.6 }, { 1.2, 18.4, 45.6, 0 }, { 1.2, 18.4, -45.6, 0 } }) do
 		with(trim, { Size = Vector3.new(t[1], t[2], 1.6), CFrame = CFrame.new(M.TrackX + t[3], y + t[4], z) })
 	end
@@ -214,10 +241,10 @@ local function buildBanner(sf, k, world, theme, z, y1)
 			local n = math.ceil((top - bottom) / 1.6)
 			for i = 0, n - 1 do -- links turned alternately
 				deco({ Name = "SignHanger", Size = Vector3.new(0.5, 1.9, 1.1), CFrame = CFrame.new(M.TrackX + x, bottom + (i + 0.5) * (top - bottom) / n, z) * A(0, i % 2 * math.pi / 2, 0),
-					Color = st.HangerColor, Parent = sf })
+					Color = st.HangerColor, Parent = board })
 			end
 		else
-			deco({ Name = "SignHanger", Size = Vector3.new(0.5, top - bottom, 0.5), CFrame = CFrame.new(M.TrackX + x, (top + bottom) / 2, z), Color = st.HangerColor, Parent = sf })
+			deco({ Name = "SignHanger", Size = Vector3.new(0.5, top - bottom, 0.5), CFrame = CFrame.new(M.TrackX + x, (top + bottom) / 2, z), Color = st.HangerColor, Parent = board })
 		end
 	end
 	-- the area's own touch
@@ -243,7 +270,7 @@ local function buildBanner(sf, k, world, theme, z, y1)
 	elseif st.Extra == "Drips" then
 		for _ = 1, 8 do
 			local x, h = M.TrackX + drng:NextNumber(-42, 42), drng:NextNumber(1.2, 3.2)
-			bit({ Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(x, y - 9.2 - h / 2, z), Material = Enum.Material.Neon })
+			bit({ Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(x, y - 9.2 - h / 2, z), Material = Enum.Material.Neon, Parent = board })
 		end
 	elseif st.Extra == "Clouds" then
 		for _, side in ipairs({ -1, 1 }) do
@@ -262,6 +289,7 @@ local function buildBanner(sf, k, world, theme, z, y1)
 	end
 	bannerFace(panel, Enum.NormalId.Back, line, title, look)
 	bannerFace(panel, Enum.NormalId.Front, line, title, look)
+	lively(board, "Swing", rad(1.5), 5.5, { Pivot = CFrame.new(M.TrackX, top, z) })
 end
 
 -- Egg-odds board standing on the left wall just past the sign, facing the path.
@@ -339,6 +367,7 @@ local function buildProps(sf, theme, k, z, y1)
 				local r = drng:NextNumber(3.5, 5.5)
 				local cf = Util.TrackFrame(x, z) * CFrame.new(0, 0.09, 0)
 				local pool = layers("LavaPool", cf * A(0, 0, rad(90)), r * 2, r * 1.6, Enum.PartType.Cylinder)
+				loopSound(pool, "LavaPool", 0.5, 60)
 				for _ = 1, drng:NextInteger(2, 4) do
 					local a, d = drng:NextNumber(0, math.pi * 2), drng:NextNumber(0, r * 0.6)
 					plate(cf * CFrame.new(math.cos(a) * d, 0.12, math.sin(a) * d * 0.8), drng:NextNumber(0.8, 1.8))
@@ -418,10 +447,11 @@ local function buildDecor(sf, theme, k)
 end
 
 
+local function signZ(k) return k == 1 and M.FootZ - 32 or zoneStart(k) - 4 end -- level 1's sign hangs just past the finish
 for k, world in ipairs(Config.Worlds) do
 	local theme = Config.Themes[k]
 	local sf = folder("World" .. k, stadium)
-	local z = k == 1 and M.FootZ - 32 or zoneStart(k) - 4 -- level 1's sign hangs just past the finish
+	local z = signZ(k)
 	local y = Util.TrackY(z)
 	buildBanner(sf, k, world, theme, z + 3.5, y)
 	buildOdds(sf, world, theme, z - 14)
@@ -474,6 +504,82 @@ local function pebbles(ground, reach, k)
 			drng:NextNumber(0.35, 0.75), obstacles, { Cap = Config.Themes[k].Grass })
 	end
 end
+-- Obstacles sit in the ground instead of on it: an upright look (tree, giant, landmark) moves down or up until the
+-- downhill edge of its bottom is just under the slope, and each one stands on a patch of worn ground with its area's
+-- cover round its foot (Config.Themes[k].Cover). Its own random stream, so the layout and the walls never move.
+local grng = Random.new(19)
+-- returns the bottom's width and depth in the look's own frame; the bottom is every part reaching within a stud of it
+local function plant(m)
+	local corners, low = {}, math.huge
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			for i = 0, 7 do
+				local c = d.CFrame * (d.Size / 2 * Vector3.new(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1))
+				table.insert(corners, c)
+				low = math.min(low, c.Y)
+			end
+		end
+	end
+	local pivot, gap, lo, hi = m:GetPivot(), -math.huge, Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, c in ipairs(corners) do
+		if c.Y < low + 1 then
+			gap = math.max(gap, c.Y - Util.TrackY(c.Z))
+			local l = pivot:PointToObjectSpace(c)
+			lo, hi = lo:Min(l), hi:Max(l)
+		end
+	end
+	m:PivotTo(pivot - Vector3.new(0, gap + 0.15, 0))
+	return hi.X - lo.X, hi.Z - lo.Z
+end
+-- the worn ground under an area's obstacles: muddy grass, trodden snow, scorched ash or a cloud floor
+local function patchColour(k)
+	local theme = Config.Themes[k]
+	return ({ Drifts = theme.Soil:Lerp(theme.Grass, 0.75), Ash = C(42, 32, 30), Puffs = C(255, 255, 255) })[theme.Cover]
+		or theme.Soil:Lerp(theme.Grass, 0.35)
+end
+-- one piece of the area's cover at `at`, a frame on the slope
+local function cover(at, k)
+	local theme = Config.Themes[k]
+	local turn = A(0, grng:NextNumber(0, math.pi * 2), 0)
+	local function piece(props)
+		props.Name = "Cover"; props.CastShadow = false; props.Parent = obstacles
+		return deco(props)
+	end
+	if theme.Cover == "Drifts" then
+		piece({ Shape = Enum.PartType.Ball, Size = Vector3.new(grng:NextNumber(2.4, 3.8), grng:NextNumber(0.9, 1.4), grng:NextNumber(1.8, 2.6)),
+			CFrame = at * CFrame.new(0, 0.1, 0) * turn, Color = C(250, 252, 255) })
+	elseif theme.Cover == "Puffs" then
+		local s = grng:NextNumber(1.8, 3.2)
+		piece({ Shape = Enum.PartType.Ball, Size = Vector3.one * s, CFrame = at * CFrame.new(0, s * 0.15, 0), Color = C(255, 255, 255) })
+	elseif theme.Cover == "Ash" then -- dark chunks, some with an ember glowing beside them
+		local s = grng:NextNumber(0.8, 1.5)
+		piece({ Size = Vector3.one * s, CFrame = at * CFrame.new(0, s * 0.2, 0) * turn * A(grng:NextNumber(-0.5, 0.5), 0, grng:NextNumber(-0.5, 0.5)),
+			Color = grng:NextNumber() < 0.5 and C(40, 32, 30) or C(28, 22, 24) })
+		if grng:NextNumber() < 0.4 then
+			piece({ Size = Vector3.new(grng:NextNumber(0.8, 1.6), 0.12, 0.35), CFrame = at * CFrame.new(grng:NextNumber(-1, 1), 0.08, grng:NextNumber(-1, 1)) * turn,
+				Color = C(255, 120, 30), Material = Enum.Material.Neon })
+		end
+	else -- Tufts: a clump of blades standing straight up out of the slope
+		local h = grng:NextNumber(1.1, 2)
+		local base = CFrame.new(at.Position) * turn
+		local blade = theme.Grass:Lerp(C(0, 0, 0), grng:NextNumber(0.12, 0.25))
+		piece({ Size = Vector3.new(1.1, h, 0.45), CFrame = base * CFrame.new(0, h / 2 - 0.35, 0), Color = blade })
+		piece({ Size = Vector3.new(0.45, h * 0.75, 1), CFrame = base * CFrame.new(0.25, h * 0.375 - 0.35, 0.1), Color = blade })
+	end
+end
+-- worn ground under an obstacle whose bottom is `w` x `d` in the frame `cf` on the slope (two blocks, one turned, so
+-- its edge is ragged), and cover round it
+local function footing(cf, w, d, k)
+	for i, s in ipairs({ 1, 0.8 }) do
+		deco({ Name = "Footing", Size = Vector3.new((w + 2.5) * s, 0.3, (d + 2.5) * s + (i - 1) * 1.5),
+			CFrame = cf * CFrame.new(0, i * 0.07 - 0.02, 0) * A(0, (i - 1) * grng:NextNumber(0.5, 1.1), 0), Color = patchColour(k), CastShadow = false, Parent = obstacles })
+	end
+	local n = math.clamp(math.round((w + d) * 0.6), 5, 12)
+	for i = 1, n do
+		local a = (i - 1 + grng:NextNumber(0, 0.6)) / n * math.pi * 2
+		cover(cf * CFrame.new(math.cos(a) * (w / 2 + 1), 0, math.sin(a) * (d / 2 + 1)), k)
+	end
+end
 function builders.Rock(z, k, x)
 	local s = rng:NextNumber(4, 9)
 	local ground = Util.TrackFrame(x or M.TrackX + rng:NextNumber(-hw + 5, hw - 5), z)
@@ -481,6 +587,7 @@ function builders.Rock(z, k, x)
 	obstacleTags(p, "Rock")
 	dressRock(p, ground, s, k)
 	pebbles(ground, s * 0.6 + 1, k)
+	footing(ground, s * 1.1, s * 0.95, k)
 	return p
 end
 -- a fallen log lying at an angle across part of the path
@@ -499,6 +606,9 @@ function builders.Log(z, k, x)
 		local _, size = look:GetBoundingBox()
 		placeProp(look, ground, len / size.X, obstacles)
 	end
+	for i = 1, 6 do -- the area's cover grown up along both sides of it
+		cover(ground * CFrame.new(grng:NextNumber(-0.45, 0.45) * len, 0, (i % 2 * 2 - 1) * grng:NextNumber(2, 2.6)), k)
+	end
 	return p
 end
 -- only the trunk is an obstacle; the canopy is decoration (no collide/touch/query) tinted like the world's grass
@@ -511,7 +621,9 @@ function builders.Tree(z, k, x)
 	local model = prop(Config.Themes[k].Tree)
 	if model then
 		trunk.Transparency = 1
-		placeProp(model, CFrame.new(base) * A(0, drng:NextNumber(0, math.pi * 2), 0), s, obstacles)
+		local yaw = drng:NextNumber(0, math.pi * 2)
+		local w, d = plant(placeProp(model, CFrame.new(base) * A(0, yaw, 0), s, obstacles))
+		footing(Util.TrackFrame(base.X, base.Z) * A(0, yaw, 0), w, d, k)
 		return trunk
 	end
 	local leaf = Config.Themes[k].Grass:Lerp(C(0, 0, 0), 0.15)
@@ -520,9 +632,11 @@ function builders.Tree(z, k, x)
 			Color = leaf, CanCollide = false, CastShadow = false, Parent = obstacles })
 		ball.CanTouch = false; ball.CanQuery = false
 	end
+	footing(Util.TrackFrame(base.X, base.Z), 3 * s, 3 * s, k)
 	return trunk
 end
--- a giant obstacle in the area's own theme (Config.Themes[k].Giant): a big collider ball half sunk into the path
+-- a giant obstacle in the area's own theme (Config.Themes[k].Giant): a big collider ball half sunk into the path, its
+-- look standing upright and planted in the slope
 function builders.Giant(z, k, x)
 	local s = rng:NextNumber(14, 18)
 	local lim = hw - s / 2 - 4
@@ -532,12 +646,16 @@ function builders.Giant(z, k, x)
 	local look = prop(Config.Themes[k].Giant)
 	if look then
 		p.Transparency = 1
-		placeProp(look, ground * A(0, drng:NextNumber(0, math.pi * 2), 0), s / 2, obstacles)
+		local yaw = drng:NextNumber(0, math.pi * 2)
+		local w, d = plant(placeProp(look, CFrame.new(ground.Position) * A(0, yaw, 0), s / 2, obstacles))
+		footing(ground * A(0, yaw, 0), w, d, k)
+	else
+		footing(ground, s, s, k)
 	end
 	return p
 end
 -- a big piece of the area's scenery standing on the path (Config.Themes[k].Landmarks, taking turns), 14-20 studs
--- across and upright, sunk into the slope; a solid block 92% of its footprint and as tall as it is takes the hits
+-- across and upright, planted in the slope; a solid block 92% of its footprint and as tall as it is takes the hits
 local landmarkCount = {}
 function builders.Landmark(z, k, at)
 	local set = Config.Themes[k].Landmarks
@@ -546,21 +664,34 @@ function builders.Landmark(z, k, at)
 	local s = rng:NextNumber(14, 20)
 	local lim = hw - s / 2 - 4
 	local x = M.TrackX + math.clamp(at and at - M.TrackX or rng:NextNumber(-lim, lim), -lim, lim)
-	local foot = CFrame.new(Util.TrackFrame(x, z).Position - Vector3.new(0, s / 2 * math.tan(Util.TrackAngle), 0)) * A(0, rng:NextNumber(0, math.pi * 2), 0)
+	local yaw = rng:NextNumber(0, math.pi * 2)
+	local foot = CFrame.new(Util.TrackFrame(x, z).Position) * A(0, yaw, 0)
 	local t = prop(name)
 	local p
 	if t then
 		local _, size = t:GetBoundingBox()
-		local cf, look = placeProp(t, foot, s / math.max(size.X, size.Z), obstacles):GetBoundingBox()
+		local m = placeProp(t, foot, s / math.max(size.X, size.Z), obstacles)
+		local w, d = plant(m)
+		local cf, look = m:GetBoundingBox()
 		p = part({ Name = "Landmark", Size = Vector3.new(look.X * 0.92, look.Y, look.Z * 0.92), CFrame = cf, Transparency = 1, Parent = obstacles })
+		footing(Util.TrackFrame(x, z) * A(0, yaw, 0), w, d, k)
 	else -- not imported: a plain rock of its size stands in
 		p = stone("Landmark", s, foot * CFrame.new(0, s * 0.3, 0))
+		footing(Util.TrackFrame(x, z), s, s, k)
 	end
 	obstacleTags(p, "Landmark")
 	p:SetAttribute("Look", name)
 	return p
 end
-function builders.RollingBoulder(z)
+-- the ground a sweeper runs on, across the whole path: worn into the area's ground, or a strip of ice under sliding ice
+local function sweepTrack(z, k, ice)
+	deco({ Name = "SweepTrack", Size = Vector3.new(2 * hw - 2, 0.3, ice and 14 or 10), CFrame = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 0.05, 0),
+		Color = ice and C(190, 232, 255) or Config.Themes[k].Grass:Lerp(patchColour(k), 0.6), Material = ice and Enum.Material.Glass or nil,
+		Transparency = ice and 0.25 or 0,
+		CastShadow = false, Parent = obstacles })
+end
+function builders.RollingBoulder(z, k)
+	sweepTrack(z, k)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, 4.5, 0)
 	local p = stone("Boulder", 9, cf)
 	p:SetAttribute("BaseCF", cf); p:SetAttribute("Range", hw - 5); p:SetAttribute("Freq", rng:NextNumber(0.8, 1.4) * 25 / (hw - 5)); p:SetAttribute("Phase", rng:NextNumber(0, 6.28))
@@ -583,7 +714,8 @@ function builders.RollingBoulder(z)
 end
 -- a big block of ice gliding back and forth across the whole path (moved by Obstacles.lua like a boulder, but it
 -- glides instead of rolling), with a cap of snow riding on it
-function builders.IceBlock(z)
+function builders.IceBlock(z, k)
+	sweepTrack(z, k, true)
 	local s = rng:NextNumber(9, 12)
 	local cf = Util.TrackFrame(M.TrackX, z) * CFrame.new(0, s / 2, 0)
 	local p = part({ Name = "IceBlock", Size = Vector3.one * s, CFrame = cf, Color = C(165, 220, 255), Material = Enum.Material.Glass,
@@ -1096,6 +1228,7 @@ local function cascade(on, d, g, top, w)
 				Color = w.CascadeColor, Material = Enum.Material.Neon, CastShadow = false, Parent = m })
 		end
 	end
+	if w.Cascade == "Water" or w.Cascade == "Lava" then loopSound(pool, w.Cascade == "Water" and "Waterfall" or "LavaFall", 0.7, 140) end
 	if style.Particles then
 		local e = Instance.new("ParticleEmitter")
 		e.Name = style.Particles; e.Texture = "rbxasset://textures/particles/sparkles_main.dds"; e.LightInfluence = 0
@@ -1107,6 +1240,325 @@ local function cascade(on, d, g, top, w)
 		e.Parent = pool
 	end
 end
+
+-- Each area's two builds set into its canyon walls (Config.Themes[k].Wall.Builds: the first stands on the ground, the
+-- second up the face), taking turns along each wall and across from each other: hobbit doors and cottage balconies,
+-- mine entrances and log cabins, ice caves and brainrots frozen in ice, dragon-lair gates and dragon skulls, temple
+-- fronts and golden wings. Each stands on a slab of the rock it is set into, faces the path, keeps clear of the falls
+-- and the odds boards, and no piece's middle passes the wall design's line (hw - 6); the wall dressing it lands on
+-- makes way. Pieces are given in the build's own frame: x along the wall, y up from its foot, z out of the rock.
+-- Its own random stream, so nothing else on the map moves.
+local brng = Random.new(23)
+local V = Vector3.new
+local WOOD, DARK, STONE, WARM = C(150, 100, 60), C(95, 62, 38), C(165, 160, 150), C(255, 220, 140)
+local GOLD, SNOW, ICE = C(255, 205, 90), C(248, 251, 255), C(225, 245, 255)
+local ROUND = A(0, rad(90), 0) -- a cylinder's axis (its X) out of the rock
+local function mix(base, extra)
+	local t = table.clone(base)
+	for key, v in pairs(extra) do t[key] = v end
+	return t
+end
+local function smoke(p)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Smoke"; e.Texture = "rbxasset://textures/particles/smoke_main.dds"; e.Rate = 1.5; e.Lifetime = NumberRange.new(3, 5)
+	e.Speed = NumberRange.new(1.5, 2.5); e.SpreadAngle = Vector2.new(12, 12); e.EmissionDirection = Enum.NormalId.Top
+	e.Size = NumberSequence.new(1, 3.5); e.Transparency = NumberSequence.new(0.35, 1); e.Color = ColorSequence.new(C(215, 215, 215)); e.Parent = p
+end
+-- width along the wall, height, foot over the ground, and how far out of the rock its pieces' middles reach; builders
+-- draw at these sizes and every build stands S times as big (the foot's height over the ground is not scaled)
+local S = 1.5
+local BUILD = {
+	HobbitDoor = { 13, 13, 0, 1.5 }, Balcony = { 15, 11, 24, 6.2 },
+	MineEntrance = { 12, 11, 0, 5 }, LogCabin = { 15, 10, 24, 5.4 },
+	IceCave = { 13, 11, 0, 2.6 }, FrozenBrainrot = { 10, 10, 22, 5.3 },
+	LairGate = { 15, 13, 0, 1.6 }, DragonSkull = { 12, 12, 24, 6.7 },
+	TempleFront = { 16, 15, 0, 3.3 }, GoldWings = { 22, 12, 26, 0.8 },
+}
+local BUILDS = {}
+-- a round green door under a turf overhang, two lit round windows over flower boxes, a chimney puffing smoke
+function BUILDS.HobbitDoor(b, w, theme)
+	b.put({ Name = "DoorStep", Size = V(9, 3, 3), At = V(0, -1.2, 1.5), Color = STONE })
+	b.put({ Name = "DoorStep", Size = V(7, 1, 1.8), At = V(0, 0.8, 0.9), Color = STONE })
+	b.put({ Name = "DoorFrame", Shape = Enum.PartType.Cylinder, Size = V(0.8, 8.6, 8.6), At = V(0, 4.8, 0.4), Turn = ROUND, Color = WOOD })
+	b.put({ Name = "Door", Shape = Enum.PartType.Cylinder, Size = V(0.6, 7, 7), At = V(0, 4.8, 0.9), Turn = ROUND, Color = C(70, 150, 60) })
+	for _, x in ipairs({ -1.6, 1.6 }) do b.put({ Name = "DoorPlank", Size = V(0.25, 6.2, 0.2), At = V(x, 4.8, 1.25), Color = C(50, 115, 45) }) end
+	b.put({ Name = "DoorKnob", Shape = Enum.PartType.Ball, Size = V(0.8, 0.8, 0.8), At = V(2.4, 4.8, 1.4), Color = GOLD })
+	for _, x in ipairs({ -5, 5 }) do
+		b.put({ Name = "WindowFrame", Shape = Enum.PartType.Cylinder, Size = V(0.6, 3.4, 3.4), At = V(x, 8.6, 0.3), Turn = ROUND, Color = WOOD })
+		b.put({ Name = "Window", Shape = Enum.PartType.Cylinder, Size = V(0.4, 2.6, 2.6), At = V(x, 8.6, 0.55), Turn = ROUND, Color = WARM, Material = Enum.Material.Neon })
+		b.put({ Name = "FlowerBox", Size = V(3.4, 0.9, 1.4), At = V(x, 6.4, 0.7), Color = DARK })
+		for i, c in ipairs({ w.Accent, C(255, 220, 80), C(255, 90, 90) }) do
+			b.put({ Name = "Flower", Shape = Enum.PartType.Ball, Size = V(0.9, 0.9, 0.9), At = V(x + (i - 2) * 1.05, 7.1, 0.8), Color = c })
+		end
+	end
+	b.put({ Name = "Turf", Size = V(13, 1.2, 2.6), At = V(0, 11.6, 1.1), Color = theme.Grass })
+	b.put({ Name = "Chimney", Size = V(1.6, 3.6, 1.6), At = V(3.6, 13.4, 0.6), Color = STONE })
+	smoke(b.put({ Name = "ChimneyTop", Size = V(1.9, 0.5, 1.9), At = V(3.6, 15.4, 0.6), Color = C(90, 85, 80) }))
+end
+-- a cottage on a wooden balcony up the face: struts under it, a railing, a lit window, a red roof, flower pots, and a
+-- rope ladder hanging down the rock to the ground
+function BUILDS.Balcony(b, w, theme)
+	b.put({ Name = "Deck", Size = V(15, 1, 6.6), At = V(0, 0, 3.3), Color = WOOD })
+	for _, x in ipairs({ -5.5, 5.5 }) do b.span({ Name = "Strut", Size = V(0.9, 0.9, 0), Color = DARK }, V(x, -6, 0), V(x, -0.5, 5.8)) end
+	b.put({ Name = "Rail", Size = V(15, 0.4, 0.4), At = V(0, 2.6, 6.2), Color = DARK })
+	for _, x in ipairs({ -7.3, -2.4, 2.4, 7.3 }) do b.put({ Name = "RailPost", Size = V(0.45, 2.2, 0.45), At = V(x, 1.5, 6.2), Color = DARK }) end
+	for _, x in ipairs({ -7.3, 7.3 }) do b.put({ Name = "Rail", Size = V(0.4, 0.4, 6.2), At = V(x, 2.6, 3.1), Color = DARK }) end
+	b.put({ Name = "Cottage", Size = V(9, 5.6, 3.8), At = V(-1.5, 3.3, 1.9), Color = C(245, 235, 210) })
+	b.span({ Name = "Roof", Size = V(10.6, 0.7, 0), Color = C(200, 75, 60) }, V(-1.5, 8.2, -0.4), V(-1.5, 6.3, 4.8))
+	b.put({ Name = "CottageDoor", Size = V(1.8, 3.3, 0.3), At = V(-4.4, 2.15, 3.9), Color = DARK })
+	b.put({ Name = "Window", Size = V(2.2, 1.8, 0.3), At = V(0.6, 3.7, 3.9), Color = WARM, Material = Enum.Material.Neon })
+	for i, x in ipairs({ 4.4, 6 }) do
+		b.put({ Name = "Pot", Size = V(1, 0.9, 1), At = V(x, 0.95, 5.2), Color = C(190, 100, 60) })
+		b.put({ Name = "Flower", Shape = Enum.PartType.Ball, Size = V(1.2, 1.2, 1.2), At = V(x, 1.9, 5.2), Color = i == 1 and w.Accent or C(255, 220, 80) })
+	end
+	local bottom = b.floor(6.8)
+	for _, x in ipairs({ 6.2, 7.4 }) do b.put({ Name = "LadderRope", Size = V(0.25, -0.5 - bottom, 0.25), At = V(x, (bottom - 0.5) / 2, 0.7), Color = C(190, 165, 120) }) end
+	for y = -1.7, bottom + 1, -2.4 do b.put({ Name = "LadderRung", Size = V(1.5, 0.3, 0.3), At = V(6.8, y, 0.7), Color = WOOD }) end
+end
+-- a timber-framed mine shaft into the rock under a MINE board and a lantern, rails running out of it under a cart of
+-- gold ore
+function BUILDS.MineEntrance(b, w, theme)
+	b.put({ Name = "MineShaft", Size = V(6.6, 7.8, 0.4), At = V(0, 3.4, 0.2), Color = C(20, 14, 10) })
+	for _, x in ipairs({ -3.9, 3.9 }) do
+		b.put({ Name = "MinePost", Size = V(1.3, 9.4, 1.3), At = V(x, 3.5, 0.9), Color = DARK })
+		b.span({ Name = "MineBrace", Size = V(0.7, 0.7, 0), Color = DARK }, V(x, 5.8, 1.1), V(x * 0.5, 7.9, 1.1))
+	end
+	b.put({ Name = "MineBeam", Size = V(10.6, 1.4, 1.6), At = V(0, 8.6, 1), Color = DARK })
+	surfaceText(b.put({ Name = "MineBoard", Size = V(4.6, 1.6, 0.3), At = V(0, 10.1, 1.1), Color = WOOD }), Enum.NormalId.Front, "MINE", C(255, 225, 150))
+	b.put({ Name = "LanternRope", Size = V(0.2, 1.1, 0.2), At = V(2.6, 7.35, 1.6), Color = C(60, 50, 40) })
+	b.put({ Name = "Lantern", Size = V(0.9, 1.1, 0.9), At = V(2.6, 6.25, 1.6), Color = C(255, 190, 90), Material = Enum.Material.Neon })
+	for _, x in ipairs({ -1.2, 1.2 }) do b.put({ Name = "Rail", Size = V(0.3, 0.3, 5.4), At = V(x, 0.15, 2.7), Color = C(125, 125, 130) }) end
+	for _, z in ipairs({ 0.7, 2.2, 3.7, 5 }) do b.put({ Name = "Sleeper", Size = V(3.4, 0.25, 0.6), At = V(0, 0.02, z), Color = DARK }) end
+	b.put({ Name = "Cart", Size = V(3.2, 1.7, 2.6), At = V(0, 1.45, 3.4), Color = C(100, 100, 105) })
+	b.put({ Name = "CartRim", Size = V(3.5, 0.35, 2.9), At = V(0, 2.4, 3.4), Color = C(70, 70, 75) })
+	for i, c in ipairs({ GOLD, C(255, 235, 130), C(150, 150, 155) }) do
+		b.put({ Name = "Ore", Shape = Enum.PartType.Ball, Size = V(1.2, 1.2, 1.2), At = V((i - 2) * 0.9, 2.7, 3.4 + (i % 2 - 0.5) * 0.6), Color = c })
+	end
+	for _, x in ipairs({ -1.25, 1.25 }) do
+		for _, z in ipairs({ 2.6, 4.2 }) do b.put({ Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = V(0.4, 1, 1), At = V(x, 0.6, z), Color = C(50, 50, 55) }) end
+	end
+end
+-- a log cabin on a plank deck up the face: stacked log walls, a lit window, a mossy roof, a stone chimney puffing
+-- smoke, and a crate hanging from a hoist
+function BUILDS.LogCabin(b, w, theme)
+	b.put({ Name = "Deck", Size = V(14, 1, 5.6), At = V(0, 0, 2.8), Color = WOOD })
+	for _, x in ipairs({ -5, 5 }) do b.span({ Name = "Strut", Size = V(0.9, 0.9, 0), Color = DARK }, V(x, -5.5, 0), V(x, -0.5, 4.8)) end
+	for i = 0, 2 do -- the front wall and both ends in stacked logs
+		local y = 1.35 + i * 1.6
+		b.put({ Name = "CabinLog", Shape = Enum.PartType.Cylinder, Size = V(9.6, 1.7, 1.7), At = V(0, y, 3.4), Color = C(125, 82, 48) })
+		for _, x in ipairs({ -4.4, 4.4 }) do
+			b.put({ Name = "CabinLog", Shape = Enum.PartType.Cylinder, Size = V(3.6, 1.6, 1.6), At = V(x, y + 0.15, 1.6), Turn = ROUND, Color = C(115, 75, 44) })
+		end
+	end
+	b.put({ Name = "CabinDoor", Size = V(1.8, 3.3, 0.3), At = V(-2.2, 2.15, 4.35), Color = DARK })
+	b.put({ Name = "Window", Size = V(1.9, 1.5, 0.3), At = V(2, 3.3, 4.35), Color = WARM, Material = Enum.Material.Neon })
+	b.span({ Name = "Roof", Size = V(11, 0.8, 0), Color = C(85, 58, 38) }, V(0, 7.6, -0.4), V(0, 5.6, 5))
+	b.span({ Name = "RoofMoss", Size = V(10.2, 0.4, 0), Color = w.Ledge }, V(0, 8.1, -0.2), V(0, 6.15, 4.6))
+	b.put({ Name = "Chimney", Size = V(1.4, 4, 1.4), At = V(3.2, 7.4, 1), Color = STONE })
+	smoke(b.put({ Name = "ChimneyTop", Size = V(1.7, 0.5, 1.7), At = V(3.2, 9.5, 1), Color = C(90, 85, 80) }))
+	b.span({ Name = "HoistArm", Size = V(0.6, 0.6, 0), Color = DARK }, V(-7.6, 3.6, 0), V(-7.6, 3.6, 5.4))
+	b.put({ Name = "HoistRope", Size = V(0.2, 6, 0.2), At = V(-7.6, 0.6, 5.1), Color = C(190, 165, 120) })
+	b.put({ Name = "Crate", Size = V(1.8, 1.8, 1.8), At = V(-7.6, -3.2, 5.1), Color = WOOD })
+end
+-- a cave mouth glowing deep blue, framed in chunky ice under a row of icicles, snow drifted at its foot and piled on top
+function BUILDS.IceCave(b, w, theme)
+	b.put({ Name = "CaveMouth", Size = V(7.4, 7.6, 0.4), At = V(0, 3.2, 0.2), Color = C(20, 40, 75) })
+	b.put({ Name = "CaveGlow", Size = V(4.2, 4.6, 0.3), At = V(0, 2.6, 0.35), Color = C(110, 210, 255), Material = Enum.Material.Neon, Transparency = 0.25 })
+	local ice = { Name = "CaveIce", Material = Enum.Material.Glass, Transparency = 0.15 }
+	for _, s in ipairs({ -1, 1 }) do
+		for _, c in ipairs({ { 4.6, 1.2, 2.4, 3.6 }, { 4.5, 4.4, 2.6, 3.2 }, { 3.7, 7.2, 2.8, 2.8 } }) do
+			b.put(mix(ice, { Size = V(c[3], c[4], 2.2), At = V(s * c[1], c[2], 0.9), Turn = A(0, 0, rad(brng:NextNumber(-12, 12))),
+				Color = w.FeatureColor:Lerp(C(255, 255, 255), brng:NextNumber(0.2, 0.5)) }))
+		end
+	end
+	for _, c in ipairs({ { -1.4, 3.6 }, { 1.7, 3.8 } }) do
+		b.put(mix(ice, { Size = V(c[2], 2.4, 2.4), At = V(c[1], 8.6, 0.9), Turn = A(0, 0, rad(brng:NextNumber(-8, 8))), Color = w.FeatureColor:Lerp(C(255, 255, 255), 0.35) }))
+	end
+	for _, x in ipairs({ -2.5, -0.8, 0.9, 2.6 }) do
+		local h = brng:NextNumber(1.6, 3)
+		b.put(mix(ice, { Name = "Icicle", Size = V(0.8, h, 0.8), At = V(x, 7.4 - h / 2, 1.4), Color = ICE }))
+		b.put(mix(ice, { Name = "Icicle", Size = V(0.4, 0.8, 0.4), At = V(x, 7 - h, 1.4), Color = ICE }))
+	end
+	for _, c in ipairs({ { -3.6, 0.1, 1.8, 4.2 }, { 3.8, 0, 1.6, 3.6 }, { 0.2, -0.3, 2.6, 4.8 } }) do -- drifts at its foot
+		b.put({ Name = "Drift", Shape = Enum.PartType.Ball, Size = V(c[4], 1.6, c[4] * 0.7), At = V(c[1], b.floor(c[1]) + c[2], c[3]), Color = SNOW })
+	end
+	b.put({ Name = "SnowCap", Size = V(10.5, 1.2, 2.8), At = V(0, 10.2, 1), Color = SNOW })
+end
+-- a brainrot frozen solid in a block of ice half sunk into the rock, snow on top and icicles under it
+function BUILDS.FrozenBrainrot(b, w, theme)
+	b.put({ Name = "IceBlock", Size = V(9, 9, 6.6), At = V(0, 4.5, 2.3), Color = C(175, 225, 255), Material = Enum.Material.Glass, Transparency = 0.45 })
+	b.put({ Name = "SnowCap", Size = V(9.6, 1, 7.2), At = V(0, 9.3, 2.3), Color = SNOW })
+	for _, x in ipairs({ -3, -0.6, 2.2 }) do
+		local h = brng:NextNumber(1.4, 2.6)
+		b.put({ Name = "Icicle", Size = V(0.8, h, 0.8), At = V(x, -h / 2, 5.2), Color = ICE, Material = Enum.Material.Glass, Transparency = 0.1 })
+	end
+	local all = RS:FindFirstChild("Brainrots") and RS.Brainrots:GetChildren() or {}
+	if #all == 0 then return end
+	local r = all[brng:NextInteger(1, #all)]:Clone()
+	local _, size = r:GetBoundingBox()
+	r:ScaleTo(r:GetScale() * 5.5 * S / math.max(size.X, size.Y, size.Z))
+	-- its middle in the block's, its front (+Z, as on the plots) toward the path, a little askew: frozen mid-pose
+	local cf = r:GetBoundingBox()
+	local offset = r:GetPivot():ToObjectSpace(cf)
+	r:PivotTo(b.at(0, 4.5, 2.3, A(0, math.pi + rad(brng:NextNumber(-20, 20)), rad(brng:NextNumber(-12, 12)))) * offset:Inverse())
+	for _, d in ipairs(r:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true; d.CanCollide = false; d.CanTouch = false; d.CanQuery = false; d.CastShadow = false
+			if d.Material ~= Enum.Material.Neon then d.Material = Enum.Material.SmoothPlastic end -- (a foil shine is lost in the ice)
+			CS:AddTag(d, "NoStuds") -- its pixel face stays readable
+		end
+	end
+	r.Parent = b.m
+end
+-- an iron gate into the dragon's lair with a glowing seam, an obsidian frame crowned with glowing-tipped spikes, and a
+-- fire bowl on each side
+function BUILDS.LairGate(b, w, theme)
+	local IRON, OBSIDIAN = C(45, 40, 42), C(30, 24, 28)
+	for _, x in ipairs({ -1.75, 1.75 }) do b.put({ Name = "GateDoor", Size = V(3.4, 8.4, 0.6), At = V(x, 4.2, 0.4), Color = IRON }) end
+	b.put({ Name = "GateSeam", Size = V(0.3, 8.4, 0.2), At = V(0, 4.2, 0.8), Color = w.FeatureColor, Material = Enum.Material.Neon })
+	for _, y in ipairs({ 2.2, 6.2 }) do b.put({ Name = "GateBand", Size = V(7.2, 0.5, 0.3), At = V(0, y, 0.85), Color = C(75, 70, 72) }) end
+	for _, x in ipairs({ -4.4, 4.4 }) do b.put({ Name = "GatePillar", Size = V(1.8, 11, 1.8), At = V(x, 4.5, 0.7), Color = OBSIDIAN }) end
+	b.put({ Name = "GateLintel", Size = V(10.8, 1.8, 2), At = V(0, 9.9, 0.8), Color = OBSIDIAN })
+	for _, s in ipairs({ { -3.2, -0.8, 3.2 }, { 0, 0, 4.2 }, { 3.2, 0.8, 3.2 } }) do
+		local tip = V(s[1] + s[2], 10.6 + s[3], 0.8)
+		b.span({ Name = "Spike", Size = V(1, 1, 0), Color = OBSIDIAN }, V(s[1], 10.6, 0.8), tip)
+		b.put({ Name = "SpikeTip", Shape = Enum.PartType.Ball, Size = V(0.8, 0.8, 0.8), At = tip, Color = w.FeatureColor, Material = Enum.Material.Neon })
+	end
+	for _, x in ipairs({ -6.4, 6.4 }) do
+		local f = b.floor(x) - 0.3
+		b.put({ Name = "BrazierStand", Size = V(1.2, 3.2 - f, 1.2), At = V(x, (3.2 + f) / 2, 1.2), Color = OBSIDIAN })
+		b.put({ Name = "Brazier", Size = V(2.2, 0.7, 2.2), At = V(x, 3.4, 1.2), Color = IRON })
+		b.put({ Name = "Flame", Shape = Enum.PartType.Ball, Size = V(1.5, 1.5, 1.5), At = V(x, 4.1, 1.2), Color = w.FeatureColor, Material = Enum.Material.Neon })
+		b.put({ Name = "Flame", Shape = Enum.PartType.Ball, Size = V(0.8, 0.8, 0.8), At = V(x, 4.8, 1.2), Color = w.Accent, Material = Enum.Material.Neon })
+	end
+end
+-- a dragon's skull bursting out of the rock: bone cranium and snout, glowing eyes, curling horns, and fangs in an open
+-- jaw drooling lava
+function BUILDS.DragonSkull(b, w, theme)
+	local BONE, SHADE, HOLE = C(228, 218, 195), C(200, 188, 165), C(35, 22, 22)
+	b.put({ Name = "Skull", Size = V(8, 6, 5), At = V(0, 6, 0.5), Color = BONE })
+	b.put({ Name = "Brow", Size = V(8.4, 1.2, 1.4), At = V(0, 7.6, 3.2), Color = SHADE })
+	for _, x in ipairs({ -2, 2 }) do
+		b.put({ Name = "EyeSocket", Size = V(2, 1.6, 0.4), At = V(x, 6.4, 3.05), Color = HOLE })
+		b.put({ Name = "Eye", Size = V(1, 0.8, 0.3), At = V(x, 6.4, 3.25), Color = w.FeatureColor, Material = Enum.Material.Neon })
+	end
+	b.put({ Name = "Snout", Size = V(5, 2.6, 4), At = V(0, 4.6, 4.6), Color = BONE })
+	for _, x in ipairs({ -1, 1 }) do b.put({ Name = "Nostril", Size = V(0.7, 0.5, 0.3), At = V(x, 5.3, 6.65), Color = HOLE }) end
+	b.span({ Name = "Jaw", Size = V(4.6, 1.2, 0), Color = SHADE }, V(0, 2.6, 2.4), V(0, 1.6, 6.4))
+	for _, x in ipairs({ -1.7, -0.6, 0.6, 1.7 }) do b.put({ Name = "Fang", Size = V(0.6, 1.3, 0.6), At = V(x, 2.85, 6.1), Color = C(250, 248, 240) }) end
+	for _, s in ipairs({ -1, 1 }) do -- horns curling up and back into the rock
+		local pts = { V(s * 3.4, 8.6, 1.6), V(s * 4.6, 10.6, 0.8), V(s * 5.3, 12.2, -0.4), V(s * 5, 13.4, -1.6) }
+		for i = 1, 3 do b.span({ Name = "Horn", Size = V(1.5 - i * 0.3, 1.5 - i * 0.3, 0), Color = C(70, 58, 55) }, pts[i], pts[i + 1]) end
+	end
+	for _, x in ipairs({ -1.2, 0.3, 1.5 }) do
+		local h = brng:NextNumber(1.2, 2.6)
+		b.put({ Name = "Drool", Size = V(0.5, h, 0.5), At = V(x, 1.5 - h / 2, 5.6), Color = w.FeatureColor, Material = Enum.Material.Neon })
+	end
+end
+-- a temple front cut into the cliff: marble steps, four columns with gold bases and capitals, a golden door with a
+-- glowing seam, and a stepped pediment around a golden sun
+function BUILDS.TempleFront(b, w, theme)
+	local MARBLE = w.FeatureColor
+	b.put({ Name = "TempleStep", Size = V(16, 4, 5.2), At = V(0, -1.5, 2.6), Color = MARBLE })
+	b.put({ Name = "TempleStep", Size = V(14, 1, 3.8), At = V(0, 1, 1.9), Color = MARBLE })
+	b.put({ Name = "TempleStep", Size = V(12, 1, 2.6), At = V(0, 2, 1.3), Color = MARBLE })
+	b.put({ Name = "TempleWall", Size = V(11.5, 9.5, 0.6), At = V(0, 7.25, 0.3), Color = MARBLE:Lerp(C(0, 0, 0), 0.08) })
+	b.put({ Name = "TempleDoor", Size = V(3.6, 6, 0.3), At = V(0, 5.5, 0.7), Color = GOLD })
+	b.put({ Name = "TempleSeam", Size = V(0.2, 6, 0.2), At = V(0, 5.5, 0.9), Color = w.CascadeColor, Material = Enum.Material.Neon })
+	for _, x in ipairs({ -6, -2.8, 2.8, 6 }) do
+		b.put({ Name = "Column", Shape = Enum.PartType.Cylinder, Size = V(8.4, 1.6, 1.6), At = V(x, 7.3, 2.4), Turn = A(0, 0, rad(90)), Color = MARBLE })
+		for _, y in ipairs({ 2.8, 11.8 }) do b.put({ Name = "ColumnGold", Size = V(2.1, 0.6, 2.1), At = V(x, y, 2.4), Color = GOLD }) end
+	end
+	b.put({ Name = "Entablature", Size = V(14.6, 1.4, 3.4), At = V(0, 12.8, 1.7), Color = MARBLE })
+	b.put({ Name = "Frieze", Size = V(14.7, 0.4, 0.2), At = V(0, 12.6, 3.45), Color = GOLD })
+	for i, s in ipairs({ { 13, 3.2 }, { 9, 3 }, { 5, 2.8 } }) do
+		b.put({ Name = "Pediment", Size = V(s[1], 1, s[2]), At = V(0, 13 + i, s[2] / 2), Color = MARBLE })
+	end
+	b.put({ Name = "TempleSun", Shape = Enum.PartType.Cylinder, Size = V(0.3, 1.8, 1.8), At = V(0, 14.6, 3.3), Turn = ROUND, Color = GOLD })
+end
+-- golden wings spread across the face from a glowing halo round a gold sun, three rows of feathers a side, gold tips
+function BUILDS.GoldWings(b, w, theme)
+	b.put({ Name = "Halo", Shape = Enum.PartType.Cylinder, Size = V(0.3, 6, 6), At = V(0, 6, 0.2), Turn = ROUND, Color = GOLD, Material = Enum.Material.Neon })
+	b.put({ Name = "HaloInner", Shape = Enum.PartType.Cylinder, Size = V(0.3, 4.4, 4.4), At = V(0, 6, 0.4), Turn = ROUND, Color = w.FeatureColor })
+	b.put({ Name = "Sun", Shape = Enum.PartType.Cylinder, Size = V(0.4, 2.4, 2.4), At = V(0, 6, 0.65), Turn = ROUND, Color = GOLD })
+	for _, s in ipairs({ -1, 1 }) do
+		for row = 0, 2 do -- the top row lifts, the lower ones droop
+			for f = 0, 2 do
+				local len, ang = 6.5 - row * 1.4 - f * 0.3, rad(28 - row * 22 - f * 7)
+				local base = V(s * (3 + f * 1.6), 7.2 - row * 1.9, 0.5)
+				local tip = base + V(s * math.cos(ang) * len, math.sin(ang) * len, 0)
+				b.span({ Name = "Feather", Size = V(0.5, 2, 0), Color = w.FeatureColor }, base, tip)
+				b.put({ Name = "FeatherTip", Size = V(2, 2, 0.55), At = tip, Turn = A(0, 0, s * ang), Color = GOLD })
+			end
+		end
+	end
+end
+-- the build `name` near distance d along a canyon wall (`on`, see the loop below), in area k; `avoid(z, width)` says
+-- where it must not stand. One up the face may reach further over the path (hw - 12) than one on the ground (hw - 6).
+local function build(on, d, k, name, avoid)
+	local W, H, up, out = table.unpack(BUILD[name])
+	W, H, out = W * S, H * S, out * S
+	-- the spot within 12 studs where the rock stands furthest back over the build's face
+	local best, back
+	for _, s in ipairs({ 0, -6, 6, -12, 12 }) do
+		if avoid(on.at(d + s).Y, W) then continue end
+		local most = -math.huge
+		for _, fx in ipairs({ -0.45, 0, 0.45 }) do
+			for _, fy in ipairs({ 0.05, 0.5, 0.95 }) do
+				local q = on.at(d + s + fx * W)
+				local pos = on.rock(d + s + fx * W, Util.TrackY(q.Y) + up + fy * H)
+				if pos then most = math.max(most, Vector3.new(pos.X - q.X, 0, pos.Z - q.Y):Dot(on.inward)) end
+			end
+		end
+		if most > -math.huge and (not back or most < back) then best, back = s, most end
+	end
+	if not best then return end
+	-- set just in front of that rock, unless that would bring a piece's middle past its line: then into the rock
+	local q = on.at(d + best)
+	local reach = up > 0 and hw - 12 or hw - 6
+	local P = Vector3.new(q.X, Util.TrackY(q.Y) + up, q.Y) + on.inward * math.min(back + 0.3, math.abs(q.X - M.TrackX) - (reach + 0.3) - out)
+	local F = CFrame.lookAt(P, P + on.inward)
+	local foot = up > 0 and -7 or -3 -- (builder units) the slab reaches under a build up the face, for its struts
+	local function inside(p, pad, front)
+		local l = F:PointToObjectSpace(p)
+		return math.abs(l.X) < W / 2 + pad and l.Y > foot * S - 1 and l.Y < H + 3 + pad and l.Z > -(front or out + 5) and l.Z < 14
+	end
+	for _, x in ipairs(design:GetDescendants()) do -- (rock strata stay: its slab covers them)
+		if x:IsA("BasePart") and x.Name ~= "Strata" and not x:FindFirstAncestor("Cascade") and not x:FindFirstAncestor("WallBuild") and inside(x.Position, 1) then
+			x:Destroy()
+		end
+	end
+	for _, x in ipairs(stadium:GetDescendants()) do -- (nothing stands in front of a door or a gate either)
+		if x:IsA("Model") and x:GetAttribute("Decor") and not x:GetAttribute("OnWall") and inside(x:GetPivot().Position, 3, up > 0 and out + 5 or 16) then
+			x:Destroy()
+		elseif x:IsA("BasePart") and (x.Name == "Lantern" or x.Name == "LanternPost") and inside(x.Position, 1) then
+			x:Destroy()
+		end
+	end
+	local m = Instance.new("Model"); m.Name = "WallBuild"; m:SetAttribute("Style", name); m.Parent = design
+	local b = { m = m }
+	function b.at(x, y, z, turn) return F * CFrame.new(x * S, y * S, -z * S) * (turn or CFrame.identity) end
+	function b.put(props) -- a piece at At, turned by Turn
+		local at = props.At
+		props.CFrame, props.Size = b.at(at.X, at.Y, at.Z, props.Turn), props.Size * S
+		props.At, props.Turn, props.CastShadow, props.Parent = nil, nil, false, m
+		return deco(props)
+	end
+	function b.span(props, p0, p1) -- a piece from p0 to p1, Size.Z long
+		local w0, w1 = b.at(p0.X, p0.Y, p0.Z).Position, b.at(p1.X, p1.Y, p1.Z).Position
+		props.Size = Vector3.new(props.Size.X * S, props.Size.Y * S, (w1 - w0).Magnitude)
+		props.CFrame, props.CastShadow, props.Parent = CFrame.lookAt((w0 + w1) / 2, w1), false, m
+		return deco(props)
+	end
+	function b.floor(x) return (Util.TrackY(b.at(x, 0, 0).Z) - P.Y) / S end -- the ground's height at x along the wall
+	-- the slab of rock it is set into, in that rock's colour, with a chunk on top so it doesn't read as a box
+	local _, _, rock = on.rock(d + best, P.Y + H / 2)
+	local colour = rock and rock.Color or Config.Themes[k].Wall.Bands[2]
+	W, H = W / S, H / S -- (back to builder units)
+	b.put({ Name = "BuildRock", Size = V(W + 2, H + 1 - foot, 8), At = V(0, (H + 1 + foot) / 2, -4), Color = colour })
+	b.put({ Name = "BuildRock", Size = V(W * 0.45, 3, 6), At = V(brng:NextNumber(-0.25, 0.25) * W, H + 1.5, -3), Turn = A(0, 0, rad(brng:NextNumber(-8, 8))), Color = colour })
+	BUILDS[name](b, Config.Themes[k].Wall, Config.Themes[k])
+end
 for i, a in ipairs(WALL_LOOP) do
 	local b = WALL_LOOP[i % #WALL_LOOP + 1]
 	local len = (b - a).Magnitude
@@ -1117,7 +1569,7 @@ for i, a in ipairs(WALL_LOOP) do
 	function on.rock(d, y)
 		local q = a:Lerp(b, math.clamp(d, 0, len) / len)
 		local r = workspace:Raycast(Vector3.new(q.X, y, q.Y) + inward * 30, -inward * 45, rayWall)
-		if r and r.Instance.Name == "Cliff" then return r.Position, r.Normal end
+		if r and r.Instance.Name == "Cliff" then return r.Position, r.Normal, r.Instance end
 	end
 	-- a piece set on the rock at (d, y), its front facing out of the cliff `out` studs off it, then turned by `extra`
 	function on.stick(props, d, y, out, extra)
@@ -1141,13 +1593,33 @@ for i, a in ipairs(WALL_LOOP) do
 		ledge(on, d, Util.TrackY(q.Y), (zoneTheme(q.X, q.Y) or Config.Themes[1]).Wall)
 		d += 36 * wrng:NextNumber(0.75, 1.25)
 	end
-	-- a canyon side (it runs up the mountain): one cascade per area, somewhere near the middle of its stretch
+	-- a canyon side (it runs up the mountain): one cascade per area, somewhere near the middle of its stretch, then four
+	-- spots per area taking turns between its two builds, the ground one across from the one up the face
 	local along = (b - a).Unit
 	if math.abs(along.X) < 1e-3 and math.min(a.Y, b.Y) < M.FootZ - M.ZoneLength then
+		local falls = {}
 		for k = 1, NW do
 			local z = Util.ZoneCenterZ(k) + wrng:NextNumber(-40, 40)
 			local dk = (Vector2.new(a.X, z) - a):Dot(along)
-			if dk > 0 and dk < len then cascade(on, dk, Util.TrackY(z), wallHeight(z), Config.Themes[k].Wall) end
+			if dk > 0 and dk < len then
+				cascade(on, dk, Util.TrackY(z), wallHeight(z), Config.Themes[k].Wall)
+				table.insert(falls, z)
+			end
+		end
+		local left = inward.X > 0 -- (the odds boards hang on the left wall)
+		local function avoid(z, width)
+			for _, f in ipairs(falls) do
+				if math.abs(z - f) < width / 2 + 14 then return true end
+			end
+			local k = Util.WorldAt(Vector3.new(0, 0, z))
+			return left and k > 0 and math.abs(z - (signZ(k) - 14)) < width / 2 + 9
+		end
+		for k = 1, NW do
+			local set = Config.Themes[k].Wall.Builds
+			for s = 1, 4 do
+				local z = zoneStart(k) - (s - 0.5) * M.ZoneLength / 4 + brng:NextNumber(-6, 6)
+				build(on, (Vector2.new(a.X, z) - a):Dot(along), k, set[(s + (left and 0 or 1)) % 2 + 1], avoid)
+			end
 		end
 	end
 end
@@ -1239,6 +1711,127 @@ for i = 1, #plotColors do
 	plot.PrimaryPart = floor
 	plot.Parent = plots
 end
+
+---------------------------------------------------------------- LIFE (visual only)
+-- The map comes alive on each client (Life.client.lua): trees, bushes, flowers and mushrooms sway, floating clouds,
+-- islands and stars bob and turn, the windmill's sails turn, eggs hover, clouds drift high over every area and the hub,
+-- petals, leaves or ash fall where the area has them (Config.Themes[k].Fall), windows, eyes, flames and lava breathe or
+-- flicker, and vents, volcanoes, campfires, fire bowls and dragon skulls smoke or spark. A floating look that is an
+-- obstacle keeps its feet on the path: it only sways or turns in place.
+local MOVES = { -- motion, amp, period
+	Tree_Grassy = { "Sway", 0.03, 4.5 }, Tree_Forest = { "Sway", 0.03, 5 }, Tree_Ice = { "Sway", 0.02, 5.5 }, Tree_Lava = { "Sway", 0.015, 6 },
+	Tree_Sky = { "Sway", 0.035, 4 }, Deco_Bush = { "Sway", 0.05, 3.2 }, Deco_Flowers = { "Sway", 0.09, 2.6 }, Deco_Mushroom = { "Sway", 0.05, 3.4 },
+	Deco_Pine = { "Sway", 0.035, 4.2 }, Deco_Snowman = { "Sway", 0.04, 3 }, Giant_Mushroom = { "Sway", 0.02, 5 }, Giant_Cloud = { "Sway", 0.025, 6 },
+	Deco_IceCrystal = { "Spin", 0, 14 }, Deco_Star = { "Spin", 0.6, 6 }, Deco_Cloud = { "Bob", 0.8, 6 }, Deco_Island = { "Bob", 1, 7 },
+}
+local GROUNDED = { Deco_Star = { "Spin", 0, 8 }, Deco_Cloud = { "Sway", 0.03, 6 }, Deco_Island = { "Sway", 0.02, 7 } }
+for _, root in ipairs({ stadium, obstacles }) do
+	for _, m in ipairs(root:GetDescendants()) do
+		local move = m:IsA("Model") and (root == obstacles and GROUNDED[m.Name] or MOVES[m.Name])
+		if move then lively(m, move[1], move[2], move[3]) end
+	end
+end
+for _, m in ipairs(stadium:GetDescendants()) do -- the windmill's sails (and hub) turn about the hub
+	if m:IsA("Model") and m.Name == "Deco_Windmill" then
+		local sails, hub, sail = Instance.new("Model"), nil, nil
+		sails.Name = "Sails"
+		for _, p in ipairs(m:GetChildren()) do
+			if p:IsA("BasePart") and (p.Name:match("^Sail") or p.Name:match("^Hub")) then
+				if p.Name:match("^Hub") and (not hub or p.Size.Magnitude > hub.Size.Magnitude) then hub = p end
+				if p.Name:match("^Sail") and (not sail or p.Size.Magnitude > sail.Size.Magnitude) then sail = p end
+				p.Parent = sails
+			end
+		end
+		sails.Parent = m
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+		if hub and sail then lively(sails, "Turn", 0, 8, { Pivot = CFrame.new(hub.Position) * sail.CFrame.Rotation }) end
+	end
+end
+for _, e in ipairs(CS:GetTagged("EggPedestal")) do lively(e.Parent:IsA("Model") and e.Parent or e, "Hover", 0.5, 2.8) end
+local GLOWS = { -- period, how far it dims
+	Window = { 3, 0.3 }, Lantern = { 0.7, 0.45 }, CaveGlow = { 2.5, 0.5 }, Eye = { 1.8, 0.6 }, GateSeam = { 2, 0.5 }, SpikeTip = { 1.5, 0.6 },
+	Flame = { 0.45, 0.5 }, Halo = { 3, 0.4 }, TempleSeam = { 2.5, 0.5 }, LavaPool = { 3, 0.3 }, Glow = { 2, 0.4 },
+}
+for _, root in ipairs({ stadium, design, obstacles }) do
+	for _, p in ipairs(root:GetDescendants()) do
+		local g = p:IsA("BasePart") and GLOWS[p.Name]
+		if g then glow(p, g[1], g[2]) end
+	end
+end
+-- smoke and sparks, from an attachment standing upright at `at` on part p
+local function puff(p, at, kind)
+	local a = Instance.new("Attachment"); a.Name = kind; a.Parent = p; a.WorldCFrame = CFrame.new(at)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = kind; e.EmissionDirection = Enum.NormalId.Top; e.LightInfluence = kind == "Smoke" and 1 or 0
+	if kind == "Smoke" then
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"; e.Color = ColorSequence.new(C(90, 85, 85)); e.Rate = 2
+		e.Lifetime = NumberRange.new(3, 5); e.Speed = NumberRange.new(2, 4); e.SpreadAngle = Vector2.new(12, 12)
+		e.Size = NumberSequence.new(1.5, 5); e.Transparency = NumberSequence.new(0.35, 1)
+	elseif kind == "Flames" then
+		e.Texture = "rbxasset://textures/particles/fire_main.dds"; e.Color = ColorSequence.new(C(255, 200, 80), C(255, 80, 20)); e.Rate = 12
+		e.Lifetime = NumberRange.new(0.5, 0.9); e.Speed = NumberRange.new(2, 4); e.SpreadAngle = Vector2.new(10, 10)
+		e.Size = NumberSequence.new(1.6, 0.3); e.LightEmission = 1
+	else -- Sparks
+		e.Texture = "rbxasset://textures/particles/fire_sparks_main.dds"; e.Color = ColorSequence.new(C(255, 210, 90), C(255, 90, 20)); e.Rate = 3
+		e.Lifetime = NumberRange.new(1.5, 3); e.Speed = NumberRange.new(2, 4); e.SpreadAngle = Vector2.new(30, 30)
+		e.Size = NumberSequence.new(0.3, 0); e.LightEmission = 1; e.Acceleration = Vector3.new(0, 1, 0)
+	end
+	e.Parent = a
+end
+local function top(m)
+	local cf, size = m:GetBoundingBox()
+	return cf.Position + Vector3.new(0, size.Y / 2 - 0.3, 0)
+end
+for _, root in ipairs({ stadium, obstacles, design }) do
+	for _, x in ipairs(root:GetDescendants()) do
+		if x:IsA("Model") and (x.Name == "Deco_Vent" or x.Name == "Giant_Volcano") then
+			puff(x:FindFirstChildWhichIsA("BasePart"), top(x), "Smoke")
+			if x.Name == "Giant_Volcano" then puff(x:FindFirstChildWhichIsA("BasePart"), top(x), "Sparks") end
+		elseif x:IsA("Model") and x.Name == "Deco_Campfire" then
+			local fire = x:FindFirstChild("Glow") or x:FindFirstChildWhichIsA("BasePart")
+			puff(fire, fire.Position, "Flames"); puff(fire, top(x) + Vector3.new(0, 2, 0), "Smoke")
+			loopSound(fire, "Fire", 0.5, 60)
+		elseif x:IsA("BasePart") and x.Name == "Embers" and x.Parent.Name == "Tree_Lava" then
+			puff(x, x.Position, "Sparks")
+		elseif x:IsA("BasePart") and x.Name == "Brazier" then
+			puff(x, x.Position + Vector3.new(0, x.Size.Y / 2, 0), "Flames")
+			loopSound(x, "Fire", 0.45, 50)
+		elseif x:IsA("BasePart") and x.Name == "Nostril" and x.CFrame:PointToObjectSpace(x.Parent:GetBoundingBox().Position).X > 0 then
+			puff(x, x.Position, "Smoke") -- one nostril a skull
+		end
+	end
+end
+-- clouds drifting high over every area and the hub: a cluster of big puffs sliding slowly back and forth
+local function skyCloud(parent, at)
+	local m = Instance.new("Model"); m.Name = "SkyCloud"
+	local n = lrng:NextInteger(4, 6)
+	for i = 1, n do
+		deco({ Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.one * lrng:NextNumber(9, 16), Color = C(255, 255, 255), CastShadow = false, Parent = m,
+			CFrame = CFrame.new(at + Vector3.new((i - n / 2) * lrng:NextNumber(5, 8), lrng:NextNumber(-2, 3), lrng:NextNumber(-4, 4))) })
+	end
+	m.WorldPivot = CFrame.new(at); m.Parent = parent
+	lively(m, "Drift", lrng:NextNumber(15, 30), 120, { Reach = 1500 })
+end
+-- petals, leaves or ash drifting down from their own spots in the air to the ground, over and over
+local function fallers(parent, colours, n, x0, x1, z0, z1)
+	for _ = 1, n do
+		local x, z, h = lrng:NextNumber(x0, x1), lrng:NextNumber(z0, z1), lrng:NextNumber(16, 28)
+		local g = z <= M.FootZ and Util.TrackY(z) or 0
+		lively(deco({ Name = "Faller", Size = Vector3.new(0.9, 0.12, 0.7), CFrame = CFrame.new(x, g + h, z), Color = colours[lrng:NextInteger(1, #colours)],
+			CastShadow = false, Parent = parent }), "Fall", h + 1, lrng:NextNumber(8, 13))
+	end
+end
+for k = 1, NW do
+	local sf, z0, z1 = stadium:FindFirstChild("World" .. k), zoneStart(k + 1), zoneStart(k)
+	for i = 1, 3 do
+		local z = z1 - (i - 0.5) * M.ZoneLength / 3 + lrng:NextNumber(-20, 20)
+		skyCloud(sf, Vector3.new(M.TrackX + lrng:NextNumber(-75, 75), Util.TrackY(z) + lrng:NextNumber(95, 130), z))
+	end
+	if Config.Themes[k].Fall then fallers(sf, Config.Themes[k].Fall, 50, M.TrackX - hw + 5, M.TrackX + hw - 5, z0 + 5, z1 - 5) end
+end
+local hubLife = folder("Hub", stadium) -- the base wears Grassy Base's petals
+for _, x in ipairs({ -95, 90 }) do skyCloud(hubLife, Vector3.new(x, lrng:NextNumber(95, 120), lrng:NextNumber(-50, 30))) end
+fallers(hubLife, Config.Themes[1].Fall, 30, -135, 135, -65, 45)
 
 ---------------------------------------------------------------- STUDS
 -- Classic studs on everything in Map and Plots: plain parts get stud surfaces on all six faces (Plastic), meshes a

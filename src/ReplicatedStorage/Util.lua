@@ -165,6 +165,30 @@ function Util.Ripple(minSize, maxSize, period, phase, t)
 	return minSize + (maxSize - minSize) * f, f
 end
 
+-- The map's own motion (Life.client.lua; build/map.luau tags what moves "Lively"): the offset from a thing's resting
+-- pivot at time t. Sway tips it about its base and Swing rocks it about its pivot's X axis like a hanging sign (amp
+-- radians); Bob lifts it up and down (amp studs) and Spin does too while turning once a period; Hover lifts an egg up
+-- to amp and back with a little wobble; Drift slides it along X (amp studs); Turn turns it about its pivot's Z axis once
+-- a period (windmill sails); Fall drops it amp studs once a period, fluttering, and starts over at the top.
+function Util.Motion(kind, amp, period, phase, t)
+	local a = (t + phase) / period * 2 * math.pi
+	if kind == "Sway" then return CFrame.Angles(math.sin(a) * amp, 0, math.sin(a * 0.77 + 1.3) * amp * 0.7)
+	elseif kind == "Swing" then return CFrame.Angles(math.sin(a) * amp, 0, 0)
+	elseif kind == "Bob" then return CFrame.new(0, math.sin(a) * amp, 0)
+	elseif kind == "Spin" then return CFrame.new(0, math.sin(a) * amp, 0) * CFrame.Angles(0, a, 0)
+	elseif kind == "Hover" then return CFrame.new(0, (1 - math.cos(a)) / 2 * amp, 0) * CFrame.Angles(math.sin(a * 2) * 0.06, 0, math.sin(a * 2 + 1) * 0.06)
+	elseif kind == "Drift" then return CFrame.new(math.sin(a) * amp, 0, 0)
+	elseif kind == "Turn" then return CFrame.Angles(0, 0, a)
+	elseif kind == "Fall" then return CFrame.new(math.sin(a * 3) * 1.5, -((t + phase) / period % 1) * amp, 0) * CFrame.Angles(a * 2, a * 1.3, 0)
+	end
+	return CFrame.identity
+end
+-- How bright a breathing glow is at time t (Life.client.lua): 0.2 to 1, a slow swell with a quicker flicker on it.
+function Util.Glow(period, phase, t)
+	local a = (t + phase) / period * 2 * math.pi
+	return 0.6 + 0.3 * math.sin(a) + 0.1 * math.sin(a * 3.7 + 1)
+end
+
 -- How worn out you get walking up toward the first area you lack the Speed for: 0 = fresh, 1 = too tired to go on.
 -- It builds over the last TIRED_FROM studs before that area's gate, is full from TIRED_FULL studs out to just past
 -- it, and lets go 10 studs past (someone who flew over isn't stuck crawling). Also returns that area's index.

@@ -119,6 +119,7 @@ local function refreshInventory()
 				return
 			end
 			local ok, msg = Net.Func("Sell"):InvokeServer(entry.Id)
+			if ok then UI.Sound("Sell") end
 			UI.Toast(msg, ok and C.Green or C.Red)
 		end })
 	end
@@ -140,7 +141,10 @@ local function shopRow(order, swatch, title, sub, onBuy)
 	local btn = UI.Button({ Text = "", Color = C.Green, Size = UDim2.fromOffset(150, 42), Position = UDim2.new(1, -160, 0, 9), Parent = row, OnClick = onBuy })
 	return btn, subL
 end
-local function buyResult(ok, msg) UI.Toast(msg, ok and C.Green or C.Red) end
+local function buyResult(ok, msg)
+	if ok then UI.Sound("Buy") end
+	UI.Toast(msg, ok and C.Green or C.Red)
+end
 local floorBtn, floorSub = shopRow(0, Color3.fromRGB(255, 255, 255), "🏠 Upgrade Plot", "", function()
 	buyResult(Net.Func("BuyFloor"):InvokeServer())
 end)
@@ -165,7 +169,7 @@ end
 UI.StateChanged.Event:Connect(refreshShop)
 
 ---------------------------------------------------------------- settings
-local _, setBody = UI.Panel("Settings", "⚙️ Settings", UDim2.fromOffset(460, 370))
+local _, setBody = UI.Panel("Settings", "⚙️ Settings", UDim2.fromOffset(460, 440))
 UI.new("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = setBody })
 local function toggle(order, key, text)
 	local row = UI.Round(UI.new("Frame", { BackgroundColor3 = C.PanelLight, Size = UDim2.new(1, 0, 0, 54), LayoutOrder = order, Parent = setBody }), 10)
@@ -182,8 +186,9 @@ local function toggle(order, key, text)
 end
 toggle(1, "CameraShake", "📳 Camera Shake")
 toggle(2, "Sounds", "🔊 Sound Effects")
-toggle(3, "Animations", "🐉 Brainrot Animations")
-toggle(4, "Detail", "✨ High Detail")
+toggle(3, "Music", "🎵 Music")
+toggle(4, "Animations", "🐉 Brainrot Animations")
+toggle(5, "Detail", "✨ High Detail")
 
 ---------------------------------------------------------------- mutation machine
 local machine, mBody = UI.Panel("Machine", "🧬 Mutation Machine", UDim2.fromOffset(820, 500))
@@ -277,6 +282,7 @@ spinBtn.Activated:Connect(function()
 	if spinning or not selectedEntry() then return end
 	spinning = true
 	machineFx(true)
+	UI.Sound("Spin")
 	local res = Net.Func("SpinMutation"):InvokeServer(selected)
 	if not res or not res.ok then
 		machineFx(false); spinning = false
@@ -284,6 +290,7 @@ spinBtn.Activated:Connect(function()
 		return
 	end
 	playReel(res.result)
+	UI.Sound("Reveal")
 	machineFx(false)
 	if res.guaranteed then UI.Toast("Pity triggered! 🌈", C.Gold) end
 	if res.needsChoice then
