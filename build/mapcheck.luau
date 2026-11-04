@@ -158,11 +158,26 @@ local ARCHY = { Arch = true, ArchGlow = true, FinishPost = true, FinishGlow = tr
 for _, d in ipairs(map:GetDescendants()) do
 	check("no arches", not ARCHY[d.Name] and not d.Name:match("^Arch_"), d:GetFullName())
 end
-if props and props:FindFirstChild("Shop") then
-	local hub = map:FindFirstChild("Hub")
-	local counter = hub and hub:FindFirstChild("ShopCounter")
-	check("shop model", hub and hub:FindFirstChild("Shop") and not hub:FindFirstChild("ShopRoof") and not hub:FindFirstChild("ShopPost"), "Map.Hub")
-	check("shop counter", counter and counter.CanCollide and counter.Transparency == 1 and counter:FindFirstChildOfClass("ProximityPrompt"), "Map.Hub.ShopCounter")
+-- the shop: a hand-built timber kiosk (no Blender stall, no dark sign); the counter stays the collider and prompt
+-- holder; a SHOP board on the ridge and one on the side wall; an iron weathervane swinging about the vertical
+do
+	local hubM = map:FindFirstChild("Hub")
+	local kiosk, counter = hubM and hubM:FindFirstChild("ShopKiosk"), hubM and hubM:FindFirstChild("ShopCounter")
+	check("shop kiosk", kiosk and not hubM:FindFirstChild("Shop") and not hubM:FindFirstChild("ShopSign"), "Map.Hub.ShopKiosk")
+	local prompt = counter and counter:FindFirstChildOfClass("ProximityPrompt")
+	check("shop counter", counter and CS:HasTag(counter, "ShopStand") and counter.CanCollide and math.abs(counter.Size.X - 14) < 0.1
+		and math.abs(counter.Size.Z - 5) < 0.1 and Vector3.new(counter.Position.X - 62, 0, counter.Position.Z + 25).Magnitude < 0.1
+		and prompt and prompt.ActionText == "Open Shop" and prompt.MaxActivationDistance == 12, "Map.Hub.ShopCounter")
+	local boards = 0
+	for _, d in ipairs(kiosk and kiosk:GetDescendants() or {}) do
+		local l = d.Name == "ShopBoard" and d:FindFirstChildWhichIsA("TextLabel", true)
+		if l and l.Text == "SHOP" then boards += 1 end
+	end
+	check("shop boards", boards == 2, boards .. " SHOP boards")
+	local vane = kiosk and kiosk:FindFirstChild("Weathervane", true)
+	local pivot = vane and vane:GetAttribute("Pivot")
+	check("weathervane swings", vane and CS:HasTag(vane, "Lively") and vane:GetAttribute("Motion") == "Swing" and typeof(pivot) == "CFrame"
+		and math.abs(pivot.XVector.Y) > 0.99, "Weathervane")
 end
 
 -- every cliff wears a flat layer of grass over its whole top: straight down onto any cliff, the first thing hit is
@@ -580,6 +595,154 @@ end
 check("no arena", map:FindFirstChild("Arena") == nil and not (map:FindFirstChild("Stadium") and map.Stadium:FindFirstChild("Arena")), "Map.Arena")
 check("plots near the path", plotFront - M.FootZ <= 75, ("%.0f studs from the plots to the path"):format(plotFront - M.FootZ))
 
+-- the hub (Plaza): nothing stands where players walk (flat paving under a zone's floor is fine), a part budget for
+-- phones, a round spawn plaza and five stone walks. Zones: name, x0, x1, z0, z1, y0, y1, on the slope
+local HUB_ZONES = {
+	{ "spawn pad", -7, 7, -57, -43, 1.2, 12 },
+	{ "spawn to the path", -30, 30, -70, -43, 1.2, 14 },
+	{ "canyon mouth", -100, 100, -140, -67, 0.6, 30, true },
+	{ "plot-front lane", -140, 140, -11, 0, 0.6, 14 },
+	{ "shop counter front", 52, 72, -36, -28, 0.6, 9 },
+	{ "machine panel front", -68, -52, -68, -60.5, 0.6, 10 },
+}
+for i, t in ipairs(Config.Treadmills) do
+	local x = (i - (#Config.Treadmills + 1) / 2) * 16
+	table.insert(HUB_ZONES, { t.Name .. " belt", x - 3.2, x + 3.2, -29.5, -12, 1.6, 7.5 })
+end
+local function worldBox(p)
+	local lo, hi, h = Vector3.one * math.huge, -Vector3.one * math.huge, p.Size / 2
+	for _, c in ipairs({ Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1),
+		Vector3.new(-1, 1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, -1, -1) }) do
+		local w = p.CFrame:PointToWorldSpace(c * h)
+		lo, hi = lo:Min(w), hi:Max(w)
+	end
+	return lo, hi
+end
+-- the first walk zone a part's world box enters, or nil
+local function inZone(p)
+	local lo, hi = worldBox(p)
+	for _, z in ipairs(HUB_ZONES) do
+		local g = z[8] and Util.TrackY((lo.Z + hi.Z) / 2) or 0
+		if hi.X > z[2] and lo.X < z[3] and hi.Z > z[4] and lo.Z < z[5] and hi.Y > z[6] + g and lo.Y < z[7] + g then return z[1] end
+	end
+	return nil
+end
+local hubParts = {}
+for _, root in ipairs({ map:FindFirstChild("Hub") or tmp, map:FindFirstChild("Treadmills") or tmp,
+	map:FindFirstChild("Stadium") and map.Stadium:FindFirstChild("Hub") or tmp }) do
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(hubParts, d) end
+	end
+end
+check("hub part budget", #hubParts <= 800, #hubParts .. " parts")
+for _, p in ipairs(hubParts) do
+	local motion = p:GetAttribute("Motion") or (p.Parent:IsA("Model") and p.Parent:GetAttribute("Motion"))
+	-- a treadmill's own parts are the treadmill (its checks are below); the zones keep everything else off the belts
+	local tm = map:FindFirstChild("Treadmills")
+	local own = tm and p:IsDescendantOf(tm) and p.Parent ~= tm and not p:FindFirstAncestor("Pergola")
+	if motion ~= "Fall" and not own then
+		local zone = inZone(p)
+		check("hub walk zones clear", zone == nil, p:GetFullName() .. " in " .. tostring(zone))
+	end
+end
+local hubF = map:FindFirstChild("Hub")
+local plaza = hubF and hubF:FindFirstChild("SpawnPlaza")
+local paving, ring = plaza and plaza:FindFirstChild("Paving"), plaza and plaza:FindFirstChild("GlowRing")
+-- discs are cylinders lying on their side turned up: Size.X is the height, Size.Y the diameter
+check("spawn plaza", paving and Vector3.new(paving.Position.X, 0, paving.Position.Z + 50).Magnitude < 0.5 and paving.Size.Y / 2 >= 12
+	and paving.Position.Y + paving.Size.X / 2 <= 0.45 and ring and CS:HasTag(ring, "Glow"), "Map.Hub.SpawnPlaza")
+local sl = workspace:FindFirstChild("SpawnLocation")
+check("spawn pad", sl and sl.Size.X == 12 and sl.Size.Z == 12 and Vector3.new(sl.Position.X, 0, sl.Position.Z + 50).Magnitude < 0.1
+	and sl.Neutral and sl.Position.Y + sl.Size.Y / 2 <= 1.15, "workspace.SpawnLocation")
+local WALKS = { { -50, 73, -38.6, -34.4 }, { -71, 33.8, -66.2, -61.8 }, { -4, 4, -71, -66.2 }, { -71, -49, -61.8, -59.8 }, { 53, 71, -34.4, -27.6 } }
+local walkFolder, walksFound = hubF and hubF:FindFirstChild("Walks"), 0
+for _, w in ipairs(WALKS) do
+	for _, p in ipairs(walkFolder and walkFolder:GetChildren() or {}) do
+		if p.Name == "Walk" and math.abs(p.Position.X - (w[1] + w[2]) / 2) < 0.1 and math.abs(p.Position.Z - (w[3] + w[4]) / 2) < 0.1
+			and math.abs(p.Size.X - (w[2] - w[1])) < 0.1 and math.abs(p.Size.Z - (w[4] - w[3])) < 0.1 and p.Position.Y + p.Size.Y / 2 <= 0.3 then
+			walksFound += 1; break
+		end
+	end
+end
+check("hub walks", walksFound == #WALKS, walksFound .. " of " .. #WALKS .. " walks")
+-- the machine: hand-built (no Blender mesh), the core where it was (MachineCore, Neon, a light), two rings round it
+-- (MachineRing; Hud.client spins them from BaseCF), the panel the prompt holder, a low stone dais ringed by planters,
+-- its sign facing the spawn
+do
+	local mmM = hubF and hubF:FindFirstChild("MutationMachine")
+	local core = mmM and mmM:FindFirstChild("Core")
+	check("hand-built machine", mmM and not mmM:FindFirstChildWhichIsA("MeshPart", true) and core and CS:HasTag(core, "MachineCore")
+		and (core.Position - Vector3.new(-60, 7.6, -50)).Magnitude < 0.3 and core:FindFirstChildOfClass("PointLight"), "Map.Hub.MutationMachine")
+	local rings = 0
+	for _, r in ipairs(CS:GetTagged("MachineRing")) do
+		local b = r:GetAttribute("BaseCF")
+		if core and typeof(b) == "CFrame" and (b.Position - core.Position).Magnitude < 0.1 then rings += 1 end
+	end
+	check("machine rings", rings == 2, rings .. " rings round the core")
+	local body = mmM and mmM:FindFirstChild("Body")
+	local mp = body and body:FindFirstChildOfClass("ProximityPrompt")
+	check("machine panel", body and CS:HasTag(body, "MutationMachine") and (body.Size - Vector3.new(16, 3, 4)).Magnitude < 0.1
+		and (body.Position - Vector3.new(-60, 4.5, -58)).Magnitude < 0.1 and mp and mp.ActionText == "Use Machine" and mp.MaxActivationDistance == 14, "Body")
+	local dais = mmM and mmM:FindFirstChild("Dais")
+	check("machine dais", dais and dais.Size.Y / 2 >= 11.39 and dais.Position.Y + dais.Size.X / 2 <= 0.55
+		and Vector3.new(dais.Position.X + 60, 0, dais.Position.Z + 50).Magnitude < 0.3, "Dais")
+	local board = mmM and mmM:FindFirstChild("MachineBoard", true)
+	local label = board and board:FindFirstChildWhichIsA("TextLabel", true)
+	local toSpawn = board and (Vector3.new(0, 0, -50) - board.Position) * Vector3.new(1, 0, 1)
+	check("machine sign", label and label.Text == "MUTATION MACHINE"
+		and (board.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit:Dot(toSpawn.Unit) > math.cos(math.rad(15)), "MachineBoard")
+end
+-- the path gate: two stone pillars either side of the spawn-to-path walk, a timber lintel above the walk zone, a board
+-- on it reading THE PATH toward the hub and WELCOME BACK toward the canyon; the old dark signs gone; eight trees that
+-- sway and four lamps that glow
+do
+	local gate = hubF and hubF:FindFirstChild("PathGate")
+	local pillars = 0
+	for _, p in ipairs(gate and gate:GetChildren() or {}) do
+		if p.Name == "GatePillar" and math.abs(math.abs(p.Position.X) - 31.4) < 0.1 and math.abs(p.Position.Z + 64) < 0.1 then pillars += 1 end
+	end
+	local lintel, board = gate and gate:FindFirstChild("Lintel"), gate and gate:FindFirstChild("PathBoard")
+	local toward = {} -- label text -> world z of its face's normal
+	for _, g in ipairs(board and board:GetChildren() or {}) do
+		local l = g:IsA("SurfaceGui") and g:FindFirstChildWhichIsA("TextLabel", true)
+		if l then toward[l.Text] = (g.Face == Enum.NormalId.Front and board.CFrame.LookVector or -board.CFrame.LookVector).Z end
+	end
+	check("path gate", pillars == 2 and lintel and lintel.Position.Y - lintel.Size.Y / 2 >= 14 and (toward["THE PATH"] or 0) > 0.9
+		and (toward["WELCOME BACK"] or 0) < -0.9, ("%d pillars, faces %s"):format(pillars, game:GetService("HttpService"):JSONEncode(toward)))
+	check("old hub signs gone", hubF and not hubF:FindFirstChild("PathSign") and not hubF:FindFirstChild("PathSignPost") and not hubF:FindFirstChild("ShopSign"), "Map.Hub")
+	local trees, lamps = 0, 0
+	for _, d in ipairs(hubF and hubF:GetDescendants() or {}) do
+		if d.Name == "HubTree" and CS:HasTag(d, "Lively") and d:GetAttribute("Motion") == "Sway" then trees += 1 end
+		if d.Name == "Globe" and d.Parent.Name == "HubLamp" and CS:HasTag(d, "Glow") then lamps += 1 end
+	end
+	check("hub greenery", trees == 8 and lamps == 4, ("%d trees, %d lamps"):format(trees, lamps))
+end
+-- treadmills: hand-built timber frames (no Blender mesh), the belt top at 1.35, the label on both faces of the console
+-- (+z toward the runner, -z toward the spawn); one long pergola over the row
+local tmFolder = map:FindFirstChild("Treadmills")
+for _, def in ipairs(Config.Treadmills) do
+	local m = tmFolder and tmFolder:FindFirstChild(def.Name)
+	local frame, belt, console = m and m:FindFirstChild("Frame"), m and m:FindFirstChild("Belt"), m and m:FindFirstChild("Console")
+	check("treadmill frames", frame and (frame.Size - Vector3.new(8, 0.8, 14)).Magnitude < 0.05 and belt
+		and math.abs(belt.Position.Y + belt.Size.Y / 2 - 1.35) < 0.05 and not m:FindFirstChildWhichIsA("MeshPart", true), def.Name)
+	local want, faces = def.Name:gsub(" Treadmill", "") .. "  +" .. def.SpeedPerSecond .. " Speed/s", {}
+	for _, g in ipairs(console and console:GetChildren() or {}) do
+		local l = g:IsA("SurfaceGui") and g:FindFirstChildWhichIsA("TextLabel", true)
+		if l and l.Text == want then faces[g.Face] = true end
+	end
+	check("treadmill labels", faces[Enum.NormalId.Front] and faces[Enum.NormalId.Back], def.Name .. ": " .. want)
+end
+local pergola, posts = tmFolder and tmFolder:FindFirstChild("Pergola"), 0
+for _, p in ipairs(pergola and pergola:GetChildren() or {}) do
+	for _, x in ipairs(p.Name == "Post" and { -48, -16, 16, 48 } or {}) do
+		for _, z in ipairs({ -33.5, -14.5 }) do
+			if math.abs(p.Position.X - x) < 0.1 and math.abs(p.Position.Z - z) < 0.1 then posts += 1 end
+		end
+	end
+end
+local boardLabel = pergola and pergola:FindFirstChild("TreadmillsBoard") and pergola.TreadmillsBoard:FindFirstChildWhichIsA("TextLabel", true)
+check("pergola", posts == 8 and boardLabel and boardLabel.Text == "TREADMILLS", ("%d posts, board %s"):format(posts, tostring(boardLabel and boardLabel.Text)))
+
 -- plots: 6 bases 46 apart, each 30 x 35 (a quarter of the old 60 x 70), 10 spots per floor in two columns of five
 -- running front to back, upper floors and their spots hidden until bought, an upgrade sign, no treadmills
 local plotList = workspace:FindFirstChild("Plots") and workspace.Plots:GetChildren() or {}
@@ -610,6 +773,17 @@ for i, plot in ipairs(plotList) do
 		for _ in pairs(zs[f] or {}) do nz += 1 end
 		check("spots two columns of five", nx == 2 and nz == 5, ("%s floor %d: %d columns x %d rows"):format(plot.Name, f, nx, nz))
 	end
+	-- Garden Cottage: a stone path runs down the middle from the front edge to the back, the spots 5.5 either side of it
+	for _, pad in ipairs(plot:FindFirstChild("Slots") and plot.Slots:GetChildren() or {}) do
+		check("spot column beside the path", math.abs(math.abs(pad.Position.X - floor.Position.X) - 5.5) < 0.01, pad:GetFullName())
+	end
+	local walk = plot:FindFirstChild("Path")
+	check("plot path", walk and math.abs(walk.Position.X - floor.Position.X) < 0.01 and walk.Size.X >= 3.4
+		and walk.Position.Z - walk.Size.Z / 2 <= floor.Position.Z - floor.Size.Z / 2 + 0.5 and walk.Position.Z + walk.Size.Z / 2 >= floor.Position.Z + floor.Size.Z / 2 - 0.5
+		and walk.Position.Y + walk.Size.Y / 2 >= floor.Position.Y + floor.Size.Y / 2, plot.Name)
+	for _, pad in ipairs(walk and plot.Slots:GetChildren() or {}) do
+		check("spots clear of the path", math.abs(pad.Position.X - walk.Position.X) - pad.Size.Z / 2 >= walk.Size.X / 2, pad:GetFullName())
+	end
 	for f = 2, Config.Floors.Max do
 		local fl = plot:FindFirstChild("Floors") and plot.Floors:FindFirstChild("Floor" .. f)
 		check("plot floors", fl and #fl:GetChildren() > 0, plot.Name .. " Floors/Floor" .. f)
@@ -622,6 +796,56 @@ for i, plot in ipairs(plotList) do
 	end
 	local sign = plot:FindFirstChild("UpgradeSign")
 	check("upgrade sign", sign and CS:HasTag(sign, "PlotUpgrade") and sign:FindFirstChildOfClass("ProximityPrompt") and sign:FindFirstChild("Label", true), plot.Name)
+	-- upper floors: wooden decks with a rug, the ramps sloped walkways (a Part climbing 14 over 21, not a wedge), and the
+	-- deck string lights never Glow (Life's glow would fight Plots hiding and showing the floor)
+	for f = 2, Config.Floors.Max do
+		local fl = plot:FindFirstChild("Floors") and plot.Floors:FindFirstChild("Floor" .. f)
+		local ramp = fl and fl:FindFirstChild("Ramp")
+		local tilt = ramp and math.deg(math.asin(math.abs(ramp.CFrame.LookVector.Y)))
+		check("ramp is a walkway", ramp and ramp.ClassName == "Part" and math.abs(tilt - math.deg(math.atan2(14, 21))) < 0.5
+			and math.abs(ramp.Size.Z - math.sqrt(14 ^ 2 + 21 ^ 2)) < 0.05, plot.Name .. " Floor" .. f)
+		check("deck rug", fl and fl:FindFirstChild("Rug") ~= nil, plot.Name .. " Floor" .. f)
+		local bulbs = 0
+		for _, d in ipairs(fl and fl:GetDescendants() or {}) do
+			if d.Name == "Bulb" then bulbs += 1; check("deck lights don't glow", not CS:HasTag(d, "Glow"), d:GetFullName()) end
+			-- both ramps run beside the decks, not over them, so their stilts go down to the lawn
+			if d.Name == "Stilt" then
+				check("ramp stilts stand on the plot floor", math.abs(d.Position.Y - d.Size.Y / 2 - (floor.Position.Y + floor.Size.Y / 2)) < 0.05, d:GetFullName())
+			end
+		end
+		check("deck string lights", bulbs >= 20, plot.Name .. " Floor" .. f .. ": " .. bulbs)
+	end
+	-- upgrades sell from a market stall in front of the plot, right of the way in, a gold arrow spinning over the board;
+	-- the board stays a direct child of the plot (Economy finds the plot as the sign's first Model ancestor)
+	local plotFrontZ = floor.Position.Z - floor.Size.Z / 2
+	check("upgrade stall", sign and sign.Parent == plot and sign.Position.Z < plotFrontZ
+		and Vector3.new(sign.Position.X - floor.Position.X - 11, 0, sign.Position.Z - plotFrontZ + 4.6).Magnitude <= 3, plot.Name)
+	local arrow = plot:FindFirstChild("Stall") and plot.Stall:FindFirstChild("Arrow")
+	check("stall arrow spins", arrow and CS:HasTag(arrow, "Lively") and arrow:GetAttribute("Motion") == "Spin" and sign
+		and arrow:GetPivot().Position.Y > sign.Position.Y, plot.Name)
+	-- Garden Cottage front: an arch over the way in, the owner's sign hanging from it on ropes (it swings), a pinwheel
+	-- turning on top, and a picket fence on three sides plus the front either side of the way in
+	local owner = plot:FindFirstChild("Sign")
+	check("owner sign swings", owner and owner:IsA("Model") and CS:HasTag(owner, "Lively") and owner:GetAttribute("Motion") == "Swing"
+		and typeof(owner:GetAttribute("Pivot")) == "CFrame", plot.Name)
+	check("owner sign lines", owner and owner:FindFirstChild("Label", true) and owner:FindFirstChild("Income", true), plot.Name)
+	check("entrance arch", plot:FindFirstChild("Arch") ~= nil, plot.Name)
+	local wheel = plot:FindFirstChild("Pinwheel")
+	check("pinwheel turns", wheel and CS:HasTag(wheel, "Lively") and wheel:GetAttribute("Motion") == "Turn", plot.Name)
+	local sides = { left = 0, right = 0, back = 0, front = 0 }
+	for _, d in ipairs(plot:FindFirstChild("Garden") and plot.Garden:GetChildren() or {}) do
+		if d.Name == "Picket" then
+			local lx, lz = d.Position.X - floor.Position.X, d.Position.Z - (floor.Position.Z - floor.Size.Z / 2)
+			if lx < -15 then sides.left += 1 elseif lx > 15 then sides.right += 1 elseif lz > 35 then sides.back += 1
+			elseif lz < 0 then
+				sides.front += 1
+				check("fence clear of the way in", math.abs(lx) >= 6, d:GetFullName())
+			end
+			check("pickets are solid", d.CanCollide, d:GetFullName())
+		end
+	end
+	check("picket fence", sides.left >= 20 and sides.right >= 20 and sides.back >= 15 and sides.front >= 8,
+		("%s left %d right %d back %d front %d"):format(plot.Name, sides.left, sides.right, sides.back, sides.front))
 end
 
 -- landmarks: every third obstacle is a big piece of its area's scenery (Config.Themes[k].Landmarks) on a solid
@@ -939,6 +1163,8 @@ end
 -- Config.Sounds, heard nearby, tagged WorldSound so the Sound Effects switch can silence it
 local loops, sources = {}, { Waterfall = 0, LavaFall = 0, LavaPool = 0, Fire = 0 }
 for _, s in ipairs(CS:GetTagged("WorldSound")) do
+	-- built silent so Studio's edit mode stays quiet; the client turns it up from the Volume attribute
+	check("world sound quiet in Studio", s.Volume == 0 and (s:GetAttribute("Volume") or 0) > 0, s:GetFullName())
 	check("world sound", s:IsA("Sound") and s.Looped and s.Playing and s.SoundId == Config.Sounds[s.Name] and s:GetAttribute("Volume")
 		and s.RollOffMaxDistance > 0, s:GetFullName())
 	loops[s.Name] = (loops[s.Name] or 0) + 1

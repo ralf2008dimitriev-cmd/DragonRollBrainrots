@@ -1,0 +1,1 @@
+mapcheck.luau: FAIL ramp is a walkway: Plot1 Floor2

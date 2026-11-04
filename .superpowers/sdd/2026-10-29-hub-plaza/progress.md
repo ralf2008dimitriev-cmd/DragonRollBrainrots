@@ -1,0 +1,18 @@
+# SDD ledger — plan: docs/superpowers/plans/2026-10-29-hub-plaza.md
+Spec: docs/superpowers/specs/2026-10-29-map-plaza-design.md (+ mockup docs/superpowers/specs/2026-10-29-hub-plaza-mockup.js)
+Executor: inline (executing-plans), owner's choice 2026-10-29; one fresh reviewer at the end.
+Setup: Ruling: branch map-plaza in place, no worktree — tools/push.py pushes from this checkout and the uncommitted garden-plots work must ride along (backup in .superpowers/backup-2026-10-29-garden-plots) — cost if wrong: a messier final diff.
+Setup: Ruling: no commits until the owner says so (owner rule beats the plan template) — the review package is cut from the working tree vs garden-plots' last commit — cost if wrong: commits made later in one go.
+Pre-flight: T1 inZone/HUB_ZONES -> T2..T5 (every new hub part is judged by the global zone check): consoles (z-30.6), hand rails (x +-3.62), motor hood (z-31.9) sit outside the treadmill zones (x +-3.2, z -29.5..-12); pergola posts at z -33.5/-14.5 and x +-16/+-48 miss every zone — no conflict.
+Pre-flight: T3 kiosk pots at x 50.2/73.8 r1.35 vs counter-front zone x 52..72 — clear; front eave kept out per plan.
+Pre-flight: T4 Body/Core/Rings -> T6 hubwalk (panel front at z -63 on the cross walk) and machine.luau — consistent.
+Task 1: Ruling: the zone check flagged today's Blender treadmill prop (its Frame mesh fills the belt zone); everything inside a treadmill model now counts as the treadmill's own (Task 2's checks pin the treadmill itself), the Pergola excluded from that — the zones exist to keep other things off the belts — cost if wrong: a treadmill's own part could block its belt unnoticed (Task 2's hubwalk/train checks would catch a blocked belt).
+Task 1: complete (commits 1e22762..1e22762, tests: python3 tools/check.py build/mapcheck.luau → mapcheck.luau: PASS)
+Task 2: complete (commits 1e22762..1e22762, tests: sh -c 'python3 tools/check.py build/mapcheck.luau && python3 tools/playtest.py build/checks/train.luau' → train.luau: PASS +7.2 Speed in 6 s (streak reached x1.3), nothing before buying)
+Task 3: complete (commits 1e22762..1e22762, tests: python3 tools/check.py build/mapcheck.luau → mapcheck.luau: PASS)
+Task 4: Ruling: the mockup's torus rings can't be one Roblox part, and Hud.client spins each MachineRing part about its own BaseCF — each ring is an invisible anchored hub (tagged, BaseCF) with 16 Neon segments welded to it (unanchored, massless), so the hoop turns with its hub — cost if wrong: 34 parts; segments could jitter if a client ever simulated them (the assembly is anchored by its hub).
+Task 4: Ruling: 'machine dais' radius check compared float32 sizes exactly (22.8 stored as 22.799999) — tolerance 11.39 — cost if wrong: none.
+Task 4: Ruling: the machine sign faces the spawn squarely (CFrame.lookAt) instead of the mockup's 45-degree turn, per the plan's check — cost if wrong: it reads a little less from the shop side.
+Task 4: complete (commits 1e22762..1e22762, tests: sh -c 'python3 tools/check.py build/mapcheck.luau && python3 tools/playtest.py build/checks/machine.luau' → machine.luau: PASS spun Sardinello Scarpetto into Gold for $50, shown on the plot; sold it for $90)
+Task 5: complete (commits 1e22762..1e22762, tests: python3 tools/check.py build/mapcheck.luau → mapcheck.luau: PASS)
+Task 6: Ruling: PathfindingService reports Success for an unreachable goal (it paths to the closest point: a must-fail target behind the back cliff passed); hubwalk also requires the last waypoint within 4 studs of the target (horizontal) — red variant then FAILed 'ends 37 studs short', the real check PASSes — cost if wrong: none.

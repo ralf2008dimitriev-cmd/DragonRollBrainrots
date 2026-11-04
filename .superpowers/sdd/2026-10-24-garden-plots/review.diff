@@ -1,0 +1,699 @@
+diff --git a/build/map.luau b/build/map.luau
+index 18c021a..748b203 100644
+--- a/build/map.luau
++++ b/build/map.luau
+@@ -82,7 +82,6 @@ local hitFront = workspace:Raycast(Vector3.new(0, 5010, -1.5), Vector3.new(0, -2
+ local wedgeHighAtPlusZ = hitBack.Position.Y > hitFront.Position.Y
+ probe:Destroy()
+ local wedgeRot = wedgeHighAtPlusZ and A(0, math.pi, 0) or CFrame.identity -- high side toward -Z (uphill / plot front)
+-local wedgeUpPlusZ = wedgeHighAtPlusZ and CFrame.identity or A(0, math.pi, 0) -- high side toward +Z (plot back)
+ 
+ ---------------------------------------------------------------- PATH
+ -- One straight path from the hub up to the summit: players walk up it and their eggs roll down it.
+@@ -167,10 +166,11 @@ local function glow(p, period, depth)
+ 	p:SetAttribute("Period", period * lrng:NextNumber(0.8, 1.2)); p:SetAttribute("Phase", lrng:NextNumber(0, period)); p:SetAttribute("Depth", depth)
+ end
+ -- a looping sound heard within `reach` studs of part p (Config.Sounds[name]); Music.client.lua silences the "WorldSound"
+--- ones when Sound Effects is off in Settings, and restores their Volume attribute
++-- ones when Sound Effects is off in Settings, and restores their Volume attribute. Built at Volume 0 so Studio's edit
++-- mode stays quiet (the owner asked); in game the client sets the real volume from the attribute.
+ local function loopSound(p, name, volume, reach)
+ 	local s = Instance.new("Sound")
+-	s.Name = name; s.SoundId = Config.Sounds[name]; s.Looped = true; s.Playing = true; s.Volume = volume
++	s.Name = name; s.SoundId = Config.Sounds[name]; s.Looped = true; s.Playing = true; s.Volume = 0
+ 	s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = reach / 8; s.RollOffMaxDistance = reach
+ 	s:SetAttribute("Volume", volume); CS:AddTag(s, "WorldSound"); s.Parent = p
+ 	return s
+@@ -1635,6 +1635,11 @@ local PW, PD, PZ0 = 30, 35, 0
+ local DECK = { 14.5, 28.5 } -- platform centres of floors 2 and 3 (tops at +0.5)
+ local SLOT_Y = { 1.1, 15.1, 29.1 }
+ local brown, white = C(120, 85, 60), C(250, 250, 250)
++-- Garden Cottage colours (the 3D mockup's)
++local STONE, PATH, WOOD, WOOD_DARK = C(185, 182, 173), C(201, 196, 184), C(201, 143, 85), C(125, 80, 48)
++local PICKET = C(253, 253, 247)
++local BULBS = { C(255, 241, 168), C(255, 158, 196), C(158, 231, 255), C(198, 255, 158) }
++local FLOWERS = { C(255, 107, 154), C(255, 210, 63), C(255, 255, 255), C(181, 123, 255), C(255, 138, 61) }
+ local function floorPart(props)
+ 	local p = part(props)
+ 	p:SetAttribute("ShownTransparency", p.Transparency)
+@@ -1649,24 +1654,158 @@ for i = 1, #plotColors do
+ 		{ Vector3.new(1, 1.6, PD), Vector3.new(-PW / 2, 0.8, 0) }, { Vector3.new(1, 1.6, PD), Vector3.new(PW / 2, 0.8, 0) } }) do
+ 		part({ Name = "Trim", Size = t[1], CFrame = floor.CFrame * CFrame.new(t[2]), Color = brown, Parent = plot })
+ 	end
+-	local sign = part({ Name = "Sign", Size = Vector3.new(14, 3.5, 0.5), CFrame = CFrame.new(cx - 6, 6.5, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
+-	surfaceText(sign, Enum.NormalId.Front, "Empty Base", C(255, 255, 255))
+-	part({ Name = "SignPost", Size = Vector3.new(0.8, 5, 0.8), CFrame = CFrame.new(cx - 6, 2.5, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
+-	local up = part({ Name = "UpgradeSign", Size = Vector3.new(9, 3, 0.5), CFrame = CFrame.new(cx + 9.5, 5.5, PZ0 - 1), Color = C(40, 120, 60), Parent = plot, Tags = { "PlotUpgrade" } })
+-	surfaceText(up, Enum.NormalId.Front, "UPGRADE PLOT", C(255, 255, 255))
++	-- entrance arch over the path: two posts with climbing leaves, a beam and a red two-tier cap, a pinwheel on top.
++	-- The owner's sign hangs from the beam on two ropes and swings (Life); Plots writes the title into Label and the
++	-- income into Income. High enough that walkers pass under the board.
++	local AH, AZ = 12, PZ0 - 0.7
++	local arch = Instance.new("Model"); arch.Name = "Arch"
++	for _, s in ipairs({ -1, 1 }) do
++		part({ Name = "ArchPost", Size = Vector3.new(1.2, AH, 1.2), CFrame = CFrame.new(cx + s * 5.8, AH / 2, AZ), Color = WOOD_DARK, Parent = arch })
++		part({ Name = "ArchFoot", Size = Vector3.new(1.8, 0.6, 1.8), CFrame = CFrame.new(cx + s * 5.8, 0.3, AZ), Color = STONE, Parent = arch })
++		for k = 0, 6 do
++			deco({ Name = "Vine", Shape = Enum.PartType.Ball, Size = Vector3.one, Color = k % 3 == 2 and C(255, 143, 177) or C(73, 173, 76),
++				CFrame = CFrame.new(cx + s * 5.8 + (k % 2 == 0 and -0.5 or 0.5), 1.6 + k * 1.5, AZ - 0.65), Parent = arch })
++		end
++	end
++	part({ Name = "ArchBeam", Size = Vector3.new(13.6, 1.1, 1.6), CFrame = CFrame.new(cx, AH + 0.55, AZ), Color = WOOD_DARK, Parent = arch })
++	part({ Name = "ArchRoof", Size = Vector3.new(14.4, 0.5, 2.4), CFrame = CFrame.new(cx, AH + 1.35, AZ), Color = C(232, 72, 63), Parent = arch })
++	part({ Name = "ArchRoof", Size = Vector3.new(12.6, 0.5, 1.6), CFrame = CFrame.new(cx, AH + 1.85, AZ), Color = C(255, 107, 94), Parent = arch })
++	deco({ Name = "PinwheelStick", Size = Vector3.new(0.25, 1.6, 0.25), CFrame = CFrame.new(cx, AH + 2.9, AZ), Color = WOOD_DARK, Parent = arch })
++	arch.Parent = plot
++	local hubCF = CFrame.new(cx, AH + 3.6, AZ - 0.25)
++	local wheel = Instance.new("Model"); wheel.Name = "Pinwheel"
++	for k, col in ipairs({ C(255, 107, 154), C(255, 210, 63), C(82, 214, 201), C(169, 139, 255) }) do
++		deco({ Name = "Blade", Size = Vector3.new(0.55, 1.5, 0.08), CFrame = hubCF * A(0, 0, (k - 1) * math.pi / 2) * CFrame.new(0.25, 0.75, 0), Color = col, Parent = wheel })
++	end
++	deco({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, CFrame = hubCF * CFrame.new(0, 0, -0.1), Color = C(255, 255, 255), Parent = wheel })
++	wheel.WorldPivot = hubCF; wheel.Parent = plot
++	lively(wheel, "Turn", 0, 2.2, { Pivot = hubCF })
++	local hangCF = CFrame.new(cx, AH - 0.05, AZ)
++	local sign = Instance.new("Model"); sign.Name = "Sign"
++	for _, s in ipairs({ -1, 1 }) do
++		deco({ Name = "Rope", Size = Vector3.new(0.14, 1.3, 0.14), CFrame = hangCF * CFrame.new(s * 3.2, -0.65, 0), Color = C(107, 74, 42), Parent = sign })
++	end
++	local board = deco({ Name = "Board", Size = Vector3.new(8.8, 3.4, 0.45), CFrame = hangCF * CFrame.new(0, -2.95, 0), Color = WOOD, Parent = sign })
++	local g = Instance.new("SurfaceGui")
++	g.Face = Enum.NormalId.Front; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 50; g.LightInfluence = 0; g.Parent = board
++	local panel = Instance.new("Frame"); panel.Size = UDim2.fromScale(1, 1); panel.BackgroundColor3 = C(247, 230, 198); panel.Parent = g
++	Instance.new("UICorner", panel).CornerRadius = UDim.new(0.14, 0)
++	local edge = Instance.new("UIStroke"); edge.Color = C(255, 143, 177); edge.Thickness = 10; edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; edge.Parent = panel
++	for _, l in ipairs({ { "Label", "Empty Base", 0.4, 0.52, C(255, 92, 147), C(90, 42, 18) }, { "Income", "", 0.79, 0.3, C(255, 201, 60), C(90, 58, 0) } }) do
++		local t = Instance.new("TextLabel")
++		t.Name = l[1]; t.Text = l[2]; t.BackgroundTransparency = 1; t.TextScaled = true; t.Font = Enum.Font.LuckiestGuy; t.TextColor3 = l[5]
++		t.AnchorPoint = Vector2.new(0.5, 0.5); t.Position = UDim2.fromScale(0.5, l[3]); t.Size = UDim2.fromScale(0.9, l[4]); t.Parent = panel
++		local st = Instance.new("UIStroke"); st.Color = l[6]; st.Thickness = 3; st.Parent = t
++	end
++	sign.WorldPivot = hangCF; sign.Parent = plot
++	lively(sign, "Swing", 0.07, 3.2, { Pivot = hangCF })
++	-- upgrades: a market stall in front of the plot, right of the way in: counter, posts, a red and white striped awning,
++	-- the green board (UpgradeSign: Plots writes the next floor over its price) and a gold arrow spinning above it.
++	-- UpgradeSign stays a direct child of the plot: Economy finds the plot as the sign's first Model ancestor.
++	local stall = Instance.new("Folder"); stall.Name = "Stall"; stall.Parent = plot
++	local SX, SZ = cx + 11, PZ0 - 4.6
++	part({ Name = "Counter", Size = Vector3.new(4.8, 2.2, 2.2), CFrame = CFrame.new(SX, 1.1, SZ), Color = WOOD, Parent = stall })
++	part({ Name = "CounterTop", Size = Vector3.new(5.2, 0.3, 2.6), CFrame = CFrame.new(SX, 2.35, SZ), Color = WOOD_DARK, Parent = stall })
++	for _, dx in ipairs({ -2.3, 2.3 }) do
++		for _, dz in ipairs({ -1, 1 }) do
++			deco({ Name = "StallPost", Size = Vector3.new(0.3, 4.2, 0.3), CFrame = CFrame.new(SX + dx, 4.6, SZ + dz), Color = WOOD_DARK, Parent = stall })
++		end
++	end
++	for k = 0, 5 do
++		deco({ Name = "Awning", Size = Vector3.new(0.9, 0.25, 3.2), CFrame = CFrame.new(SX - 2.25 + k * 0.9, 6.85, SZ) * A(rad(-10), 0, 0),
++			Color = k % 2 == 0 and C(255, 92, 122) or C(255, 255, 255), Parent = stall })
++	end
++	local up = part({ Name = "UpgradeSign", Size = Vector3.new(4.8, 1.7, 0.3), CFrame = CFrame.new(SX, 8.1, SZ + 0.4), Color = C(47, 158, 90),
++		CanCollide = false, Parent = plot, Tags = { "PlotUpgrade" } })
++	local upLabel = surfaceText(up, Enum.NormalId.Front, "UPGRADE PLOT", C(255, 255, 255))
++	upLabel.RichText = true; upLabel.Font = Enum.Font.LuckiestGuy
+ 	local prompt = Instance.new("ProximityPrompt")
+ 	prompt.ActionText = "Upgrade Plot"; prompt.ObjectText = "UPGRADE PLOT"; prompt.HoldDuration = 0.3
+ 	prompt.MaxActivationDistance = 10; prompt.RequiresLineOfSight = false; prompt.Parent = up
+-	part({ Name = "UpgradePost", Size = Vector3.new(0.6, 4, 0.6), CFrame = CFrame.new(cx + 9.5, 2, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
++	local arrowCF = CFrame.new(SX, 9.9, SZ + 0.4)
++	local arrow = Instance.new("Model"); arrow.Name = "Arrow"
++	deco({ Name = "Head", Size = Vector3.new(1.1, 1.1, 0.3), CFrame = arrowCF * CFrame.new(0, 0.45, 0) * A(0, 0, math.pi / 4), Color = C(255, 210, 63),
++		Material = Enum.Material.Neon, CastShadow = false, Parent = arrow })
++	deco({ Name = "Shaft", Size = Vector3.new(0.4, 0.9, 0.3), CFrame = arrowCF * CFrame.new(0, -0.35, 0), Color = C(255, 210, 63),
++		Material = Enum.Material.Neon, CastShadow = false, Parent = arrow })
++	arrow.WorldPivot = arrowCF; arrow.Parent = stall
++	lively(arrow, "Spin", 0.3, 2.4, { Pivot = arrowCF })
+ 
++	-- spots: stone pedestals in two rows 5.5 either side of the middle path; upper ones hidden until bought
++	-- (Plots shows a bought floor's pads at their ShownTransparency)
+ 	local slots = Instance.new("Folder"); slots.Name = "Slots"; slots.Parent = plot
+ 	for n = 1, Config.Slots.Max do
+ 		local f = math.ceil(n / Config.Floors.SlotsPerFloor)
+ 		local j = (n - 1) % Config.Floors.SlotsPerFloor
+ 		local col, row = math.floor(j / 5), j % 5
+-		part({ Name = tostring(n), Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 5.6, 5.6),
+-			CFrame = CFrame.new(cx - 4.5 + col * 9, SLOT_Y[f], PZ0 + 5.5 + row * 6.4) * A(0, 0, rad(90)),
+-			Color = C(255, 255, 255), Transparency = f == 1 and 0.35 or 1, CanCollide = false, Parent = slots, Attrs = { Floor = f } }) -- upper spots hidden until bought
++		part({ Name = tostring(n), Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5.6, 5.6),
++			CFrame = CFrame.new(cx - 5.5 + col * 11, SLOT_Y[f], PZ0 + 5.5 + row * 6.4) * A(0, 0, rad(90)),
++			Color = STONE, Transparency = f == 1 and 0 or 1, CanCollide = false, Parent = slots, Attrs = { Floor = f, ShownTransparency = 0 } })
++	end
++	-- the middle path: a step up under the entrance arch, then stone to the back edge, curbed, with little lamps
++	-- glowing between the brainrots
++	part({ Name = "Path", Size = Vector3.new(3.6, 0.4, 35.6), CFrame = CFrame.new(cx, 1.22, PZ0 + 17.3), Color = PATH, Parent = plot })
++	part({ Name = "PathStep", Size = Vector3.new(3.6, 0.5, 1.4), CFrame = CFrame.new(cx, 0.25, PZ0 - 1.2), Color = PATH, Parent = plot })
++	for _, s in ipairs({ -1, 1 }) do
++		deco({ Name = "PathCurb", Size = Vector3.new(0.35, 0.55, 35.6), CFrame = CFrame.new(cx + s * 1.97, 1.27, PZ0 + 17.3), Color = C(233, 228, 216), Parent = plot })
++	end
++	local garden = Instance.new("Folder"); garden.Name = "Garden"; garden.Parent = plot
++	for _, z in ipairs({ 8.7, 15.1, 21.5, 27.9 }) do
++		for _, s in ipairs({ -1, 1 }) do
++			local x = cx + s * 2.4
++			deco({ Name = "LampPost", Size = Vector3.new(0.3, 1.2, 0.3), CFrame = CFrame.new(x, 1.6, PZ0 + z), Color = WOOD_DARK, Parent = garden })
++			deco({ Name = "LampCap", Size = Vector3.new(0.62, 0.15, 0.62), CFrame = CFrame.new(x, 2.55, PZ0 + z), Color = C(43, 43, 43), Parent = garden })
++			glow(deco({ Name = "LampGlow", Size = Vector3.new(0.44, 0.44, 0.44), CFrame = CFrame.new(x, 2.25, PZ0 + z), Color = C(255, 210, 122),
++				Material = Enum.Material.Neon, CastShadow = false, Parent = garden }), 2.2, 0.45)
++		end
++	end
++	-- a solid picket fence (low enough to jump) on the left, right and back, and the front either side of the way in
++	local function fence(a, b)
++		local d = b - a
++		local n = math.max(1, math.round(d.Magnitude / 1.25))
++		for k = 0, n do part({ Name = "Picket", Size = Vector3.new(0.45, 2.3, 0.3), CFrame = CFrame.new(a:Lerp(b, k / n) + Vector3.new(0, 1.15, 0)), Color = PICKET, Parent = garden }) end
++		local along = math.abs(d.X) > math.abs(d.Z)
++		for _, y in ipairs({ 0.8, 1.8 }) do
++			part({ Name = "FenceRail", Size = along and Vector3.new(d.Magnitude, 0.28, 0.18) or Vector3.new(0.18, 0.28, d.Magnitude),
++				CFrame = CFrame.new((a + b) / 2 + Vector3.new(0, y, 0)), Color = PICKET, Parent = garden })
++		end
++	end
++	local fx0, fx1, fzf, fzb = cx - 15.7, cx + 15.7, PZ0 - 0.7, PZ0 + 35.7
++	fence(Vector3.new(fx0, 0, fzf), Vector3.new(fx0, 0, fzb)); fence(Vector3.new(fx1, 0, fzf), Vector3.new(fx1, 0, fzb))
++	fence(Vector3.new(fx0, 0, fzb), Vector3.new(fx1, 0, fzb))
++	fence(Vector3.new(fx0, 0, fzf), Vector3.new(cx - 6.4, 0, fzf)); fence(Vector3.new(cx + 6.4, 0, fzf), Vector3.new(fx1, 0, fzf))
++	-- lanterns on the two front corners of the fence (the back ones would crowd the cliff), flickering
++	for _, x in ipairs({ fx0, fx1 }) do
++		part({ Name = "LanternPost", Size = Vector3.new(0.7, 6.2, 0.7), CFrame = CFrame.new(x, 3.1, fzf), Color = WOOD_DARK, Parent = garden })
++		deco({ Name = "LanternCap", Size = Vector3.new(1.4, 0.3, 1.4), CFrame = CFrame.new(x, 7.75, fzf), Color = C(43, 43, 43), Parent = garden })
++		deco({ Name = "LanternCage", Size = Vector3.new(1.2, 1.4, 1.2), CFrame = CFrame.new(x, 6.9, fzf), Color = C(43, 43, 43), Transparency = 0.55, Parent = garden })
++		glow(deco({ Name = "LanternGlow", Size = Vector3.new(0.8, 1.0, 0.8), CFrame = CFrame.new(x, 6.9, fzf), Color = C(255, 210, 122),
++			Material = Enum.Material.Neon, CastShadow = false, Parent = garden }), 1.6, 0.35)
++	end
++	-- a flower box left of the way in, its flowers nodding in the breeze
++	deco({ Name = "FlowerBox", Size = Vector3.new(8.8, 1.2, 1.8), CFrame = CFrame.new(cx - 10.9, 0.6, PZ0 - 2.4), Color = WOOD, Parent = garden })
++	deco({ Name = "Soil", Size = Vector3.new(8.4, 0.2, 1.4), CFrame = CFrame.new(cx - 10.9, 1.25, PZ0 - 2.4), Color = C(91, 58, 34), Parent = garden })
++	for k = 1, 8 do
++		local base = CFrame.new(cx - 15 + (k - 0.5) * 8.2 / 8, 1.3, PZ0 - 2.4 + (k % 2 == 0 and 0.3 or -0.3))
++		local flower = Instance.new("Model"); flower.Name = "Flower"
++		deco({ Name = "Stem", Size = Vector3.new(0.14, 1.2, 0.14), CFrame = base * CFrame.new(0, 0.6, 0), Color = C(63, 154, 58), Parent = flower })
++		deco({ Name = "Bloom", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.85, CFrame = base * CFrame.new(0, 1.3, 0), Color = FLOWERS[(k - 1) % #FLOWERS + 1], Parent = flower })
++		flower.WorldPivot = base; flower.Parent = garden
++		lively(flower, "Sway", 0.16, 2.6, { Pivot = base })
++	end
++	-- bushes in the gaps between plots (the outer plots' outer sides are too close to the cliff)
++	for _, s in ipairs({ -1, 1 }) do
++		if (s < 0 and i > 1) or (s > 0 and i < #plotColors) then
++			for _, z in ipairs({ 5, 12, 19, 26, 33 }) do
++				local base = CFrame.new(cx + s * 16.9, 0, PZ0 + z)
++				local bush = Instance.new("Model"); bush.Name = "Bush"
++				for _, b in ipairs({ { 1.0, 1.0, 0 }, { 0.8, 1.6, 0.6 }, { 0.7, 1.4, -0.6 } }) do
++					deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * b[1] * 2, CFrame = base * CFrame.new(0, b[2], b[3]), Color = C(73, 173, 76), Parent = bush })
++				end
++				bush.WorldPivot = base; bush.Parent = garden
++				lively(bush, "Sway", 0.05, 3.5, { Pivot = base })
++			end
++		end
+ 	end
+ 	local home = part({ Class = "SpawnLocation", Name = "Spawn", Size = Vector3.new(5, 1, 5), CFrame = CFrame.new(cx + 12, 1.1, PZ0 + 4),
+ 		Neutral = true, Enabled = true, Transparency = 0.5, Color = C(255, 255, 255), CanCollide = false, Duration = 0, Parent = plot })
+@@ -1674,37 +1813,74 @@ for i = 1, #plotColors do
+ 	for _, d in ipairs(home:GetChildren()) do if d:IsA("Decal") then d:Destroy() end end
+ 
+ 	local floors = Instance.new("Folder"); floors.Name = "Floors"; floors.Parent = plot
+-	local deck = plotColors[i]:Lerp(C(0, 0, 0), 0.1)
++	-- upper floors: wooden decks with a rug down the middle (the plot's colour, deeper), wooden railings strung with
++	-- lights (steady: a Glow on a floor Plots hides would fight its hide/show), and sloped walkways on stilts with
++	-- hand-rails where the solid wedges were (same climb, same ends)
++	local hue, sat = plotColors[i]:ToHSV()
++	local RUG = Color3.fromHSV(hue, math.min(1, sat + 0.35), 0.95)
++	local function rail(fl, a, b, top, attrs) -- along an axis-aligned line: posts every ~2.6, rails at +1.0 and +1.85
++		local d = b - a
++		local n = math.max(1, math.round(d.Magnitude / 2.6))
++		for k = 0, n do
++			floorPart({ Name = "RailPost", Size = Vector3.new(0.38, 1.9, 0.38), CFrame = CFrame.new(a:Lerp(b, k / n) + Vector3.new(0, top + 0.95, 0)), Color = WOOD_DARK, Parent = fl, Attrs = attrs })
++		end
++		local along = math.abs(d.X) > math.abs(d.Z)
++		for _, r in ipairs({ { 1.85, 0.42, 0.32 }, { 1.0, 0.3, 0.24 } }) do
++			floorPart({ Name = "Rail", Size = along and Vector3.new(d.Magnitude, r[3], r[2]) or Vector3.new(r[2], r[3], d.Magnitude),
++				CFrame = CFrame.new((a + b) / 2 + Vector3.new(0, top + r[1], 0)), Color = WOOD, Parent = fl, Attrs = attrs })
++		end
++		if along then -- string lights sagging between the posts
++			local m = math.max(1, math.round(d.Magnitude / 1.3))
++			for k = 0, m do
++				local sag = 0.55 * math.sin(math.pi * ((k / m * n) % 1))
++				floorPart({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, CFrame = CFrame.new(a:Lerp(b, k / m) + Vector3.new(0, top + 1.6 - sag, 0)),
++					Color = BULBS[k % #BULBS + 1], Material = Enum.Material.Neon, CastShadow = false, Parent = fl })
++			end
++		end
++	end
++	local function walkway(fl, x, y0, z, dir) -- rises 14 over 21 toward +z (dir 1) or -z (dir -1); y0 = bottom, z = middle
++		local ang = math.atan2(14, 21)
++		floorPart({ Name = "Ramp", Size = Vector3.new(6, 0.8, math.sqrt(14 ^ 2 + 21 ^ 2)), CFrame = CFrame.new(x, y0 + 7 - 0.48, z) * A(-dir * ang, 0, 0), Color = WOOD, Parent = fl })
++		for _, k in ipairs({ 0.35, 0.7 }) do
++			for _, s in ipairs({ -1, 1 }) do
++				local h = 14 * k - 0.5
++				floorPart({ Name = "Stilt", Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(x + s * 2.6, y0 + h / 2, z + dir * (k - 0.5) * 21), Color = WOOD_DARK, Parent = fl })
++			end
++		end
++		for _, s in ipairs({ -1, 1 }) do
++			local a, b = Vector3.new(x + s * 2.85, y0 + 1.7, z - 10.5 * dir), Vector3.new(x + s * 2.85, y0 + 15.7, z + 10.5 * dir)
++			floorPart({ Name = "RampRail", Size = Vector3.new(0.3, 0.3, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = WOOD, Parent = fl })
++			for _, k in ipairs({ 0.08, 0.5, 0.92 }) do
++				local at = a:Lerp(b, k)
++				floorPart({ Name = "RampPost", Size = Vector3.new(0.3, 1.7, 0.3), CFrame = CFrame.new(at - Vector3.new(0, 0.85, 0)), Color = WOOD_DARK, Parent = fl })
++			end
++		end
++	end
+ 	for f = 2, Config.Floors.Max do
+ 		local fl = Instance.new("Folder"); fl.Name = "Floor" .. f; fl.Parent = floors
+ 		local y = DECK[f - 1]
+ 		local below = f == 2 and 1 or DECK[f - 2] + 0.5 -- top of the level underneath
+ 		local top = y + 0.5
+-		floorPart({ Name = "Platform", Size = Vector3.new(18, 1, 34), CFrame = CFrame.new(cx, y, PZ0 + 18), Color = deck, Parent = fl })
++		floorPart({ Name = "Platform", Size = Vector3.new(18, 1, 34), CFrame = CFrame.new(cx, y, PZ0 + 18), Color = WOOD, Parent = fl })
++		floorPart({ Name = "Rug", Size = Vector3.new(3.6, 0.12, 33.4), CFrame = CFrame.new(cx, top + 0.06, PZ0 + 18), Color = RUG, Parent = fl })
+ 		for _, c in ipairs({ { -8.5, 1.5 }, { 8.5, 1.5 }, { -8.5, 34.5 }, { 8.5, 34.5 } }) do
+ 			local h = y - 0.5 - below
+-			floorPart({ Name = "Post", Size = Vector3.new(1, h, 1), CFrame = CFrame.new(cx + c[1], below + h / 2, PZ0 + c[2]), Color = brown, Parent = fl })
++			floorPart({ Name = "Post", Size = Vector3.new(1, h, 1), CFrame = CFrame.new(cx + c[1], below + h / 2, PZ0 + c[2]), Color = WOOD_DARK, Parent = fl })
+ 		end
+-		local ry = top + 1
+-		floorPart({ Name = "Railing", Size = Vector3.new(18, 2, 0.4), CFrame = CFrame.new(cx, ry, PZ0 + 1.2), Color = white, Parent = fl })
+-		floorPart({ Name = "Railing", Size = Vector3.new(18, 2, 0.4), CFrame = CFrame.new(cx, ry, PZ0 + 34.8), Color = white, Parent = fl })
++		local function at(x, z) return Vector3.new(cx + x, 0, PZ0 + z) end
++		rail(fl, at(-9, 1.2), at(9, 1.2), top); rail(fl, at(-9, 34.8), at(9, 34.8), top)
+ 		-- side railings leave a gap beside each landing: floor 2 at the back of both sides, floor 3 at the front-left
+ 		if f == 2 then
+-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 28), CFrame = CFrame.new(cx + 8.8, ry, PZ0 + 15), Color = white, Parent = fl })
+-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 28), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 15), Color = white, Parent = fl })
++			rail(fl, at(8.8, 1), at(8.8, 29), top); rail(fl, at(-8.8, 1), at(-8.8, 29), top)
+ 			-- the back-left gap leads to floor 3's landing: closed until floor 3 is bought (Plots hides it from then on)
+-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 6), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 32), Color = white, Parent = fl,
+-				Attrs = { HideFrom = 3 } })
+-			floorPart({ Class = "WedgePart", Name = "Ramp", Size = Vector3.new(6, top - below, 21), CFrame = CFrame.new(cx + 12, below + (top - below) / 2, PZ0 + 18.5) * wedgeUpPlusZ,
+-				Color = deck, Parent = fl })
+-			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx + 12, y, PZ0 + 32), Color = deck, Parent = fl })
++			rail(fl, at(-8.8, 29), at(-8.8, 35), top, { HideFrom = 3 })
++			walkway(fl, cx + 12, below, PZ0 + 18.5, 1)
++			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx + 12, y, PZ0 + 32), Color = WOOD, Parent = fl })
+ 		else
+-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 34), CFrame = CFrame.new(cx + 8.8, ry, PZ0 + 18), Color = white, Parent = fl })
+-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 27), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 21.5), Color = white, Parent = fl })
+-			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, below - 0.5, PZ0 + 32), Color = deck, Parent = fl })
+-			floorPart({ Class = "WedgePart", Name = "Ramp", Size = Vector3.new(6, top - below, 21), CFrame = CFrame.new(cx - 12, below + (top - below) / 2, PZ0 + 18.5) * wedgeRot,
+-				Color = deck, Parent = fl })
+-			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, y, PZ0 + 5), Color = deck, Parent = fl })
++			rail(fl, at(8.8, 1), at(8.8, 35), top); rail(fl, at(-8.8, 8), at(-8.8, 35), top)
++			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, below - 0.5, PZ0 + 32), Color = WOOD, Parent = fl })
++			walkway(fl, cx - 12, below, PZ0 + 18.5, -1)
++			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, y, PZ0 + 5), Color = WOOD, Parent = fl })
+ 		end
+ 	end
+ 	Instance.new("Folder", plot).Name = "Brainrots"
+diff --git a/build/mapcheck.luau b/build/mapcheck.luau
+index d1a65f6..275c3f9 100644
+--- a/build/mapcheck.luau
++++ b/build/mapcheck.luau
+@@ -610,6 +610,17 @@ for i, plot in ipairs(plotList) do
+ 		for _ in pairs(zs[f] or {}) do nz += 1 end
+ 		check("spots two columns of five", nx == 2 and nz == 5, ("%s floor %d: %d columns x %d rows"):format(plot.Name, f, nx, nz))
+ 	end
++	-- Garden Cottage: a stone path runs down the middle from the front edge to the back, the spots 5.5 either side of it
++	for _, pad in ipairs(plot:FindFirstChild("Slots") and plot.Slots:GetChildren() or {}) do
++		check("spot column beside the path", math.abs(math.abs(pad.Position.X - floor.Position.X) - 5.5) < 0.01, pad:GetFullName())
++	end
++	local walk = plot:FindFirstChild("Path")
++	check("plot path", walk and math.abs(walk.Position.X - floor.Position.X) < 0.01 and walk.Size.X >= 3.4
++		and walk.Position.Z - walk.Size.Z / 2 <= floor.Position.Z - floor.Size.Z / 2 + 0.5 and walk.Position.Z + walk.Size.Z / 2 >= floor.Position.Z + floor.Size.Z / 2 - 0.5
++		and walk.Position.Y + walk.Size.Y / 2 >= floor.Position.Y + floor.Size.Y / 2, plot.Name)
++	for _, pad in ipairs(walk and plot.Slots:GetChildren() or {}) do
++		check("spots clear of the path", math.abs(pad.Position.X - walk.Position.X) - pad.Size.Z / 2 >= walk.Size.X / 2, pad:GetFullName())
++	end
+ 	for f = 2, Config.Floors.Max do
+ 		local fl = plot:FindFirstChild("Floors") and plot.Floors:FindFirstChild("Floor" .. f)
+ 		check("plot floors", fl and #fl:GetChildren() > 0, plot.Name .. " Floors/Floor" .. f)
+@@ -622,6 +633,52 @@ for i, plot in ipairs(plotList) do
+ 	end
+ 	local sign = plot:FindFirstChild("UpgradeSign")
+ 	check("upgrade sign", sign and CS:HasTag(sign, "PlotUpgrade") and sign:FindFirstChildOfClass("ProximityPrompt") and sign:FindFirstChild("Label", true), plot.Name)
++	-- upper floors: wooden decks with a rug, the ramps sloped walkways (a Part climbing 14 over 21, not a wedge), and the
++	-- deck string lights never Glow (Life's glow would fight Plots hiding and showing the floor)
++	for f = 2, Config.Floors.Max do
++		local fl = plot:FindFirstChild("Floors") and plot.Floors:FindFirstChild("Floor" .. f)
++		local ramp = fl and fl:FindFirstChild("Ramp")
++		local tilt = ramp and math.deg(math.asin(math.abs(ramp.CFrame.LookVector.Y)))
++		check("ramp is a walkway", ramp and ramp.ClassName == "Part" and math.abs(tilt - math.deg(math.atan2(14, 21))) < 0.5
++			and math.abs(ramp.Size.Z - math.sqrt(14 ^ 2 + 21 ^ 2)) < 0.05, plot.Name .. " Floor" .. f)
++		check("deck rug", fl and fl:FindFirstChild("Rug") ~= nil, plot.Name .. " Floor" .. f)
++		local bulbs = 0
++		for _, d in ipairs(fl and fl:GetDescendants() or {}) do
++			if d.Name == "Bulb" then bulbs += 1; check("deck lights don't glow", not CS:HasTag(d, "Glow"), d:GetFullName()) end
++		end
++		check("deck string lights", bulbs >= 20, plot.Name .. " Floor" .. f .. ": " .. bulbs)
++	end
++	-- upgrades sell from a market stall in front of the plot, right of the way in, a gold arrow spinning over the board;
++	-- the board stays a direct child of the plot (Economy finds the plot as the sign's first Model ancestor)
++	local plotFrontZ = floor.Position.Z - floor.Size.Z / 2
++	check("upgrade stall", sign and sign.Parent == plot and sign.Position.Z < plotFrontZ
++		and Vector3.new(sign.Position.X - floor.Position.X - 11, 0, sign.Position.Z - plotFrontZ + 4.6).Magnitude <= 3, plot.Name)
++	local arrow = plot:FindFirstChild("Stall") and plot.Stall:FindFirstChild("Arrow")
++	check("stall arrow spins", arrow and CS:HasTag(arrow, "Lively") and arrow:GetAttribute("Motion") == "Spin" and sign
++		and arrow:GetPivot().Position.Y > sign.Position.Y, plot.Name)
++	-- Garden Cottage front: an arch over the way in, the owner's sign hanging from it on ropes (it swings), a pinwheel
++	-- turning on top, and a picket fence on three sides plus the front either side of the way in
++	local owner = plot:FindFirstChild("Sign")
++	check("owner sign swings", owner and owner:IsA("Model") and CS:HasTag(owner, "Lively") and owner:GetAttribute("Motion") == "Swing"
++		and typeof(owner:GetAttribute("Pivot")) == "CFrame", plot.Name)
++	check("owner sign lines", owner and owner:FindFirstChild("Label", true) and owner:FindFirstChild("Income", true), plot.Name)
++	check("entrance arch", plot:FindFirstChild("Arch") ~= nil, plot.Name)
++	local wheel = plot:FindFirstChild("Pinwheel")
++	check("pinwheel turns", wheel and CS:HasTag(wheel, "Lively") and wheel:GetAttribute("Motion") == "Turn", plot.Name)
++	local sides = { left = 0, right = 0, back = 0, front = 0 }
++	for _, d in ipairs(plot:FindFirstChild("Garden") and plot.Garden:GetChildren() or {}) do
++		if d.Name == "Picket" then
++			local lx, lz = d.Position.X - floor.Position.X, d.Position.Z - (floor.Position.Z - floor.Size.Z / 2)
++			if lx < -15 then sides.left += 1 elseif lx > 15 then sides.right += 1 elseif lz > 35 then sides.back += 1
++			elseif lz < 0 then
++				sides.front += 1
++				check("fence clear of the way in", math.abs(lx) >= 6, d:GetFullName())
++			end
++			check("pickets are solid", d.CanCollide, d:GetFullName())
++		end
++	end
++	check("picket fence", sides.left >= 20 and sides.right >= 20 and sides.back >= 15 and sides.front >= 8,
++		("%s left %d right %d back %d front %d"):format(plot.Name, sides.left, sides.right, sides.back, sides.front))
+ end
+ 
+ -- landmarks: every third obstacle is a big piece of its area's scenery (Config.Themes[k].Landmarks) on a solid
+@@ -939,6 +996,8 @@ end
+ -- Config.Sounds, heard nearby, tagged WorldSound so the Sound Effects switch can silence it
+ local loops, sources = {}, { Waterfall = 0, LavaFall = 0, LavaPool = 0, Fire = 0 }
+ for _, s in ipairs(CS:GetTagged("WorldSound")) do
++	-- built silent so Studio's edit mode stays quiet; the client turns it up from the Volume attribute
++	check("world sound quiet in Studio", s.Volume == 0 and (s:GetAttribute("Volume") or 0) > 0, s:GetFullName())
+ 	check("world sound", s:IsA("Sound") and s.Looped and s.Playing and s.SoundId == Config.Sounds[s.Name] and s:GetAttribute("Volume")
+ 		and s.RollOffMaxDistance > 0, s:GetFullName())
+ 	loops[s.Name] = (loops[s.Name] or 0) + 1
+diff --git a/src/ServerScriptService/Game/Plots.lua b/src/ServerScriptService/Game/Plots.lua
+index d49ce9f..d2e3d48 100644
+--- a/src/ServerScriptService/Game/Plots.lua
++++ b/src/ServerScriptService/Game/Plots.lua
+@@ -17,9 +17,11 @@ local function sortedPlots()
+ 	return list
+ end
+ 
+-local function setSign(plot, text)
+-	local label = plot.Sign:FindFirstChild("Label", true)
+-	if label then label.Text = text end
++-- the sign on the arch: a title, and under it the base's income per second (no line when nobody owns the base)
++local function setSign(plot, title, income)
++	local label, line = plot.Sign:FindFirstChild("Label", true), plot.Sign:FindFirstChild("Income", true)
++	if label then label.Text = title end
++	if line then line.Text = income and (Util.Money(income) .. "/s") or "" end
+ end
+ 
+ -- show floors up to `floors`, hide the rest (and their spots), and point the upgrade sign at the next floor
+@@ -38,13 +40,13 @@ local function applyFloors(plot, floors)
+ 		end
+ 	end
+ 	for _, pad in ipairs(plot.Slots:GetChildren()) do
+-		pad.Transparency = (pad:GetAttribute("Floor") or 1) <= floors and 0.35 or 1
++		pad.Transparency = (pad:GetAttribute("Floor") or 1) <= floors and (pad:GetAttribute("ShownTransparency") or 0.35) or 1
+ 	end
+ 	local price = Util.FloorPrice(floors + 1)
+-	local text = price and ("FLOOR %d · %s"):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
+-	plot.UpgradeSign:FindFirstChild("Label", true).Text = text
++	-- the stall's board: the next floor over its price in gold; the prompt gets the same on one plain line
++	plot.UpgradeSign:FindFirstChild("Label", true).Text = price and ('FLOOR %d\n<font color="#FFD23F">%s</font>'):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
+ 	local prompt = plot.UpgradeSign:FindFirstChildOfClass("ProximityPrompt")
+-	prompt.ObjectText = text
++	prompt.ObjectText = price and ("FLOOR %d · %s"):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
+ 	prompt.Enabled = price ~= nil
+ end
+ 
+@@ -57,7 +59,7 @@ function Plots.Assign(player)
+ 			owned[player] = plot
+ 			player:SetAttribute("Plot", plot.Name)
+ 			player.RespawnLocation = plot.Spawn
+-			setSign(plot, player.DisplayName .. "'s Base")
++			setSign(plot, player.DisplayName .. "'s Base", 0)
+ 			return plot
+ 		end
+ 	end
+@@ -99,9 +101,10 @@ function Plots.Refresh(player)
+ 
+ 	applyFloors(plot, data.Floors)
+ 
+-	local keep = {}
++	local keep, total = {}, 0
+ 	for i, entry in ipairs(data.Brainrots) do
+ 		keep[entry.Id] = true
++		total += Util.Income(entry)
+ 		local m = plot.Brainrots:FindFirstChild(entry.Id)
+ 		if m and m:GetAttribute("Mutation") ~= (entry.Mutation or "") then m:Destroy(); m = nil end
+ 		if not m then
+@@ -118,16 +121,20 @@ function Plots.Refresh(player)
+ 		if m:GetAttribute("Slot") ~= i then
+ 			local pad = plot.Slots:FindFirstChild(tostring(i))
+ 			if pad then
+-				m:PivotTo(CFrame.new(pad.Position.X, pad.Position.Y + 0.2, pad.Position.Z) * CFrame.Angles(0, math.pi, 0))
++				-- stand on the pad facing the middle path: a brainrot's front is its +Z, so the left row turns +90°
++				local yaw = pad.Position.X < plot.PrimaryPart.Position.X and math.pi / 2 or -math.pi / 2
++				m:PivotTo(CFrame.new(pad.Position.X, pad.Position.Y + pad.Size.X / 2 + 0.05, pad.Position.Z) * CFrame.Angles(0, yaw, 0))
+ 				m.SlotRing.Size = Vector3.new(0.12, pad.Size.Y + 0.8, pad.Size.Z + 0.8)
+ 				m.SlotRing.CFrame = pad.CFrame * CFrame.new(-0.05, 0, 0) -- inside the pad, so only a glowing rim shows
+ 			end
+ 			m:SetAttribute("Slot", i)
+ 		end
++		m:SetAttribute("Income", Util.Income(entry)) -- Coins.client.lua pops it
+ 	end
+ 	for _, m in ipairs(plot.Brainrots:GetChildren()) do
+ 		if not keep[m.Name] then m:Destroy() end
+ 	end
++	setSign(plot, player.DisplayName .. "'s Base", total)
+ end
+ 
+ return Plots
+diff --git a/src/ServerScriptService/Main.server.lua b/src/ServerScriptService/Main.server.lua
+index cd518b2..4b9f9d1 100644
+--- a/src/ServerScriptService/Main.server.lua
++++ b/src/ServerScriptService/Main.server.lua
+@@ -75,4 +75,6 @@ if game:GetService("RunService"):IsStudio() then
+ 		warn("[client " .. player.Name .. "] " .. tostring(msg))
+ 	end)
+ 	require(game:GetService("ReplicatedStorage").Net).Func("DevSound") -- build/checks/music.luau asks a client what it plays
++	require(game:GetService("ReplicatedStorage").Net).Func("DevCam") -- build/checks/rollcam.luau asks what the roll camera does
++	require(game:GetService("ReplicatedStorage").Net).Func("DevCoins") -- build/checks/coins.luau asks how many coins popped
+ end
+diff --git a/src/StarterPlayer/StarterPlayerScripts/Roll.client.lua b/src/StarterPlayer/StarterPlayerScripts/Roll.client.lua
+index ff38be4..32e308f 100644
+--- a/src/StarterPlayer/StarterPlayerScripts/Roll.client.lua
++++ b/src/StarterPlayer/StarterPlayerScripts/Roll.client.lua
+@@ -91,7 +91,6 @@ Net.Event("RollStart").OnClientEvent:Connect(function(ball, world, countdown)
+ 	roll = { ball = ball, shake = 0, active = false, lastSent = Vector3.zero, sendT = 0, camPos = cam.CFrame.Position }
+ 	setHp(Config.Egg.MaxHP)
+ 	hpBack.Visible = true
+-	cam.CameraType = Enum.CameraType.Scriptable
+ 	CAS:BindAction("EggJump", function(_, state)
+ 		if state == Enum.UserInputState.Begin then jumpEvent:FireServer() end
+ 		return Enum.ContextActionResult.Sink
+@@ -115,7 +114,15 @@ end)
+ RunService.RenderStepped:Connect(function(dt)
+ 	if not roll then return end
+ 	local ball = roll.ball
+-	if not (ball and ball.Parent) then return end
++	if not (ball and ball.Parent) then
++		-- with streaming on, RollStart can get here before the egg does (and then carries nil): the default camera keeps
++		-- following the rider until the egg lands, then the chase camera takes over from where the camera is
++		local rolling = workspace:FindFirstChild("Rolling")
++		ball = rolling and rolling:FindFirstChild(player.Name .. "_Egg")
++		if not ball then return end
++		roll.ball, roll.camPos = ball, cam.CFrame.Position
++	end
++	cam.CameraType = Enum.CameraType.Scriptable
+ 	-- chase camera behind the egg; during the countdown it glides in from wherever it was
+ 	local target = ball.Position
+ 	local desired = target + Vector3.new(0, 13, -30)
+@@ -279,3 +286,15 @@ player.CharacterAdded:Connect(function()
+ 	big.Visible = false
+ 	hatchCard.Visible = false
+ end)
++
++-- Studio only: build/checks/rollcam.luau asks what the chase camera is doing through DevCam
++if RunService:IsStudio() then
++	task.spawn(function()
++		local probe = RS:WaitForChild("Net"):WaitForChild("DevCam", 10)
++		if not probe then return end
++		probe.OnClientInvoke = function()
++			return { rolling = roll ~= nil, ball = roll ~= nil and roll.ball ~= nil and roll.ball.Parent ~= nil,
++				type = cam.CameraType.Name, cam = cam.CFrame.Position }
++		end
++	end)
++end
+=== NEW FILE build/checks/coins.luau
+-- Coins: every brainrot on a base pops "+$<earnings>" over its head now and then on the clients near it
+-- (Coins.client.lua). The client answers through the Studio-only DevCoins (pops started in the last 5 s), which
+-- yields, so this runs in the background and WAITs until it reports.
+local RS = game:GetService("ReplicatedStorage")
+local p = game:GetService("Players"):GetPlayers()[1]
+local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
+local status = p and p:GetAttribute("CoinsCheck")
+if status then return status end
+local plot = p and workspace.Plots:FindFirstChild(p:GetAttribute("Plot") or "")
+if not (plot and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) or hook:Invoke("state", p) then
+	return "WAIT player loading or rolling"
+end
+if #hook:Invoke("give", p, 0).Brainrots == 0 then hook:Invoke("addbrainrot", p, RS.Brainrots:GetChildren()[1].Name) end
+p:SetAttribute("CoinsCheck", "WAIT watching")
+task.spawn(function()
+	p.Character:PivotTo(plot.Spawn.CFrame + Vector3.new(0, 4, 0)) -- home, next to the brainrots
+	task.wait(6)
+	local ok, n = pcall(function() return RS.Net:WaitForChild("DevCoins"):InvokeClient(p) end)
+	p:SetAttribute("CoinsCheck", ok and type(n) == "number" and n > 0 and ("PASS %d coin pops in 5 s near home"):format(n) or ("FAIL coin pops: %s"):format(tostring(n)))
+end)
+return "WAIT watching"
+=== NEW FILE build/checks/plotgarden.luau
+-- Plot garden: on the Garden Cottage plots every brainrot faces the stone path down the middle (the left row turns
+-- right, the right row left), upstairs too. Fills the owner's plot to 13 brainrots through DevHook (floor 2 bought).
+-- A brainrot's front is its template's +Z (its eyes sit on that side).
+local p = game:GetService("Players"):GetPlayers()[1]
+local hook = game:GetService("ServerStorage"):WaitForChild("DevHook")
+local plot = p and workspace.Plots:FindFirstChild(p:GetAttribute("Plot") or "")
+if not (plot and p.Character and p.Character:FindFirstChild("HumanoidRootPart")) then return "WAIT player loading" end
+local data = hook:Invoke("give", p, 0)
+if data.Floors < 2 then data = hook:Invoke("setfloors", p, 2) end
+local filler = game:GetService("ReplicatedStorage").Brainrots:GetChildren()[1].Name
+for _ = #data.Brainrots + 1, 13 do hook:Invoke("addbrainrot", p, filler) end
+
+local cx, bad, n = plot.PrimaryPart.Position.X, {}, 0
+for _, m in ipairs(plot.Brainrots:GetChildren()) do
+	local pivot = m:GetPivot()
+	-- the front is the pivot's +Z; the eyes prove it per model (some sit well off-centre, so aim at the axis, not the eye)
+	local eye = m:FindFirstChild("EyeWhite", true) or m:FindFirstChild("EyePupil", true)
+	local front = -pivot.LookVector
+	local toPath = Vector3.new(cx > pivot.Position.X and 1 or -1, 0, 0)
+	n += 1
+	if eye and pivot:PointToObjectSpace(eye.Position).Z <= 0 then
+		table.insert(bad, ("slot %s has its eyes behind its +Z"):format(tostring(m:GetAttribute("Slot"))))
+	elseif front:Dot(toPath) < 0.99 then
+		table.insert(bad, ("slot %s faces %s"):format(tostring(m:GetAttribute("Slot")), tostring(front)))
+	end
+end
+if n < 13 then return "FAIL only " .. n .. " brainrots on the plot" end
+if #bad > 0 then return ("FAIL %d of %d brainrots don't face the path: %s"):format(#bad, n, table.concat(bad, "; ")) end
+
+-- the sign on the arch: "<DisplayName>'s Base" over the plot's total income; every brainrot carries its own Income
+-- (Coins.client.lua pops it); a plot nobody owns reads "Empty Base" with no income line
+local Util = require(game:GetService("ReplicatedStorage").Util)
+data = hook:Invoke("give", p, 0)
+local sum, byId = 0, {}
+for _, e in ipairs(data.Brainrots) do sum += Util.Income(e); byId[e.Id] = e end
+local label, income = plot.Sign:FindFirstChild("Label", true), plot.Sign:FindFirstChild("Income", true)
+if not (label and income) then return "FAIL the owner's sign has no Label and Income lines" end
+if label.Text ~= p.DisplayName .. "'s Base" then return "FAIL sign title reads " .. label.Text end
+if income.Text ~= Util.Money(sum) .. "/s" then return ("FAIL sign income reads %q, expected %q"):format(income.Text, Util.Money(sum) .. "/s") end
+for _, m in ipairs(plot.Brainrots:GetChildren()) do
+	local e = byId[m.Name]
+	if not (e and m:GetAttribute("Income") == Util.Income(e)) then return ("FAIL brainrot %s Income %s"):format(m.Name, tostring(m:GetAttribute("Income"))) end
+end
+for _, other in ipairs(workspace.Plots:GetChildren()) do
+	if not other:GetAttribute("Owner") then
+		local l, i = other.Sign:FindFirstChild("Label", true), other.Sign:FindFirstChild("Income", true)
+		if not (l and l.Text == "Empty Base" and i and i.Text == "") then return "FAIL unowned " .. other.Name .. " sign: " .. tostring(l and l.Text) end
+	end
+end
+-- the stall's board: the next floor over its price in gold (rich text)
+local Config = require(game:GetService("ReplicatedStorage").Config)
+local up = plot.UpgradeSign:FindFirstChild("Label", true)
+local price = Util.Money(Config.Floors.Price[data.Floors + 1] or 0)
+if data.Floors < Config.Floors.Max and not (up.RichText and up.Text:find("FLOOR " .. (data.Floors + 1), 1, true) and up.Text:find(price, 1, true)) then
+	return "FAIL upgrade board reads " .. up.Text
+end
+return ("PASS all %d brainrots face the middle path (floors 1 and 2); sign reads %s, %s"):format(n, label.Text, income.Text)
+=== NEW FILE src/StarterPlayer/StarterPlayerScripts/Coins.client.lua
+-- Coins: every brainrot on a base pops what it earned now and then, a gold "+$<income x EVERY>" rising and fading over
+-- its head, so a base looks like it pays (visual only; Plots gives each brainrot its Income attribute). Only near the
+-- player, and nothing with Animations off in Settings. One reused BillboardGui per brainrot, one Heartbeat loop.
+-- Studio only: build/checks/coins.luau asks through DevCoins how many popped in the last 5 s.
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local Util = require(RS:WaitForChild("Util"))
+local UI = require(script.Parent:WaitForChild("UIKit"))
+local plots = workspace:WaitForChild("Plots")
+
+local EVERY, RISE, LIFE, REACH = 2.5, 3, 1.2, 120
+local pops = {} -- [brainrot model] = { gui, label, stroke, adornee, base, next, started }
+local recent = {} -- when pops started, for the Studio probe
+local player = game:GetService("Players").LocalPlayer
+
+-- near the player's character (the camera only as a fallback: it stops following while the screen is locked)
+local function viewer()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return root and root.Position or workspace.CurrentCamera.CFrame.Position
+end
+
+local function popFor(m)
+	local p = pops[m]
+	if p and p.gui.Parent then return p end
+	local adornee = m.PrimaryPart or m:FindFirstChildWhichIsA("BasePart", true)
+	if not adornee then return nil end -- not streamed in yet
+	local cf, size = m:GetBoundingBox()
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "CoinPop"; gui.Size = UDim2.fromScale(4, 1.2); gui.LightInfluence = 0; gui.Enabled = false; gui.Adornee = adornee
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1; label.Size = UDim2.fromScale(1, 1); label.TextScaled = true
+	label.Font = Enum.Font.LuckiestGuy; label.TextColor3 = Color3.fromRGB(255, 210, 63); label.Parent = gui
+	local stroke = Instance.new("UIStroke"); stroke.Color = Color3.fromRGB(59, 42, 0); stroke.Thickness = 2; stroke.Parent = label
+	gui.Parent = adornee
+	-- starts just above the name label over the brainrot's head
+	p = { gui = gui, label = label, stroke = stroke, adornee = adornee, base = cf.Position.Y + size.Y / 2 - adornee.Position.Y + 2.5,
+		next = os.clock() + math.random() * EVERY, started = 0 }
+	pops[m] = p
+	return p
+end
+
+RunService.Heartbeat:Connect(function() -- physics rate, so it runs even when the window isn't drawing
+	local now, on = os.clock(), UI.Settings.Animations
+	local from = viewer()
+	for m, p in pairs(pops) do
+		if not (m.Parent and p.gui.Parent) then
+			p.gui:Destroy(); pops[m] = nil
+		end
+	end
+	for _, plot in ipairs(plots:GetChildren()) do
+		local folder = plot:FindFirstChild("Brainrots")
+		for _, m in ipairs(folder and folder:GetChildren() or {}) do
+			local income = m:GetAttribute("Income")
+			local p = income and income > 0 and popFor(m)
+			if p and p.started > 0 then
+				local k = (now - p.started) / LIFE
+				if k >= 1 or not on then
+					p.gui.Enabled = false; p.started = 0
+				else
+					p.gui.StudsOffsetWorldSpace = Vector3.new(0, p.base + RISE * k, 0)
+					local fade = k < 0.15 and 1 - k / 0.15 or (k - 0.15) / 0.85
+					p.label.TextTransparency = fade; p.stroke.Transparency = fade
+				end
+			elseif p and now >= p.next then
+				p.next = now + EVERY
+				if on and (p.adornee.Position - from).Magnitude < REACH then
+					p.label.Text = "+" .. Util.Money(income * EVERY)
+					p.started = now; p.gui.Enabled = true
+					table.insert(recent, now)
+					while recent[1] and now - recent[1] > 5 do table.remove(recent, 1) end
+				end
+			end
+		end
+	end
+end)
+
+if RunService:IsStudio() then
+	task.spawn(function()
+		local probe = RS:WaitForChild("Net"):WaitForChild("DevCoins", 10)
+		if not probe then return end
+		probe.OnClientInvoke = function(ask)
+			local now, n = os.clock(), 0
+			for _, t in ipairs(recent) do if now - t <= 5 then n += 1 end end
+			if ask ~= "why" then return n end
+			local seen, tracked, nearest = 0, 0, math.huge
+			for _, plot in ipairs(plots:GetChildren()) do
+				for _, m in ipairs(plot:FindFirstChild("Brainrots") and plot.Brainrots:GetChildren() or {}) do
+					if (m:GetAttribute("Income") or 0) > 0 then seen += 1 end
+				end
+			end
+			for _, p in pairs(pops) do
+				tracked += 1
+				nearest = math.min(nearest, (p.adornee.Position - viewer()).Magnitude)
+			end
+			return ("pops %d, brainrots with income %d, tracked %d, nearest %.0f, animations %s"):format(n, seen, tracked, nearest, tostring(UI.Settings.Animations))
+		end
+	end)
+end

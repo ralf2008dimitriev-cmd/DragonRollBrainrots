@@ -1,0 +1,1 @@
+mapcheck.luau: FAIL spot column beside the path: Workspace.Plots.Plot1.Slots.18

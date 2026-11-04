@@ -91,7 +91,6 @@ Net.Event("RollStart").OnClientEvent:Connect(function(ball, world, countdown)
 	roll = { ball = ball, shake = 0, active = false, lastSent = Vector3.zero, sendT = 0, camPos = cam.CFrame.Position }
 	setHp(Config.Egg.MaxHP)
 	hpBack.Visible = true
-	cam.CameraType = Enum.CameraType.Scriptable
 	CAS:BindAction("EggJump", function(_, state)
 		if state == Enum.UserInputState.Begin then jumpEvent:FireServer() end
 		return Enum.ContextActionResult.Sink
@@ -115,7 +114,15 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	if not roll then return end
 	local ball = roll.ball
-	if not (ball and ball.Parent) then return end
+	if not (ball and ball.Parent) then
+		-- with streaming on, RollStart can get here before the egg does (and then carries nil): the default camera keeps
+		-- following the rider until the egg lands, then the chase camera takes over from where the camera is
+		local rolling = workspace:FindFirstChild("Rolling")
+		ball = rolling and rolling:FindFirstChild(player.Name .. "_Egg")
+		if not ball then return end
+		roll.ball, roll.camPos = ball, cam.CFrame.Position
+	end
+	cam.CameraType = Enum.CameraType.Scriptable
 	-- chase camera behind the egg; during the countdown it glides in from wherever it was
 	local target = ball.Position
 	local desired = target + Vector3.new(0, 13, -30)
@@ -279,3 +286,15 @@ player.CharacterAdded:Connect(function()
 	big.Visible = false
 	hatchCard.Visible = false
 end)
+
+-- Studio only: build/checks/rollcam.luau asks what the chase camera is doing through DevCam
+if RunService:IsStudio() then
+	task.spawn(function()
+		local probe = RS:WaitForChild("Net"):WaitForChild("DevCam", 10)
+		if not probe then return end
+		probe.OnClientInvoke = function()
+			return { rolling = roll ~= nil, ball = roll ~= nil and roll.ball ~= nil and roll.ball.Parent ~= nil,
+				type = cam.CameraType.Name, cam = cam.CFrame.Position }
+		end
+	end)
+end

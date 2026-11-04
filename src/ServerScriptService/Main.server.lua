@@ -75,4 +75,6 @@ if game:GetService("RunService"):IsStudio() then
 		warn("[client " .. player.Name .. "] " .. tostring(msg))
 	end)
 	require(game:GetService("ReplicatedStorage").Net).Func("DevSound") -- build/checks/music.luau asks a client what it plays
+	require(game:GetService("ReplicatedStorage").Net).Func("DevCam") -- build/checks/rollcam.luau asks what the roll camera does
+	require(game:GetService("ReplicatedStorage").Net).Func("DevCoins") -- build/checks/coins.luau asks how many coins popped
 end
