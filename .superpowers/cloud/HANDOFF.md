@@ -31,9 +31,11 @@ Stay in your turn until every subagent has returned.
 ## Where things stand (local session, 2026-11-04 21:50 UTC)
 - The design phase is YOURS (queue item 0), run by the web cloud session started 21:40 UTC (it spends the cloud
   credits; the scheduled routine is disabled). Push every finished doc at once so nothing is lost.
-- The Mac is writing build/fingerprint.luau + .superpowers/sdd/2026-10-30-worlds-plaza/fingerprint-baseline.txt,
-  build/cameras.luau + .superpowers/sdd/2026-10-30-worlds-plaza/cameras.md (6 views per world) and the before-shots.
-  shared.md should reference these instead of designing its own.
+- DONE on the Mac and on wip-snapshot (2026-11-04 21:55 UTC): build/fingerprint.luau (gameplay fingerprint; run
+  `python3 tools/check.py build/fingerprint.luau`; baseline in .superpowers/sdd/2026-10-30-worlds-plaza/fingerprint-baseline.txt),
+  build/cameras.luau + .superpowers/sdd/2026-10-30-worlds-plaza/cameras.md (6 views per world), the 30 before-shots in
+  .superpowers/sdd/2026-10-30-worlds-plaza/shots/, and the hub (final review fixed, all hub checks pass).
+  shared.md references these instead of designing its own. The Mac starts Task 0 the moment shared.md lands.
 - The Mac runs only the hub review and fixes the hub in Studio. Leave the hub alone.
 - After your plan lands, the Mac builds in Studio in plan order, merging your code (queue item 1) as it goes.
 
