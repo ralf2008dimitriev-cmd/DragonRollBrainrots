@@ -67,13 +67,22 @@ Stay in your turn until every subagent has returned.
    Tasks build on each other: write Task N+1 on top of your own Task N. Up to 3 tasks per shift.
 2. Nothing else is queued. If item 1 cannot start yet, stop (unless the Mac has stopped, below).
 
-## If the Mac has stopped (its heartbeat on wip-snapshot is 80+ minutes old)
-Then also take over its non-Studio work, in this order:
+## If the Mac has stopped (its heartbeat on wip-snapshot is 80+ minutes old: it hit its 5-hour limit)
+Owner, 2026-11-04: "when the 5 hour limit hits cloud takes over everything". So you take over EVERYTHING that does
+not need Studio, and keep going until the Mac's heartbeat is fresh again (under 40 minutes old), in this order:
 1. If any design doc, the worlds spec, the plan or the ledger is missing or unfinished: finish it, following the
    workflow's prompts step by step, with parallel subagents for the independent docs and the critics above.
-2. Then the cloud queue.
+2. Author ALL remaining tasks in plan order, including the ones normally the Mac's (Task 0, world 1): each with
+   the three critics, committed and pushed one task at a time, with its ledger line "cloud-written ... needs Studio
+   verify: <exact commands>". Skip only tasks mac-progress.md marks complete or "local: in progress".
 3. If both are done: review the uncommitted-work diff (git diff 1e22762 origin/wip-snapshot) for bugs and write
    findings to .superpowers/cloud/review-<date>.md (no code edits for this).
+When the Mac's heartbeat is fresh again, go back to the normal split above (the Mac verifies in Studio what you wrote).
+
+## Stay alive
+Do not end your session when you run out of work. Sleep 20 minutes (sleep 1200), git fetch, re-read this file from
+origin/wip-snapshot and the Mac's heartbeat, and continue. The Mac cannot start a new cloud session while it is at its
+limit, so a session that ends leaves nobody to take over.
 
 ## Never
 - Change gameplay: path, gates, obstacle colliders, egg spots and sizes, rolling, plots, prices, prompts.
