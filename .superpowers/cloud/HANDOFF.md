@@ -28,15 +28,26 @@ plots, random streams), PLAZA (calm, uncrowded, muted, hand-built, no creatures,
 mapcheck line that would break is replaced). Fix every critical and important finding, then commit and push.
 Stay in your turn until every subagent has returned.
 
-## Where things stand (local session, 2026-11-04 16:15 UTC)
-- The Mac is running the design workflow (gameplay / plaza / build critics on every doc). It writes
-  .superpowers/sdd/2026-10-30-worlds-plaza/design/shared.md, world1.md ... world5.md, eggs.md, then
-  docs/superpowers/specs/2026-10-30-worlds-plaza-design.md, the plan docs/superpowers/plans/2026-10-30-worlds-plaza.md
-  and the ledger .superpowers/sdd/2026-10-30-worlds-plaza/progress.md. Its prompts:
-  .superpowers/cloud/worlds-plaza-design-workflow.js. Expected done around 18:30-19:00 UTC.
-- The Mac also runs a hub review and fixes the hub in Studio. Leave the hub alone.
+## Where things stand (local session, 2026-11-04 16:20 UTC)
+- The design phase is YOURS now (queue item 0). The Mac stopped its own design run; nothing of it was written.
+- The Mac runs only the hub review and fixes the hub in Studio. Leave the hub alone.
+- After your plan lands, the Mac builds in Studio in plan order, merging your code (queue item 1) as it goes.
 
 ## Cloud queue (do these now, in order; skip an item whose start condition is not met)
+0. DESIGN PHASE. Start condition: the plan docs/superpowers/plans/2026-10-30-worlds-plaza.md is not yet on
+   origin/wip-snapshot or origin/claude/cloud-shift. (If design docs already exist on claude/cloud-shift from an
+   earlier shift, continue from them; do not redo finished, critiqued docs.)
+   Follow .superpowers/cloud/worlds-plaza-design-workflow.js exactly, except: skip its hub branch (hubBranch,
+   HUB_LENSES, hubReviewPrompt, judgePrompt, fixPrompt), read ROOT as this repo's root (your cwd), and ignore its
+   NO_STUDIO sentence's mention of "another agent" (Studio is simply not reachable from the cloud). Its steps:
+   a) shared design (sharedPrompt) -> ${DESIGN}/shared.md; then the critique loop: 3 critics in parallel
+      (CRITIC_LENSES, criticPrompt), revise (revisePrompt), up to 2 rounds as critiqueLoop does.
+   b) the five world designs (worldPrompt, one per world) and the eggs design (eggsPrompt): six subagents in
+      parallel; each finished doc gets its own critique loop as in a).
+   c) the plan (planPrompt; there is no hub final-review file, so skip that input), then the completeness critic
+      (completenessPrompt) and fixes (planFixPrompt), up to 2 rounds.
+   Commit and push after every finished doc (shared.md, each worldK.md, eggs.md, spec, plan, ledger), so the Mac
+   can follow. In the ledger header write: "Executor: the Mac builds in Studio; the cloud authors tasks ahead".
 1. AUTHOR THE PLAN'S TASKS AHEAD OF THE MAC.
    Start condition: docs/superpowers/plans/2026-10-30-worlds-plaza.md and the ledger exist on origin/wip-snapshot.
    Take tasks in plan order (Task 0 first). Skip a task the ledger marks complete, "cloud-written" or
