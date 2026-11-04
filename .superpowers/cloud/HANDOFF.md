@@ -15,8 +15,9 @@ Roblox Studio runs only on the owner's Mac. tools/push.py, tools/check.py and to
 localhost:58741 and will not work here: do not run them, do not try to reach Studio, do not take screenshots.
 So nothing you write is verified in-game. Write it so the local session can verify it fast.
 
-## Where things stand (local session, 2026-11-04 15:30 UTC)
-- A local design workflow is writing, into .superpowers/sdd/2026-10-30-worlds-plaza/design/:
+## Where things stand (local session, 2026-11-04 16:05 UTC)
+- A local design workflow (restarted 16:05 UTC after a short session limit; nothing written yet) is writing, into
+  .superpowers/sdd/2026-10-30-worlds-plaza/design/:
   shared.md, world1.md ... world5.md, eggs.md (each critiqued by gameplay / plaza / build critics),
   then docs/superpowers/specs/2026-10-30-worlds-plaza-design.md, the plan
   docs/superpowers/plans/2026-10-30-worlds-plaza.md and the ledger .superpowers/sdd/2026-10-30-worlds-plaza/progress.md.
