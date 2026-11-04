@@ -193,7 +193,7 @@ end
 -- where the sky beams rise, just inside the canyon walls
 local beamHalf = hw + 3.5
 
--- Small line on top, big title below, in the theme's font and colours. Also used for the hub signs.
+-- Small line on top, big title below, in the theme's font and colours.
 local function bannerFace(panel, face, top, title, theme, pxPerStud)
 	local g = Instance.new("SurfaceGui")
 	g.Face = face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -941,21 +941,23 @@ disc(deco, { Name = "Inlay", Color = PZ.red, Parent = plaza }, 0.38, 0.02, 0, 1.
 local walks = folder("Walks", hub)
 local function walk(x0, x1, z0, z1, kerbs)
 	part({ Name = "Walk", Size = Vector3.new(x1 - x0, 0.25, z1 - z0), CFrame = CFrame.new((x0 + x1) / 2, 0.125, (z0 + z1) / 2), Color = PZ.pave, Parent = walks })
-	if kerbs == "z" then
-		for _, z in ipairs({ z0, z1 }) do
-			part({ Name = "Kerb", Size = Vector3.new(x1 - x0 + 0.45, 0.32, 0.45), CFrame = CFrame.new((x0 + x1) / 2, 0.16, z), Color = PZ.kerb, Parent = walks })
-		end
-	elseif kerbs == "x" then
+	if kerbs == "x" then
 		for _, x in ipairs({ x0, x1 }) do
 			part({ Name = "Kerb", Size = Vector3.new(0.45, 0.32, z1 - z0), CFrame = CFrame.new(x, 0.16, (z0 + z1) / 2), Color = PZ.kerb, Parent = walks })
 		end
 	end
 end
-walk(-50, 73, -38.6, -34.4, "z")  -- the promenade along the treadmills to the shop
-walk(-71, 33.8, -66.2, -61.8, "z") -- the cross walk: the machine, the plaza and the path gate
+local function kerbZ(x0, x1, z) -- a kerb along a z edge, over x0..x1
+	part({ Name = "Kerb", Size = Vector3.new(x1 - x0, 0.32, 0.45), CFrame = CFrame.new((x0 + x1) / 2, 0.16, z), Color = PZ.kerb, Parent = walks })
+end
+walk(-50, 73, -38.6, -34.4)        -- the promenade along the treadmills to the shop (kerbs open to the forecourt)
+kerbZ(-50.225, 73.225, -38.6); kerbZ(-50.225, 53, -34.4); kerbZ(71, 73.225, -34.4)
+walk(-71, 33.8, -66.2, -61.8)      -- the cross walk: the machine, the plaza and the path gate (kerbs open to the apron and bypass)
+kerbZ(-71.225, 34.025, -66.2); kerbZ(-49, -35, -61.8); kerbZ(-28, 34.025, -61.8)
 walk(-4, 4, -71, -66.2, "x")       -- a short step into the canyon mouth
 walk(-71, -49, -61.8, -59.8)       -- the machine apron
 walk(53, 71, -34.4, -27.6)         -- the shop forecourt
+walk(-35, -28, -61.8, -59.6)       -- a step round the west gate plinth, on the hub side
 for _, k in ipairs({ { -50, -36.5, 4.2 }, { -71, -64, 4.4 } }) do -- end kerbs
 	part({ Name = "Kerb", Size = Vector3.new(0.45, 0.32, k[3]), CFrame = CFrame.new(k[1], 0.16, k[2]), Color = PZ.kerb, Parent = walks })
 end
@@ -1085,9 +1087,9 @@ local CORE_AT = CFrame.new(MX, 7.6, MZ)
 local core = part({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.5, CFrame = CORE_AT, Color = C(199, 125, 255), Material = Enum.Material.Neon,
 	CanCollide = false, Parent = mm, Tags = { "MachineCore" } })
 glow(core, 4.5, 0.25)
-local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.Range = 20; glowL.Brightness = 3; glowL.Parent = core
+local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.Range = 9; glowL.Brightness = 0.8; glowL.Parent = core
 deco({ Name = "Aura", Shape = Enum.PartType.Ball, Size = Vector3.one * 5, CFrame = CORE_AT, Color = C(217, 166, 255), Material = Enum.Material.Neon, Transparency = 0.8, Parent = mm })
-for i, ring in ipairs({ { 3.8, C(255, 210, 122), A(rad(90), 0, 0) }, { 3.25, C(159, 232, 255), CFrame.identity } }) do
+for i, ring in ipairs({ { 3.8, C(255, 210, 122), A(rad(90 - 17), 0, 0) }, { 3.25, C(159, 232, 255), CFrame.identity } }) do
 	local base = CORE_AT * ring[3] -- the hoop lies in its hub's XY plane
 	local ringHub = deco({ Name = "Ring" .. i, Size = Vector3.one * 0.2, CFrame = base, Transparency = 1, Parent = mm, Tags = { "MachineRing" }, Attrs = { BaseCF = base } })
 	for k = 0, 15 do
@@ -1110,7 +1112,7 @@ for _, s in ipairs({ -1, 1 }) do
 end
 local mp = Instance.new("ProximityPrompt"); mp.ActionText = "Use Machine"; mp.ObjectText = "Mutation Machine"; mp.MaxActivationDistance = 14; mp.RequiresLineOfSight = false; mp.Parent = mmBody
 -- the sign: a board between two tall timber posts with a lintel, behind the machine, facing the spawn
-local signAt = CFrame.lookAt(Vector3.new(MX - 9.2, 0, MZ + 9.2), Vector3.new(0, 0, -50))
+local signAt = CFrame.lookAt(Vector3.new(MX - 15, 0, MZ + 9.2), Vector3.new(0, 0, -50))
 local signM = Instance.new("Model"); signM.Name = "MachineSign"; signM.Parent = mm
 for _, s in ipairs({ -1, 1 }) do
 	part({ Name = "Footing", Size = Vector3.new(1.9, 0.9, 1.9), CFrame = signAt * CFrame.new(s * 10.8, 0.45, 0), Color = PZ.stoneDk, Parent = signM })
@@ -1157,7 +1159,7 @@ part({ Name = "LintelCap", Size = Vector3.new(68.2, 0.35, 2.3), CFrame = CFrame.
 plazaBoard({ Name = "PathBoard", Size = Vector3.new(28.6, 7, 0.45), CFrame = CFrame.new(0, GLY + 1.05 + 3.5, GZ), Parent = gate }, {
 	{ face = Enum.NormalId.Back, dash = 0.46, lines = { { "THE PATH", 0.33, 0.28 }, { "⬆ LEVELS 1–5", 0.17, 0.6, nil, C(79, 127, 64) },
 		{ "WALK UP, ROLL DOWN", 0.13, 0.8, "body", SUB } } },
-	{ face = Enum.NormalId.Front, dash = 0.55, lines = { { "WELCOME BACK", 0.3, 0.36 }, { "SHOP  ·  TREADMILLS  ·  MUTATION MACHINE", 0.13, 0.72, "body", SUB } } },
+	{ face = Enum.NormalId.Front, dash = 0.55, lines = { { "WELCOME BACK", 0.3, 0.36 }, { "SHOP  ·  TREADMILLS  ·  MACHINE", 0.17, 0.72, "body", SUB } } },
 })
 -- a few trees in stone planters toward the side walls (they sway from the foot), lamp posts along the promenade, benches
 local function hubTree(x, z, s)

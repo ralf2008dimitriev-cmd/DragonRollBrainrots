@@ -673,6 +673,9 @@ do
 	local core = mmM and mmM:FindFirstChild("Core")
 	check("hand-built machine", mmM and not mmM:FindFirstChildWhichIsA("MeshPart", true) and core and CS:HasTag(core, "MachineCore")
 		and (core.Position - Vector3.new(-60, 7.6, -50)).Magnitude < 0.3 and core:FindFirstChildOfClass("PointLight"), "Map.Hub.MutationMachine")
+	-- the core's light stays a soft glow: it must not wash the panel (about 10.5 away) and the walks pink
+	local coreL = core and core:FindFirstChildOfClass("PointLight")
+	check("machine light soft", coreL and coreL.Range <= 10 and coreL.Brightness <= 1, coreL and ("Range %g Brightness %g"):format(coreL.Range, coreL.Brightness) or "no light")
 	local rings = 0
 	for _, r in ipairs(CS:GetTagged("MachineRing")) do
 		local b = r:GetAttribute("BaseCF")
