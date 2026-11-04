@@ -48,10 +48,17 @@ Stay in your turn until every subagent has returned.
       (completenessPrompt) and fixes (planFixPrompt), up to 2 rounds.
    Commit and push after every finished doc (shared.md, each worldK.md, eggs.md, spec, plan, ledger), so the Mac
    can follow. In the ledger header write: "Executor: the Mac builds in Studio; the cloud authors tasks ahead".
+   SPEED (owner: "make it work faster"): one critique round per doc; a second round only if round 1 found a
+   critical issue. Push shared.md the moment its critique is fixed: the Mac starts the Studio groundwork (Task 0)
+   from shared.md alone, and builds world K from shared.md + worldK.md as soon as worldK.md lands, without waiting
+   for the plan. So write shared.md and every worldK.md build-ready (exact names, sizes, colours, counts, positions,
+   check names, screenshot cameras). The plan then indexes and completes them.
 1. AUTHOR THE PLAN'S TASKS AHEAD OF THE MAC.
    Start condition: docs/superpowers/plans/2026-10-30-worlds-plaza.md and the ledger exist on origin/wip-snapshot.
-   Take tasks in plan order (Task 0 first). Skip a task the ledger marks complete, "cloud-written" or
-   "local: in progress". For each task: one subagent writes its code exactly as the plan specifies (build/map.luau,
+   Take tasks in plan order, starting with world 2 (the Mac authors Task 0 and world 1 itself). Skip a task the
+   ledger marks complete or "cloud-written", or that .superpowers/sdd/2026-10-30-worlds-plaza/mac-progress.md (the
+   Mac's own log, on origin/wip-snapshot) marks "local: in progress" or complete. You own progress.md; the Mac
+   writes only mac-progress.md. For each task: one subagent writes its code exactly as the plan specifies (build/map.luau,
    build/mapcheck.luau, build/checks/*.luau, src/ as the task says); then the three critics above review the diff
    against the plan and the code; fix; commit; push; then add a ledger line on your branch:
    "Task N: cloud-written (claude/cloud-shift <short sha>), needs Studio verify: <exact commands>".

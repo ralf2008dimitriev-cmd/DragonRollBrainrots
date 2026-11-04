@@ -653,8 +653,8 @@ check("spawn plaza", paving and Vector3.new(paving.Position.X, 0, paving.Positio
 	and paving.Position.Y + paving.Size.X / 2 <= 0.45 and ring and CS:HasTag(ring, "Glow"), "Map.Hub.SpawnPlaza")
 local sl = workspace:FindFirstChild("SpawnLocation")
 check("spawn pad", sl and sl.Size.X == 12 and sl.Size.Z == 12 and Vector3.new(sl.Position.X, 0, sl.Position.Z + 50).Magnitude < 0.1
-	and sl.Neutral and sl.Position.Y + sl.Size.Y / 2 <= 1.15, "workspace.SpawnLocation")
-local WALKS = { { -50, 73, -38.6, -34.4 }, { -71, 33.8, -66.2, -61.8 }, { -4, 4, -71, -66.2 }, { -71, -49, -61.8, -59.8 }, { 53, 71, -34.4, -27.6 } }
+	and math.abs(sl.Size.Y - 1) < 0.01 and sl.Neutral and sl.Position.Y + sl.Size.Y / 2 <= 1.15, "workspace.SpawnLocation")
+local WALKS = { { -50, 73, -38.6, -34.4 }, { -71, 33.8, -66.2, -61.8 }, { -4, 4, -71, -66.2 }, { -71, -49, -61.8, -59.8 }, { 53, 71, -34.4, -27.6 }, { -35, -28, -61.8, -59.6 } }
 local walkFolder, walksFound = hubF and hubF:FindFirstChild("Walks"), 0
 for _, w in ipairs(WALKS) do
 	for _, p in ipairs(walkFolder and walkFolder:GetChildren() or {}) do
@@ -676,7 +676,8 @@ do
 	local rings = 0
 	for _, r in ipairs(CS:GetTagged("MachineRing")) do
 		local b = r:GetAttribute("BaseCF")
-		if core and typeof(b) == "CFrame" and (b.Position - core.Position).Magnitude < 0.1 then rings += 1 end
+		-- a hoop whose axis is vertical turns in its own plane and looks still: each must stand or tilt
+		if core and typeof(b) == "CFrame" and (b.Position - core.Position).Magnitude < 0.1 and math.abs(b.LookVector.Y) < 0.99 then rings += 1 end
 	end
 	check("machine rings", rings == 2, rings .. " rings round the core")
 	local body = mmM and mmM:FindFirstChild("Body")
@@ -691,6 +692,9 @@ do
 	local toSpawn = board and (Vector3.new(0, 0, -50) - board.Position) * Vector3.new(1, 0, 1)
 	check("machine sign", label and label.Text == "MUTATION MACHINE"
 		and (board.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit:Dot(toSpawn.Unit) > math.cos(math.rad(15)), "MachineBoard")
+	for _, f in ipairs(mmM and mmM:FindFirstChild("MachineSign") and mmM.MachineSign:GetChildren() or {}) do
+		if f.Name == "Footing" then check("machine sign off the dais", Vector3.new(f.Position.X + 60, 0, f.Position.Z + 50).Magnitude > 12.5, f:GetFullName()) end
+	end
 end
 -- the path gate: two stone pillars either side of the spawn-to-path walk, a timber lintel above the walk zone, a board
 -- on it reading THE PATH toward the hub and WELCOME BACK toward the canyon; the old dark signs gone; eight trees that

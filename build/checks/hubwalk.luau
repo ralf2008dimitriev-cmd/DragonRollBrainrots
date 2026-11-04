@@ -1,4 +1,4 @@
--- Hub walk: a player who spawns can walk to every treadmill's step-on end, the shop counter's front, the machine
+-- Hub walk: a player who spawns can walk onto every treadmill's belt (its step-on half), the shop counter's front, the machine
 -- panel's front and up into the canyon (PathfindingService, an agent 2 studs round and 5 tall). ComputeAsync yields,
 -- so the paths are worked out in the background and this check WAITs until they report.
 local RS = game:GetService("ReplicatedStorage")
@@ -12,7 +12,7 @@ task.spawn(function()
 	local targets = { { "shop counter front", Vector3.new(62, 3, -31) }, { "machine panel front", Vector3.new(-60, 3, -63) },
 		{ "the canyon", Vector3.new(0, Util.TrackY(-95) + 3, -95) } }
 	for i, def in ipairs(Config.Treadmills) do
-		table.insert(targets, { def.Name, Vector3.new((i - (#Config.Treadmills + 1) / 2) * 16, 3, -16) })
+		table.insert(targets, { def.Name, Vector3.new((i - (#Config.Treadmills + 1) / 2) * 16, 1.35 + 3, -22) })
 	end
 	local fails, lengths = {}, {}
 	for _, t in ipairs(targets) do
@@ -22,7 +22,8 @@ task.spawn(function()
 		-- Success can mean "as close as I could get": the path must also end at the target
 		local last = wps[#wps] and wps[#wps].Position
 		local miss = last and Vector3.new(last.X - t[2].X, 0, last.Z - t[2].Z).Magnitude
-		if not (last and miss < 4) then
+		-- a treadmill path must end on the belt (top 1.35), not on its frame (top 0.8) or the grass
+		if not (last and miss < 4 and (not t[1]:find("Treadmill") or last.Y > 1.1)) then
 			table.insert(fails, ("%s (%s)"):format(t[1], not ok and tostring(err) or last and ("ends %.0f studs short"):format(miss) or path.Status.Name))
 		else
 			local len = 0
