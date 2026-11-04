@@ -3,6 +3,7 @@
 -- so the paths are worked out in the background and this check WAITs until they report.
 local RS = game:GetService("ReplicatedStorage")
 local Config, Util = require(RS:WaitForChild("Config")), require(RS:WaitForChild("Util"))
+local CS = game:GetService("CollectionService")
 local status = workspace:GetAttribute("HubWalk")
 if status then return status end
 workspace:SetAttribute("HubWalk", "WAIT computing paths")
@@ -22,8 +23,14 @@ task.spawn(function()
 		-- Success can mean "as close as I could get": the path must also end at the target
 		local last = wps[#wps] and wps[#wps].Position
 		local miss = last and Vector3.new(last.X - t[2].X, 0, last.Z - t[2].Z).Magnitude
-		-- a treadmill path must end on the belt (top 1.35), not on its frame (top 0.8) or the grass
-		if not (last and miss < 4 and (not t[1]:find("Treadmill") or last.Y > 1.1)) then
+		-- a treadmill path must end over that treadmill's own belt (the same downward ray as Economy), not a rail or the grass
+		local onBelt = true
+		if t[1]:find("Treadmill") then
+			local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Include; rp.FilterDescendantsInstances = CS:GetTagged("Treadmill")
+			local hit = last and workspace:Raycast(last + Vector3.new(0, 3, 0), Vector3.new(0, -6, 0), rp)
+			onBelt = hit ~= nil and hit.Instance:GetAttribute("Tier") == t[1]
+		end
+		if not (last and miss < 4 and onBelt) then
 			table.insert(fails, ("%s (%s)"):format(t[1], not ok and tostring(err) or last and ("ends %.0f studs short"):format(miss) or path.Status.Name))
 		else
 			local len = 0
