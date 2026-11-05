@@ -340,7 +340,7 @@ the plant Model is parented to the `Nook`, its `WorldPivot` set to `foot`, then 
 | 6 | Bloom | Block 0.55, 1.3, 0.55 | stand | 1.2 | 3.55 | 1.8 | fireweed |
 | 7 | Bloom | Block 0.55, 1.5, 0.55 | stand | 1.8 | 4.4 | 2.6 | fireweed2 |
 | 8 | Bloom | Block 0.5, 1.1, 0.5 | stand | 0.8 | 2.9 | 3.2 | fireweed |
-| 9 | Leaves | Cylinder 0.6, 2.0, 2.0 (a leaf rosette) | stand, `DISC` | 1.3 | 0.3 | 2.5 | leaf |
+| 9 | Leaves | Cylinder 0.6, 2.0, 2.0 (a leaf rosette) | flat, `DISC` | 1.3 | 0.25 | 2.5 | leaf |
 
 Every Ball is uniform (shared A9). Widest x reach: C's VentBase, 1.2 + 4.2 / 2 = 3.3 (<= 3.4).
 
@@ -1029,14 +1029,27 @@ area 4):
 
 | View | Eye -> target | What the after-shot must show (pass) |
 |---|---|---|
-| `foot` | (0, 196.6, -922) -> (0, 224.3, -1070) | Open dark floor with only the obstacles on it (basalt rocks, charred logs, stone pines, obsidian outcrops, vent mounds, the cinder cone smoking at row 27), no lava on the floor; dark walls with strata, basalt reliefs and rust seams, no Neon veins; the one muted lava fall (right wall at -1060 when picked there); nooks low at both cliff feet; pines and basalt columns on the skyline; the QuarryLedge high on the right wall; ash falling. Count of standing pieces (Nook, WallTop, WallBuild, Cascade, gate, OddsBoard) at most 7 per 100 studs |
+| `foot` | (0, 196.6, -922) -> (0, 224.3, -1070) | Open dark floor with only the obstacles on it (basalt rocks, charred logs, stone pines, obsidian outcrops, vent mounds, the cinder cone smoking at row 27), no lava on the floor; dark walls with strata, basalt reliefs and rust seams, no Neon veins; the one muted lava fall with muted streaks, wherever `pickFall` put it (right wall at -1060 expected; left at -1090..-1098 or right at -982 otherwise: the view must show it, plaza critic #3); nooks low at both cliff feet; the Forge low on the left wall; pines and basalt columns on the skyline; the QuarryLedge high on the right wall; ash falling. Count of standing pieces (Nook, WallTop, WallBuild, Cascade, gate, OddsBoard) at most 7 in every 100-stud window (see below) |
 | `top` | (0, 265, -1205) -> (0, 201.4, -1010) | The same zone from its top: the QuarryLedge near the camera on the right, the Forge far on the left, the LEVEL board far down at -910.5, at most 7 standing pieces per 100 studs |
 | `above` | (0, 410, -770) -> (0, 210, -1070) | From the air: no lava curls on the floor (today's foot-to-top scatter of orange streams and pools is gone), 6 calm wall tops instead of ~45 props, one fall |
 | `sign` | (0, 226.9, -855.5) -> (0, 230.9, -910.5) | The cream LEVEL board ("LEVEL 4 / VOLCANO RIDGE / 500 SPEED", walnut letters, red dash) on dark timber, its beam on two stone pads, iron ropes; below it the two stone gate pillars with warm lanterns and brick-red banners with a cream flame. No Neon trim, no drips |
-| `wall` | (20, 228.6, -1020) -> (110, 251.4, -1080) | The right wall: the lava fall and its flat rimmed pool (when picked on the right), the QuarryLedge with its lit window and hoist, seams and basalt reliefs, nooks at the foot. No skull, no lair gate, no ledges |
+| `wall` | (20, 228.6, -1020) -> (110, 251.4, -1080) | The right wall: the lava fall and its flat rimmed pool (when picked on the right), the QuarryLedge further up the wall (-1140) with its lit window and hoist, seams and basalt reliefs, nooks at the foot. No skull, no lair gate, no ledges |
 | `egg` | (-8.8, 215.4, -1053.2) -> (-14.8, 212.4, -1061.2) | The Large egg on open ash, nothing glowing on the floor round it; the vent mound of row 25 and the left wall's nooks behind |
 | `odds` | (-72, 191.9, -928) -> (-95.6, 191.0, -928) | The timber odds board on its posts with its lamp; cream panel "LAVA EGG", RARE 35%, EPIC 35%, LEGENDARY 22%, MYTHIC 8% with coloured dots, all readable |
 | `world3-top` (retake) | (0, 205, -925) -> (0, 141.4, -730) | World 3 unchanged; only world 4's new gate pillars stand in the foreground |
+
+**Crowding (shared A2, A11).** Pieces counted by 8.4 rule 2 on both walls. Expected build (fall right at -1060):
+gate -910, odds board -928, wall tops -933 L, -979.7 R, -1026.4 L, -1073.1 R, -1119.8 L, -1166.5 R, nooks 1 (-962.5 L),
+2 (-997.5 R), 5 (-1102.5 L), 6 (-1125.5 R, pushed by the QuarryLedge), 7 (-1160.5 L), the Forge -1015 L, the fall
+-1060 R, the QuarryLedge -1140 R: 16 pieces over 280 studs, 5.7 per 100 (world 5's gate at -1190 is a 17th in the
+top windows). **Worst window: 7**, for example -928 .. -1028 (odds board, wall tops -933, -979.7, -1026.4, nooks 1
+and 2, the Forge) or -1067 .. -1167 (wall tops -1073.1, -1119.8, -1166.5, nooks 5, 6 and 7, the QuarryLedge).
+**Across the 3/4 border: 7**, -833 .. -933 (world 3's wall tops -839.8 and -886.5 and nooks 6 and 7, world 4's gate,
+odds board and wall top -933; world 4's spot 0 is skipped for it). Checked over every window start from -800 to
+-1090, in 1,000-3,000 simulated builds per fall spot (nook jitter, both builds at any search spot `avoid` allows,
+pool radius, world 3's jitter and niche search): every one peaks at 7 in the zone and across the border, also for the
+left and the -982 fall places with their own skip lists (6.1). The builder recounts the windows on the built map from
+the `foot` and `top` views (and world 3's `top` retake for the border) and writes the worst one in the ledger.
 
 Each pair is read side by side and gets one line in the task report (shared 8.4: identity "dark rock with a little
 lava light", calmer, nothing on the floor but obstacles and the fall's flat pool, no creature, no saturated colour,
@@ -1059,8 +1072,9 @@ Compared with the before-shots (`.superpowers/recon/shots/world4-before.png`, `s
   fangs on both walls and spiked lair gates with fire bowls. After: a forge and a quarry ledge, both people's
   work places, hand-built from timber, stone and iron in the area's dark palette.
 - **Fewer, better pieces.** Before: ~50 purple Blender props, 15 floating ledges, 8 builds, 2 falls and ~31 veins per
-  area: about 108 standing pieces along the edges, about 38 per 100 studs of path. After: 8 nooks, 6 wall tops,
-  2 builds, 1 fall, the gate and the odds board: 19, 6.8 per 100 studs. Look parts ~1,480 -> about 470.
+  area: about 108 standing pieces along the edges, about 38 per 100 studs of path. After: 5 nooks (4 if the fall lands
+  elsewhere), 6 wall tops, 2 builds, 1 fall, the gate and the odds board: 16, 5.7 per 100 studs, and no 100-stud
+  window over 7 (section 15). Look parts ~1,480 -> about 440.
 - **Muted and of a piece with the hub.** Before: saturated orange (255, 110, 30) everywhere and loud purple obsidian
   (sat 0.54). After: every non-Neon colour at saturation <= 0.63 (basalt, ash, cinder, rust seams, olive pines, dusty
   rose fireweed), studded plastic, timber and stone, cream signs with walnut letters and a red dash, like the hub.
@@ -1069,3 +1083,28 @@ Compared with the before-shots (`.superpowers/recon/shots/world4-before.png`, `s
 - **Still Volcano Ridge.** Dark rock walls and strata, the ash-coloured ground, one glowing lava fall with its rumble,
   smoking cinder cone, ember-lit vents, obsidian, rust seams in the rock, rising embers and falling ash: dark rock with
   a little lava light.
+
+## Revision log (round 1, from the gameplay, plaza and build critiques and shared A1-A11)
+
+- gameplay 1 (Giant shell): 7.4 rebuilt: foot straight under the ball's centre, four upright tiers (1.0s to 0.45s, 0.96s to 0.63s, 0.78s to 0.73s, 0.57s to 0.81s) that hold the sphere at every height (sampled: no point outside); coverage-by-height note; 9 parts.
+- gameplay 2 (Obsidian shell): 7.6 rebuilt: four untilted shards, one per quarter (0.48X x 0.48Z at +-0.25X/Z), 0.62-0.92Y tall over a full base; 9 parts.
+- gameplay 3 (Vent corners): 7.7 rebuilt: square MoundBase d x 0.5Y x d, drum 0.95d to 0.8Y, top 0.7d to Y; 7 parts.
+- gameplay 4 / build 1 / A9 (non-uniform Balls): every Ball uniform (Rock, RollingBoulder, nook A); nook B's mound and nook D's rosette are DISC cylinders; Rock footprint now 1.0 (7.1), boulder 0.96 (7.8).
+- gameplay 5 (fall vs Forge): left candidates replaced by -1090/-1095/-1098 (63+ from the Forge's whole search range -1003..-1027 and its avoid); 9.1.
+- gameplay 6 (third place): FALLS now has three places: right -1060/-1056, left -1090..-1098, right -982 (margins worked out in 9.1).
+- gameplay 7 / build 11 (nook width rule, spot 0 wording): "inn + half the world x extent" (Size.Y for DISC cylinders); spot 0/7 move conditions and ranges stated exactly (6.1).
+- plaza 1 / A1 / A2 (crowding): Forge to -1015, QuarryLedge to -1140 (coordinator ruling); `kit.nookSkip` returned by `pickFall` per fall place ({0,3,4} / {0,3,4,6} / {0,1,3,4}); worst window 7 stated and simulated with the build searches (6.1, 15). Ruling: the critic's {1,4} held only with the Forge fixed at -1015; with its +-12 search it reaches 8 in ~28% of builds.
+- A11 (border, coordinator note): spot 0 skipped in every case so the -833..-933 window across the 3/4 border holds 7 (world3.md 6.2's pieces); stated in 6.1 and 15.
+- plaza 2 / build 4 / A3 (saturated streaks): after `Plaza.walls`, FallStreak/PoolRipple recoloured C(215, 130, 80), `Flow` emitter C(200, 110, 70) at LightEmission 0.5 (section 4); `w4 lava fall muted` extended to them (14).
+- plaza 3 (fall in the foot view): the `foot` view must show the fall wherever it lands (15).
+- plaza 4 (cool pinks): fireweed C(160, 96, 96), C(178, 118, 110) (3).
+- build 2 / A5 (look fills): `w4 look fills` added to WORLD[4] with code; cone, outcrop and mound meet it (14, 7).
+- build 3 / A8 (helper order): section 4's shape lists every local (V, DISC, stand, flat, smoke, NOOK, NOOK_ORDER, TOP_ORDER, FALLS, pickFall) before `local kit`; 9.1's block replaces the pickFall line; kit declared, then filled.
+- build 5 (Branch parent): both Branch sticks get `Parent = m` and exact world points (6.2, 7.3).
+- build 6 (Landmark dispatch): `kit.Landmark` written with the Ball fallback to the Giant look, smoke/light/ember gated so the w4 checks still hold (7.5).
+- build 7 (buried ground pieces): the ground cinders/chips of the Giant, Obsidian and Vent dropped; Vent ash patches moved inside the base's top.
+- build 8 (A1): skip indexes named and checked 0-based in 4.5's order (6.1).
+- build 9 (A6): egg positions recorded before the build; pickFall's error says how to pick a new spot and log it (9.1).
+- build 10 (A2): worst window stated instead of the zone average (15, 16).
+- Counts updated: nooks 4-5 (42 parts max), dressing <= 167, obstacles 106-134, new parts about 440 (max 482), Lively <= 49, sway movers >= 13; Neon 22, glows 11, lights 2, emitters 4 unchanged.
+- Fixed in passing: the first Large egg is 100 (not 70) from the first fall candidate.
