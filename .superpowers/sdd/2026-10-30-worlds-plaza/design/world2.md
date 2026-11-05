@@ -442,7 +442,147 @@ the forest floor without dotting the path. Pebbles: none (the old 2-4 Blender pe
 
 ## 9. The canyon walls: feature, strata, ledges, wall grass, cascade, the two builds
 
-(pending)
+`Plaza.walls(2, kit, rw, rl)` (shared 4.9) does all of it, in this order: the two builds, the cascade, the features.
+
+### 9.1 What stays as it is (frozen)
+- `Cliff` chunks (`Map/Wall`, colliders, `TrackWall`), their sizes, tilts and colours (the four cliff browns lerped 60%
+  toward the soil (115, 75, 45)): drng, gameplay.
+- `WallGrass` slabs (collide) in the floor's green (50, 135, 65), and their `WallGrassEdge` tongues (about 96 in area 2).
+- `Strata` (under `Map/WallDesign`, the strip skips them): three bands on every chunk face at 12, 27 and 46 over the
+  ground, 3, 1.6 and 4 thick, in `Wall.Bands` (90, 60, 40), (140, 100, 65), (70, 50, 35); about 74 in area 2. They are the
+  calm horizontal lines of the walls and need nothing added.
+
+### 9.2 What goes (the strip, shared 2.4)
+The `Roots` feature (`WallRoot` strands 20-46 long every 22 studs, with two orange `WallShelf` discs each), every
+`WallLedge` with its `WallLedgeTop` and `WallLedgeTuft` (about 15 floating shelves), both old `Cascade` Models (one per
+wall) and all eight old `WallBuild`s (four `MineEntrance`, four `LogCabin`, with their `BuildRock`s, "MINE" boards, gold
+ore, Neon `Lantern`s and `Window`s, and their smoke).
+
+### 9.3 The feature: a short root with two shelf fungi (`kit.feature`)
+Placed by `Plaza.walls` every `48 * rw:NextNumber(0.85, 1.15)` studs along each canyon wall of zone 2, 20 studs in from
+each end, skipped within 14 studs of the cascade's sheet and within W/2 + 6 of a build's centre on the same wall:
+about 5 spots on the left wall (one lost to the mine) and 4 on the right (one lost to the fall, one to the cabin).
+`kit.feature(on, d, g, top, rw, rl)`, with `top` = `wallHeight(z)` = the ground + 70:
+
+1. `n = rw:NextInteger(3, 5)` root segments, going down from y = top - 3.2 in steps of 5.4: each
+   `on.stick({ Name = "Root", Size = Vector3.new(i == 1 and 1.6 or 1.3, 6, 1), Color = pal.bark }, d, y, 0.45)`, then
+   `d += rw:NextNumber(-1.2, 1.2)` (the root wanders a little along the face). The lowest segment's bottom is at most
+   27.8 under the wall top: 42 or more over the ground.
+2. Two shelf fungi beside the root, for j = 1, 2: `local s, dd, dy = rw:NextNumber(2.2, 3.2), rw:NextNumber(2.5, 4.5),
+   rw:NextNumber(10, 22)` (in that order), then `on.stick({ Name = "Shelf", Shape = Enum.PartType.Cylinder,
+   Size = Vector3.new(0.5, s, s), Color = pal.bloom[j] }, d0 + (j == 1 and -dd or dd), top - dy, 0, A(0, 0, rad(90)))`
+   with `d0` the root's first `d`: a flat disc half sunk in the rock, 48 to 60 over the ground, cream (236, 220, 170) on
+   one side and tan (214, 160, 110) on the other.
+
+5 to 7 parts (limit 10). `on.stick` puts each part under `design` with `CastShadow = false`, and makes nothing where its
+ray finds no cliff. Every part is 42 or more over the ground, so the rule "below 30 over the slope, |x| >= 95.3" never
+comes into play, and their centres sit on the rock at |x| >= 90 (mapcheck `wall design hugs the cliffs` wants >= 89).
+Nothing moves (roots and fungi are still). Today: about 26 strands of about 12 parts on world 2's walls (about 312
+parts); now about 9 roots of about 6 (about 54).
+
+### 9.4 The cascade (one, Water)
+`kit.cascade = { side = 1, z = -470, style = "Water", water = pal.water, rim = pal.rim }`; `Plaza.build[2]` overwrites
+`side` and `z` with `fallSpot()` before `Plaza.walls` runs. The shared code then calls the old `cascade()` on segment 4
+(right) or 6 (left) with `{ Cascade = "Water", CascadeColor = (100, 170, 210), Bands = { rim, rim, rim } }` on the
+area's wall stream `rw`, and lowers the 14 `PoolRim` stones flat (shared 4.9). What that builds: a Glass sheet 8-11 wide
+(`Transparency` 0.25) from the wall top to the pool, a Glass spout over the lip, 6 `FallStreak`s (240, 250, 255) sliding
+down at 22 studs/s (Falls.client), a Glass pool of radius r = 7-8.5 in (72, 138, 206) about 83-88 studs out on its side,
+14 flat rim stones in (128, 124, 112), 2 `PoolRipple`s, 5 foam `PoolSplash` balls (245, 252, 255), a `Flow` emitter on
+the sheet, a `Mist` emitter on the pool and the `Waterfall` loop sound (Volume 0.7, heard within 140): about 30 parts,
+0 Neon, 3 Glass, 2 emitters, 1 sound.
+
+`fallSpot()` (world 2's own picker, in the block, draws nothing): the first entry of
+
+`FALLS = { {1, -470}, {1, -460}, {1, -480}, {1, -450}, {1, -490}, {1, -500}, {-1, -500}, {-1, -510}, {-1, -490}, {-1, -520}, {-1, -530}, {-1, -480} }`
+
+(side, z) for which, with x0 = side x 85.5: no part tagged `Obstacle` has its XZ box (from its eight corners, at its
+`BaseCF` for a slider) within 16 studs of (x0, z); no `Slider` has its `RowZ` within 19 studs of z; and no
+`EggPedestal` is within 21 studs (XZ) of (x0, z). These are shared 4.9's picking numbers: the pool's centre lands within
+2.5 of (x0, z), so the built pool then keeps r + 4 from every collider box, r + 9 from every egg (`plaza cascade` checks
+the built pool). If no entry is clear the builder stops with
+`error("world 2: no clear spot for the cascade on FALLS (design/world2.md 9.4)")`: never a silent fall in a bad place.
+
+Why this list. The right entries (-450 to -500) are the middle of the zone, at least 30.5 from the cabin's nearest spot
+(-530.5) and at least 35.5 from the mine (other wall); the zone's colliders near x 85 are lane 5's at z -501 and -387
+(section 2): at -470 even a Log at -501 turned 32 degrees (its box reaches z -490) is 20 away, so -470 fails only if an
+egg lies within 21 studs. The left entries are a fallback (-480 to -530: at least 30.5 from the mine's furthest spot,
+-449.5; lane 1's giant at -463 blocks the nearer ones). The colliders and eggs are frozen, so the pick is the same every
+build; the builder writes the pick in the task report, and the `wall` and `foot` shots show it.
+
+### 9.5 The ground build: `MineEntrance` (left wall, z -437.5)
+`{ side = -1, z = -437.5, style = "MineEntrance", W = 16, H = 11, up = 0, out = 3.0, draw = drawMine }`. A timber-framed
+adit into the rock, a lamp under its lintel, a little ore cart on short rails, and props stacked beside it. Builder units
+are studs (no `S`); x runs along the wall, y up from the ground at the build's centre, z out of the rock toward the
+path; `f(x)` is `b.floor(x)`, the ground's height at x (on the left wall +x is downhill, so f(x) = -0.214x).
+`Plaza.wallBuild` makes the `BuildRock` slab 18 x 15 x 8 at (0, 4.5, -4) in the rock's colour, then `drawMine(b)`:
+
+| Piece | Made with | Size | At (x, y, z) | Colour |
+|---|---|---|---|---|
+| `MineShaft` | `b.put` | 6 x (8 - lo) x 1.2, lo = min(f(-3), f(3)) - 0.25 | (0, (8 + lo) / 2, 0.6) | `pal.shaft` (38, 32, 28) |
+| `MinePost` x2 | `b.put` | 1.2 x (8.8 - f(x) + 0.3) x 1.2 | (+-3.6, (8.8 + f(x) - 0.3) / 2, 1.3) | `pal.woodDk` |
+| `MineBeam` | `b.put` | 9.6 x 1.2 x 1.6 | (0, 9.4, 1.4) | `pal.wood` |
+| `MineBrace` x2 | `b.span`, 0.6 x 0.6 | from (+-3.6, 6.4, 1.3) to (+-1.6, 8.8, 1.3) | | `pal.woodDk` |
+| `LampHook` | `b.put` | 0.2 x 0.6 x 0.2 | (2.0, 8.5, 1.9) | `pal.metal` |
+| `LampCap` | `b.put` | 0.8 x 0.25 x 0.8 | (2.0, 8.075, 1.9) | `pal.metal` |
+| `MineLamp` | `b.put`, Neon | 0.6 x 0.8 x 0.6 | (2.0, 7.55, 1.9) | `pal.glow` |
+| `LampBase` | `b.put` | 0.7 x 0.15 x 0.7 | (2.0, 7.075, 1.9) | `pal.metal` |
+| `Rail` x2 | `b.put` | 0.3 x 0.3 x 3.0 | (+-0.7, f(+-0.7) + 0.15, 1.5) | `pal.metal` |
+| `Sleeper` x2 | `b.span`, 0.5 x 0.2 | from (-1.3, f(-1.3) + 0.02, z) to (1.3, f(1.3) + 0.02, z), z = 0.8 and 2.3 | | `pal.woodDk` |
+| `Cart` | `b.put` | 2.0 x 1.4 x 2.4 | (0, f(0) + 1.1, 1.6) | `pal.iron` (84, 80, 76) |
+| `CartRim` | `b.put` | 2.3 x 0.3 x 2.7 | (0, f(0) + 1.95, 1.6) | `pal.metal` |
+| `Ore` | `b.put`, Ball | 0.9 | (-0.4, f(0) + 2.15, 1.4) | `pal.rock` |
+| `Ore` | `b.put`, Ball | 0.8 | (0.45, f(0) + 2.1, 1.85) | `pal.rockDk` |
+| `Wheel` x2 | `b.put`, Cylinder (axis along x) | 0.25 x 0.8 x 0.8 | (+-1.05, f(+-1.05) + 0.4, 2.3) | `pal.metal` |
+| `PropLog` x3 | `b.put`, Cylinder, `Turn = A(0, rad(90), 0)` (axis out of the rock) | 2.4 x 0.9 x 0.9 | (5.4, f(5.4) + 0.4, 1.3), (6.4, f(6.4) + 0.4, 1.3), (5.9, f(5.9) + 1.15, 1.3) | `pal.wood` |
+
+Then `glow(MineLamp, 5, 0.3, kit.rl)` and one `PointLight` in the `MineLamp`: `Range` 10, `Brightness` 0.8, `Color`
+`pal.glow` (the area's only light; shared allows 2 of Range <= 16, Brightness <= 1). 24 parts with the slab (shared:
+20-40). Its outermost face is the rails' end, 3.0 out of the rock, so `out = 3.0`: `Plaza.wallBuild` sets the build's
+face plane no nearer the path than |x| = 95.6 + 3.0 = 98.6, and every piece stays at |x| >= 95.3 (out of the roll zone,
+as a ground build must be). Where the rock juts nearer than 98.6 the slab and the shaft's back sink into it; the shaft is
+1.2 deep and the frame and cart stand 1.3-3.0 out, so the mouth still reads. Gone from today's mine: the "MINE" board,
+the gold ore, the old `Lantern`.
+
+### 9.6 The face build: `LogCabin` (right wall, z -542.5, 41 up)
+`{ side = 1, z = -542.5, style = "LogCabin", W = 20, H = 10, up = 41, out = 6.0, draw = drawCabin }`. A small log cabin
+on a plank deck up the cliff face: stacked log walls, a door, one warm window, a mossy roof, a stone chimney with a thin
+plume of smoke, a crate hanging from a hoist and a potted fern. `up = 41` (not shared 4.1's sample 30) so that the whole
+build, its slab included, is above the roll zone wherever the rock juts: the slab's lowest corner (y -7, at the uphill
+end where the ground is 2.36 higher) is 31.6 over the ground, 30.9 square to the slope; the struts' feet 34.2; the crate
+40.5. `Plaza.wallBuild` makes the `BuildRock` slab 22 x 18 x 8 at (0, 2, -4), then `drawCabin(b)` (on the right wall +x
+is uphill):
+
+| Piece | Made with | Size | At (x, y, z) | Colour |
+|---|---|---|---|---|
+| `Deck` | `b.put` | 16 x 0.8 x 6 | (0, -0.4, 3.0) | `pal.wood` |
+| `Strut` x2 | `b.span`, 0.8 x 0.8 | from (+-5.5, -5.6, 0.2) to (+-5.5, -0.8, 5.0) | | `pal.woodDk` |
+| `DeckRail` | `b.put` | 16 x 0.35 x 0.35 | (0, 2.3, 5.8) | `pal.woodDk` |
+| `RailPost` x4 | `b.put` | 0.4 x 2.3 x 0.4 | (x, 1.15, 5.8), x = -7.8, -2.6, 2.6, 7.8 | `pal.woodDk` |
+| `CabinLog` x3 (front) | `b.put`, Cylinder (axis along x) | 11 x 1.7 x 1.7 | (0, 0.85 + 1.6i, 3.4), i = 0, 1, 2 | `pal.wood` |
+| `CabinLog` x6 (ends) | `b.put`, Cylinder, `Turn = A(0, rad(90), 0)` | 3.6 x 1.6 x 1.6 | (+-5.3, 1.0 + 1.6i, 1.6), i = 0, 1, 2 | `pal.wood` |
+| `CabinDoor` | `b.put` | 1.8 x 3.2 x 0.3 | (-2.4, 1.6, 4.3) | `pal.woodDk` |
+| `WindowFrame` | `b.put` | 2.3 x 1.8 x 0.2 | (2.2, 2.8, 4.25) | `pal.woodDk` |
+| `CabinWindow` | `b.put`, Neon | 1.8 x 1.3 x 0.25 | (2.2, 2.8, 4.32) | `pal.glow` |
+| `Roof` | `b.span`, 13 x 0.8 | from (0, 7.0, -0.4) to (0, 5.0, 5.2) | | `pal.woodDk` |
+| `RoofMoss` | `b.span`, 12.2 x 0.4 | from (0, 7.57, -0.2) to (0, 5.74, 4.9) | | `pal.moss` |
+| `Chimney` | `b.put` | 1.4 x 3.6 x 1.4 | (3.6, 7.0, 1.2) | `pal.stone` |
+| `ChimneyTop` | `b.put` | 1.7 x 0.45 x 1.7 | (3.6, 9.0, 1.2) | `pal.stoneDk` |
+| `HoistArm` | `b.span`, 0.5 x 0.5 | from (-9.2, 3.8, 0) to (-9.2, 3.8, 5.0) | | `pal.woodDk` |
+| `HoistRope` | `b.put` | 0.2 x 4.6 x 0.2 | (-9.2, 1.4, 4.8) | `pal.rope` |
+| `Crate` | `b.put` | 1.6 x 1.6 x 1.6 | (-9.2, -1.7, 4.8) | `pal.wood` |
+| `Pot` | `b.put`, Cylinder, `Turn = A(0, 0, rad(90))` (upright) | 0.8 x 0.9 x 0.9 | (6.8, 0.4, 4.6) | `pal.clay` (170, 112, 84) |
+| `PotFern` | `b.put`, Ball | 1.3 | (6.8, 1.35, 4.6) | `pal.leaf` |
+
+Then `glow(CabinWindow, 5, 0.3, kit.rl)`, and the chimney's smoke: an `Attachment` named `Smoke` in `ChimneyTop` at
+`WorldCFrame = CFrame.new(ChimneyTop.Position + Vector3.new(0, 0.25, 0))` holding a `ParticleEmitter` named `Smoke`:
+`Texture` "rbxasset://textures/particles/smoke_main.dds", `Color` (200, 198, 195), `Rate` 1.2, `Lifetime` 3-5, `Speed`
+1.5-2.5, `SpreadAngle` (12, 12), `EmissionDirection` Top, `Size` 1 to 3, `Transparency` 0.4 to 1, `LightInfluence` 1.
+(mapcheck counts an Attachment named `Smoke` with an emitter as a lively puff; the old `smoke(p)` helper parented its
+emitter straight to the part and is not used.) 30 parts with the slab. Its outermost faces are the deck's and the rail
+posts' fronts at 6.0, so `out = 6.0`; shared's reach line for a face build (`hw - 12` = 83) keeps every piece at
+|x| >= 83, all of it 31 or more over the slope. Changed from today's cabin: drawn at full size instead of 1.5x (a
+little smaller), the bright `Window` (255, 220, 140) becomes the warm `CabinWindow`, the roof moss takes the palette's
+moss instead of the theme's bright `Ledge` green (70, 140, 70), and the smoke is one thin plume.
 
 ## 10. Particles, sky clouds, fallers, motion, glow and sounds
 

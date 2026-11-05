@@ -17,7 +17,7 @@ turns and sizes, the same prompts, tags, attributes and Hover, the same rolling 
   no collide/touch/query), built in PLAZA AREAS from `Plaza.palette`, outside the egg Model so it stays still while
   the egg hovers.
 - **Labels (section 4):** the same BillboardGui, restyled as a small Plaza sign: cream panel, walnut LuckiestGuy
-  name, red dash, then a size dot and "LARGE · +25% LUCK" in FredokaOne.
+  name, red dash, then a size dot and "LARGE  ·  +25% LUCK" in FredokaOne.
 - **Rolling look (section 6):** `EggLook.Dress` is unchanged in logic and now drops nothing (every piece stays within
   its 1.2 reach); `EggLook.Crack` finds the shell exactly on the ellipsoid instead of raycasting a box.
 - **Checks (section 8):** a new fingerprint line `EggSpots` pins every egg's spot, world, size and prompt before
@@ -161,7 +161,8 @@ the 4-stud egg ring of shared.md 4.0, where no other Plaza piece may come. Mater
 turns to Plastic with stud surfaces like every map stone (studs do not draw on a cylinder's faces, so it reads smooth).
 `CastShadow = false` (a flat slab has no shadow worth drawing).
 
-**Colours per world** (`Plaza.palette[k]`, shared.md 5.2; saturation at most 0.24, so the check of 8 passes):
+**Colours per world** (`Plaza.palette[k]`, shared.md 5.2; HSV saturation at most 0.30, world 1's kerb, far under the
+Plaza limit of 0.75):
 
 | World | `pal.kerb` (rim) | `pal.stone` (centre) | Floor under it (`Config.Themes[k].Grass`) |
 |---|---|---|---|
@@ -177,7 +178,10 @@ be.
 **Why it is safe.** `deco` makes CanCollide, CanTouch and CanQuery false, so the egg jump's ray (Rolling.lua:286),
 `clearSpot` and mapcheck's `GetPartBoundsInRadius` never see it, and it carries no tag. Its top (0.16) is far under
 the roll zone's 0.6 (shared.md 4.0 rule (b): flat ground pieces up to 0.5 over the slope). It is built after every
-random stream has run and after EGGS, so nothing it does can move an egg, a collider or a cliff. 30 spots, 60 parts.
+random stream has run and after EGGS, so nothing it does can move an egg, a collider or a cliff. A spot reaches at
+most 3.1 studs past its egg's centre, so near the lowest world-1 eggs (z -115) it can lie a little inside the hatch
+band; that is allowed for flat ground (shared.md 4.0 rule (b)), and `hatch.luau` and `gate.luau` test rolling and
+collisions, which a spot never takes part in. 30 spots, 60 parts.
 
 ## 4. The label (cream panel, walnut letters)
 
