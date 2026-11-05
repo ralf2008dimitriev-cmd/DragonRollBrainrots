@@ -308,7 +308,137 @@ discs of decreasing width in the three pine greens, darkest at the bottom, on a 
 
 ## 8. Obstacle looks, footing and cover
 
-(pending)
+`Plaza.looks(2, kit, ro, rl)` (shared 4.8) calls `kit[Kind](c, ro, rl)` for each of zone 2's 14 colliders (in `Row`, then
+x order), names the returned Model `Look`, parents it to the collider and sets the collider's `Transparency` to 1.
+The colliders never change (size, CFrame, flags, tags, attributes: shared 2.2 rule 5). Every look below is built in its
+collider's own frame from Balls, Cylinders and Blocks that are never turned about the vertical inside that frame (an
+upright cylinder is turned `A(0, 0, rad(90))` about its frame's Z only), so mapcheck's footprint measure is exact. Looks
+keep the default `CastShadow` (shared 6: they ground the obstacle); nothing in a look is a gameplay part. Names avoid the
+banned old names (`Rock*`, `Log*`, `Tree_*`, `Giant_*`): `Stone`, `Moss`, `Bark`, `CutEnd`, `Shelf`, `Trunk`, `Tier`,
+`Tip`, `Crown`, `Stump*`.
+
+Upright looks (Tree, Giant, Landmark) are built round `foot` (below), get `m.WorldPivot = foot`, then `plant(m)` (old
+OBSTACLES helper, no draws: the downhill edge of the look's bottom ends 0.15 under the slope), and return
+`m, w, d` with `w, d` = what `plant` returned (the look's bottom, for `Plaza.footing`; extra return values are harmless
+where they are not read). A crown that sways is a child Model `Crown`, made Lively after `plant`, with its pivot at
+`m:GetPivot()` (the planted foot). No look draws from `ro` except the cover (8.7), so the looks are the same every build.
+
+### 8.1 Rock (Ball collider, s = `c.Size.X` = 4-9): a mossy granite stone, 4 parts
+Frame: `base = c.CFrame * CFrame.new(0, -0.3 * s, 0)` (the collider's ground point on the slope; the collider's centre
+is 0.3s above it).
+
+| Part | Shape, size | At (in `base`) | Colour |
+|---|---|---|---|
+| `Stone` | Ball s | (0, 0.3s, 0): exactly the collider | `pal.rock` (128, 124, 112) |
+| `Stone` | Ball 0.5s | (0.24s, 0.08s, -0.18s) | `pal.rockDk` (100, 98, 90) |
+| `Stone` | Ball 0.4s | (-0.28s, 0.02s, 0.2s) | `pal.rockDk` |
+| `Moss` | Ball 0.7s | (0, 0.5s, 0) | `pal.moss` (96, 140, 80) |
+
+The moss ball pokes out of the stone's top as a cap about 0.55s across. Footprint: X and Z spans are both s (the small
+stones stay inside +-0.49s), ratio 1.00. Sunk like its collider (bottom 0.2s under the slope). Still.
+
+### 8.2 Log (Cylinder collider 36 x 3.4 x 3.4 along its X, on the slope, yaw 12-32 degrees): 6 parts
+Frame: `base = c.CFrame` (its X runs along the log, Y is the slope's normal).
+
+| Part | Shape, size | At (in `base`) | Colour |
+|---|---|---|---|
+| `Bark` | Cylinder 36 x 3.2 x 3.2 | (0, -0.1, 0): its underside on the slope | `pal.bark` (96, 64, 40) |
+| `CutEnd` x2 | Cylinder 0.3 x 3.0 x 3.0 | (+-18.0, -0.1, 0) | `pal.cut` (196, 160, 110) |
+| `Moss` | Block 10 x 0.5 x 1.8 | (-6, 1.45, 0) | `pal.moss` |
+| `Moss` | Block 5 x 0.45 x 1.5 | (9, 1.43, 0) | `pal.moss` |
+| `Shelf` | upright Cylinder: height 0.3, d 1.3 (`A(0, 0, rad(90))` about base's Z) | (3, 0.3, 1.4) | `pal.bloom[1]` (236, 220, 170) |
+
+Two moss patches and a shelf fungus are its three details, all within 0.4 of the bark (shared 4.8). Footprint: X span
+36.3, Z span 3.65 (bark -1.6 to the shelf's edge 2.05), ratio 36.3 x 3.65 / (36 x 3.4) = 1.08. Still. No footing and
+no cover at a log (shared 4.8). The `Log_Baguette` variant is gone: every log is this one.
+
+### 8.3 Tree (an upright Cylinder collider 10s tall, 3s across, s = `c.Size.X / 10` = 0.85-1.3): a tiered pine, 6 parts
+Frame: `foot = CFrame.new(c.Position - Vector3.new(0, c.Size.X / 2, 0))` (upright; the collider has no yaw).
+All parts are upright cylinders (height, d) centred on the axis:
+
+| Part | d | from .. to (over `foot`, before planting) | Colour |
+|---|---|---|---|
+| `Trunk` | 3s (the collider's `Size.Y`) | 0 .. 10s | `pal.bark` |
+| `Crown`/`Tier` | 7.2s | 6.6s .. 9.0s | `pal.leaf3` (46, 92, 60) |
+| `Crown`/`Tier` | 5.6s | 8.7s .. 11.0s | `pal.leaf` (58, 110, 72) |
+| `Crown`/`Tier` | 4.0s | 10.7s .. 12.9s | `pal.leaf2` (74, 128, 84) |
+| `Crown`/`Tier` | 2.4s | 12.6s .. 14.6s | `pal.leaf` |
+| `Crown`/`Tip` | 0.9s | 14.4s .. 15.8s | `pal.leaf2` |
+
+`plant` lowers it by 0.32s + 0.15 (the trunk's downhill edge), so the crown's bottom ends 6.28s - 0.15 over the ground
+at the tree's centre: at least 6s for every s >= 0.54 (shared 4.8: bottom at least 6s up, 6-8s across; below that only
+the trunk). The trunk is the collider exactly, so an egg hits what it sees. The tree stands 13.2 to 20 studs tall.
+`lively(Crown, "Sway", 0.025, 6, { Pivot = m:GetPivot() }, rl)`.
+
+### 8.4 Giant (Ball collider s = 14-18): a giant stump, 9 parts
+Frame: `foot = CFrame.new((c.CFrame * CFrame.new(0, -0.3 * s, 0)).Position)` (upright, world-aligned). Upright cylinders
+centred on the axis unless an offset is given:
+
+| Part | Shape, size | Position (over `foot`) | Colour |
+|---|---|---|---|
+| `StumpBark` | upright cylinder height 0.9s, d 0.98s | 0 .. 0.9s | `pal.bark` |
+| `StumpFlare` | upright cylinder height 0.16s, d 1.04s | 0 .. 0.16s | `pal.barkDk` (78, 54, 36) |
+| `StumpTop` | upright cylinder height 0.12, d 0.86s | top 0.06 above the bark's top | `pal.cut` |
+| `StumpRing` | upright cylinder height 0.12, d 0.5s | top 0.09 above the bark's top | `pal.ring` (172, 136, 88) |
+| `StumpCore` | upright cylinder height 0.12, d 0.14s | top 0.12 above the bark's top | `pal.cut` |
+| `Moss` | Ball 0.26s | (-0.3s, 0.88s, 0.22s) | `pal.moss` |
+| `Moss` | Ball 0.2s | (0.32s, 0.86s, -0.1s) | `pal.moss` |
+| `Shelf` | upright cylinder height 0.3, d 0.16s | radius 0.44s at 120 degrees, height 0.35s | `pal.bloom[1]` |
+| `Shelf` | upright cylinder height 0.3, d 0.16s | radius 0.44s at 300 degrees, height 0.55s | `pal.bloom[2]` (214, 160, 110) |
+
+(Angle a puts a shelf at x = 0.44s cos a, z = 0.44s sin a.) The three discs on top step up 0.03 each, so the cut face shows
+its rings, like the hub's inlays. Footprint: X and Z spans 1.04s (the flare), ratio 1.08; nothing reaches past 0.52s
+(the limit is 0.5s + 0.4, at least 0.522s for s <= 18). After `plant` the top is about 0.8s over the ground point, level
+with the collider ball's top (0.79s). Still: a stump does not sway.
+
+### 8.5 Landmark `Deco_Pine` (the collider is a Block 0.92 x the old prop's box, about 0.92s x 1.6s x 0.92s, s = 14-20, any yaw): a big pine, 7 parts
+Frame: `foot = c.CFrame * CFrame.new(0, -c.Size.Y / 2, 0)` (the collider's bottom centre, upright, with its yaw). Let
+`W = math.min(c.Size.X, c.Size.Z)`, `H = c.Size.Y`. Upright cylinders on the axis:
+
+| Part | d | from .. to (over `foot`) | Colour |
+|---|---|---|---|
+| `Trunk` | 0.16W | 0 .. 0.14H | `pal.bark` |
+| `Crown`/`Tier` | 1.0W | 0.08H .. 0.28H | `pal.leaf3` |
+| `Crown`/`Tier` | 0.8W | 0.26H .. 0.45H | `pal.leaf` |
+| `Crown`/`Tier` | 0.6W | 0.43H .. 0.61H | `pal.leaf2` |
+| `Crown`/`Tier` | 0.42W | 0.59H .. 0.76H | `pal.leaf` |
+| `Crown`/`Tier` | 0.25W | 0.74H .. 0.89H | `pal.leaf2` |
+| `Crown`/`Tip` | 0.1W | 0.88H .. 0.98H | `pal.leaf` |
+
+The lowest tier starts 0.08H (1.8-2.6 studs) up and spans the whole box, so the invisible box is filled where an egg
+meets it. Footprint W x W against `c.Size.X x c.Size.Z`: 0.9-1.0. The collider's bottom is the old prop's planted bottom,
+so `plant` moves this look by almost nothing. `lively(Crown, "Sway", 0.02, 7, { Pivot = m:GetPivot() }, rl)` (a big tree
+sways less).
+
+### 8.6 Landmark `Deco_LogPile` (the collider is about 0.92s x 0.5s x 0.46s, s = 14-20, any yaw): a stacked log pile, 12 parts
+Frame: `foot` as in 8.5. Let `X, Y, Z = c.Size.X, c.Size.Y, c.Size.Z` and `d = (Z + 0.6) / 3` (2.35-3.27). Six logs along
+the collider's X in a 3-2-1 stack, each a pair of cylinders at one centre:
+
+- `Bark` Cylinder (X - 0.6) x d x d, `pal.bark`, and `CutEnd` Cylinder (X - 0.3) x 0.8d x 0.8d, `pal.cut` (its ends show
+  0.15 past the bark at both ends: the cut faces with a bark rim);
+- centres (z, y) over `foot`: bottom row (-d, d/2), (0, d/2), (d, d/2); middle row (-d/2, 1.366d), (d/2, 1.366d);
+  top (0, 2.232d).
+
+The stack is 2.73d tall (0.89-0.92 of the box's height) and 3d deep (Z + 0.6, so 0.3 past each side: within the 0.4
+limit). Footprint (X - 0.3) x (Z + 0.6) against X x Z: 1.05-1.07. `plant(m)`; still.
+
+### 8.7 Footing and cover
+`Plaza.footing(c, 2, kit, ro)` (shared 4.8) lays one `Footing` slab, 0.3 thick, (w + 2.5) x (d + 2.5), turned with the
+obstacle, 0.05 over the slope, in `pal.patch` (92, 96, 52) (a patch of needle litter), under every standing obstacle:
+Rocks, Trees, the Giant and the 5 Landmarks. A Log gets none. Then `kit.coverCount` = 1 `Cover` piece from
+`kit.cover(at, ro)`, placed by the shared rule (angle, distance, the band and egg tests).
+
+`kit.cover(at, ro)`: `p` = the position of `at`; `turn = A(0, ro:NextNumber(0, 2 * math.pi), 0)`; then
+`ro:NextNumber() < 0.6` picks a fern, else a mushroom (these two draws, in this order, every call):
+- fern: `Cover` Block 0.3 x 1.3 x 1.7 `pal.leaf3` at `CFrame.new(p) * turn * CFrame.new(0, 0.4, 0)` and `Cover` Block
+  1.5 x 1.1 x 0.3 `pal.leaf2` at `CFrame.new(p) * turn * CFrame.new(0, 0.3, 0)` (bottoms 0.25 under the ground point);
+- mushroom: `Cover` upright cylinder height 0.8, d 0.32, `pal.bloom[1]`, centre 0.15 over `p`; `Cover` upright cylinder
+  height 0.3, d 0.95, `pal.bloom[2]`, centre 0.6 over `p`.
+Both parts are named exactly `Cover`, parented to `Map/Track/Obstacles`, `CastShadow = false`. At most 1.05 tall and
+within 0.95 of `p` (shared: 2.2 tall, a 3.2-stud circle).
+
+Why one piece and not two: the hub's lawn has no scatter at all; one fern or mushroom at an obstacle's foot ties it to
+the forest floor without dotting the path. Pebbles: none (the old 2-4 Blender pebbles per rock go).
 
 ## 9. The canyon walls: feature, strata, ledges, wall grass, cascade, the two builds
 

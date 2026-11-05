@@ -660,20 +660,285 @@ moves (shared.md 6: up to 60 Lively movers per area, many of them whole trees).
 
 ## 8. Checks to change or add
 
-(pending)
+### 8.1 `build/fingerprint.luau`: pin the spots, then let the egg box change
+The `Eggs` line hashes the body's position and the model's box, so new egg models must change it (new boxes; and the
+old Blender boxes were off-centre by up to about 0.02 studs, which moved the body a hair from the pivot). What gameplay
+reads must not change: where each egg was put (the erng spot and turn), its world, size and prompt. A new category pins
+exactly that, keyed on the model's pivot, which `m:PivotTo(cf)` sets to the drawn `cf` whatever the model looks like.
+Add it right after Task 0's `emit("Tags", tagCounts)` and before `if DETAIL then` (no new top-level local):
+
+```lua
+-- (eggs task) where each egg was put and what its prompt does: the model's pivot (its spot on the path and its turn,
+-- both drawn from erng), World, Size and the prompt. The egg models may change look and box; these may not.
+emit("EggSpots", map(tagged("EggPedestal"), function(p)
+	local prompt = p:FindFirstChildOfClass("ProximityPrompt")
+	local at = p.Parent:IsA("Model") and p.Parent:GetPivot() or p.CFrame
+	return cf(at) .. "|" .. attrs(p, { "World", "Size" }) .. "|" .. (prompt and table.concat({ prompt.ActionText,
+		prompt.ObjectText, val(prompt.HoldDuration), val(prompt.MaxActivationDistance), tostring(prompt.RequiresLineOfSight) }, ",")
+		or "noprompt")
+end))
+```
+
+Baseline: appended as line 11 before anything else changes (7.5 step 2). After the new eggs: `EggSpots` and every other
+line equal; `Eggs` differs, and is accepted only when, egg by egg (`DETAIL = "Eggs"` against
+`eggs-detail-before.txt`): World, Size and the prompt's hold and range are equal, the body position differs by at most
+0.05 in X and in Z (Y is free: nothing reads it), and the box is the new egg's (section 5.7 times the size's Scale).
+Then baseline line 5 is replaced by the new `Eggs=` line (7.5 step 9). From then on "fingerprint equal" means all
+eleven lines.
+
+### 8.2 `build/mapcheck.luau`
+**Kept as they are, and why they still pass** (lines 93-151): count and sizes, zone, on the path, clear of the gates
+(the spots are the same erng draws); never blocks (CanCollide false); has a prompt (unchanged); label above the egg
+(`SizeOffset (0, 0.5)`, `StudsOffsetWorldSpace.Y = top + 0.3`, `top` from the new box); clear of obstacles, ball clear
+of obstacles and of the boulders' sweeps (same spot; the body moves at most about 0.02, and these checks re-measure it);
+Medium half an avatar (`Size.Y * SpecialMesh.Scale.Y` = 2.6 x 1). Also unchanged and still passing: `material`
+(SmoothPlastic, Neon), `studs` (it skips `NoStuds`; the spots get their studs from the STUDS pass), `inside wall`,
+`lively motion` / `lively models stream whole` / `lively area` (6 Hover per area: the same 30 `lively` calls), `glows`
+(no egg part is tagged `Glow`), `decor flags in Stadium` (nothing new in Stadium).
+
+**New: one egg block, always on.** Put it inside Task 0's Plaza `do` block (shared.md 7.3), after its
+`for k = 0, NW do ... end` loop and before that block's `end`, so `creature` and `inRollZone` are in scope. It does not
+depend on any area switch. Its names (`templates`, `count`, `plainEgg`) are locals of its own `do`:
+
+```lua
+	-- the eggs (design/eggs.md section 8), whatever the area switches say: hand-built models with nothing EggLook would
+	-- drop, one flat stone spot each, the Plaza label, no creature names; and the screenshot rig never left in the place
+	do
+		local templates = RS:FindFirstChild("Models") and RS.Models:FindFirstChild("Eggs")
+		local function count(m)
+			local n = 0
+			for _, d in ipairs(m:GetDescendants()) do if d:IsA("BasePart") then n += 1 end end
+			return n
+		end
+		local function plainEgg(m) -- plain parts out of every query, a smooth Body ellipsoid, at most one small light
+			local body = m.PrimaryPart
+			local mesh = body and body:FindFirstChildOfClass("SpecialMesh")
+			check("egg body", body and body.Name == "Body" and body.ClassName == "Part" and body.Shape == Enum.PartType.Block
+				and mesh and mesh.MeshType == Enum.MeshType.Sphere and mesh.Scale == Vector3.one and mesh.MeshId == ""
+				and mesh.TextureId == "", m:GetFullName())
+			local lights = 0
+			for _, d in ipairs(m:GetDescendants()) do
+				check("no creatures", not creature(d.Name), d:GetFullName())
+				check("egg is plain", not (d:IsA("Texture") or d:IsA("Decal") or d:IsA("SurfaceAppearance")), d:GetFullName())
+				if d:IsA("BasePart") then
+					check("egg is plain", d.ClassName == "Part" and CS:HasTag(d, "NoStuds") and not CS:HasTag(d, "Lively")
+						and not CS:HasTag(d, "Glow") and (d.Material == Enum.Material.SmoothPlastic or d.Material == Enum.Material.Neon),
+						d:GetFullName())
+					check("egg decor flags", d.Anchored and not d.CanCollide and not d.CanTouch and not d.CanQuery, d:GetFullName())
+					if d.Material == Enum.Material.Neon then
+						lights += 1
+						check("egg small lights", math.max(d.Size.X, d.Size.Y, d.Size.Z) <= 2.5, d:GetFullName())
+					else
+						check("egg palette", select(2, d.Color:ToHSV()) <= 0.75, d:GetFullName())
+					end
+				end
+			end
+			check("egg parts", count(m) >= 5 and count(m) <= 12 and lights <= 1,
+				("%s: %d parts, %d lights"):format(m:GetFullName(), count(m), lights))
+		end
+		check("egg show removed", workspace:FindFirstChild("EggShow") == nil, "workspace.EggShow: run build/eggshow.luau again")
+		for _, world in ipairs(Config.Worlds) do
+			local t = templates and templates:FindFirstChild(world.EggModel)
+			check("egg template", t and t:IsA("Model") and t.PrimaryPart, "ReplicatedStorage.Models.Eggs." .. world.EggModel)
+			if not (t and t:IsA("Model") and t.PrimaryPart) then continue end
+			plainEgg(t)
+			local body = t.PrimaryPart -- a Medium egg standing on its pivot, with nothing EggLook.Dress would drop
+			check("egg template size", (body.Size - Vector3.new(2, 2.6, 2)).Magnitude < 0.01
+				and (t:GetPivot():PointToObjectSpace(body.Position) - Vector3.new(0, 1.3, 0)).Magnitude < 0.01, t:GetFullName())
+			for _, d in ipairs(t:GetDescendants()) do
+				if d:IsA("BasePart") then
+					local o = body.CFrame:PointToObjectSpace(d.Position)
+					check("egg rolls whole", Vector2.new(o.X, o.Z).Magnitude + math.max(d.Size.X, d.Size.Z) / 2 <= 1.2 * body.Size.X / 2,
+						d:GetFullName())
+				end
+			end
+		end
+		for _, body in ipairs(CS:GetTagged("EggPedestal")) do
+			local m, size = body.Parent, tostring(body:GetAttribute("Size"))
+			local world, def = Config.Worlds[body:GetAttribute("World")], Config.EggSizes[size]
+			local t = world and templates and templates:FindFirstChild(world.EggModel)
+			local ok = m:IsA("Model") and t and def
+			check("egg model", ok and m.Name == size .. "Egg" and m.PrimaryPart == body and count(m) == count(t), body:GetFullName())
+			if not ok then continue end
+			plainEgg(m)
+			-- the body rises 1.3 x Scale from the egg's spot, square to the slope: a grab starts the roll where it always did
+			check("egg body on its spot", (m:GetPivot():PointToObjectSpace(body.Position) - Vector3.new(0, 1.3 * def.Scale, 0)).Magnitude
+				< 0.02, body:GetFullName())
+			local spots = 0
+			for _, s in ipairs(m.Parent:GetChildren()) do
+				local d = s:IsA("Model") and s.Name == "EggSpot" and s:GetPivot().Position - m:GetPivot().Position
+				if not d or Vector2.new(d.X, d.Z).Magnitude > 0.05 then continue end
+				spots += 1
+				check("egg spot", #s:GetChildren() == 2 and s:FindFirstChild("SpotRim") and s:FindFirstChild("SpotStone"), s:GetFullName())
+				for _, p in ipairs(s:GetChildren()) do
+					check("egg spot flat", p:IsA("BasePart") and not p.CanCollide and not p.CanTouch and not p.CanQuery
+						and #CS:GetTags(p) == 0 and not inRollZone(p), p:GetFullName())
+				end
+			end
+			check("egg spot", spots == 1, ("%s has %d spots"):format(m:GetFullName(), spots))
+			local label = body:FindFirstChild("EggLabel")
+			local panel = label and label:FindFirstChild("Panel")
+			local title = panel and panel:FindFirstChild("Title")
+			local luck = panel and panel:FindFirstChild("Line") and panel.Line:FindFirstChild("Luck")
+			check("egg label", label and label:IsA("BillboardGui") and label.MaxDistance == 60 and panel
+				and panel.BackgroundColor3 == Color3.fromRGB(247, 240, 225) and title and title.Text == world.Egg:upper()
+				and title.TextColor3 == Color3.fromRGB(59, 42, 29) and luck
+				and luck.Text == ("%s  ·  +%d%% LUCK"):format(size:upper(), math.round(def.Luck * 100)), body:GetFullName())
+		end
+	end
+```
+
+`RS`, `CS`, `Config`, `M`, `Util` and `check` are mapcheck's own top-level names (RS is used at line 155). The checks fail
+with the full name of the first offender, as the rest of mapcheck does. With the old Blender eggs this block fails
+(`egg body`, `egg is plain`, `no creatures` on `Halo`/`Wings`), so it goes in with the new eggs, in the same commit
+(7.5 step 7). When the cleanup (shared.md 1.5) widens `no creatures` to all of `workspace.Map`, it may drop the
+`Map/Eggs` exception if the eggs task is already done: no egg name is a creature word any more.
+
+### 8.3 `build/egglook.luau`
+As section 6: `offShell` on the ellipsoid, plus `ellipsoid body`, `keeps every piece` (the dressed egg has as many
+parts as its template: Dress dropped nothing) and `hand-built` (no MeshPart). The five existing checks stay.
+
+### 8.4 Unchanged, and must stay green
+`build/modelstest.luau` (a sandbox with a fake `Egg_Grassy__Body` MeshPart; it reads `Palette[name] or {}`, so it
+passes without the `Egg_*` palette lines); `build/selftest.luau`; the playtests, in particular `checks/eggs.luau` (a
+Large world-1 egg starts a 13-stud roll within 8 studs: same spot), `checks/jump.luau` (no egg or spot part answers
+the jump's ray: CanQuery false), `checks/hatch.luau`, `checks/gate.luau`, `checks/rollcam.luau` (the camera behind a
+dressed ball).
 
 ## 9. Screenshots (build/cameras.luau)
 
-(pending)
+Shoot as shared.md 8.1 says (FieldOfView 70, `CFrame.lookAt(eye, target)`, CameraType Scriptable then back to Fixed,
+the 2260 x 768 window, edit mode right after a full rebuild, Studio's window visible; a white viewport is a failed
+capture). Files go in `.superpowers/sdd/2026-10-30-worlds-plaza/shots/`; a before-shot is never overwritten.
+
+### 9.1 The views
+| View | Eye -> target | Before | After | What it shows |
+|---|---|---|---|---|
+| `egg`, worlds 1-5 (exist: `cameras[k].egg`) | as in `build/cameras.luau` (about 10 studs from the first `LargeEgg` of `Map/Eggs/World<k>`) | `world<k>-egg-before.png` (exist) | `world<k>-egg.png` | one Large egg close up: its look, its label, its spot |
+| `foot`, worlds 1-5 (exist) | as in `build/cameras.luau` | `world<k>-foot.png` (the world task's after-shot) | `world<k>-foot-eggs.png` | the whole zone from its foot: every egg and spot in context, the path still clear |
+| `eggs.lineup` (new) | (0, 1203, 17) -> (0, 1201.5, 8) | `eggs-lineup-before.png` | `eggs-lineup.png` | the five Medium eggs side by side (rig 9.2) |
+| `eggs.rolling` (new) | (0, 1216, 22) -> (0, 1206.5, -14) | `eggs-rolling-before.png` | `eggs-rolling.png` | the five rolling looks on 13-stud balls (rig 9.2) |
+
+The `egg` views need no new numbers: the Large eggs' spots are the same erng draws. Add the new pair to
+`build/cameras.luau` as a field of the returned table, next to Task 0's `hub`:
+
+```lua
+	-- the egg lineup far above the map (build/eggshow.luau; design/eggs.md section 9)
+	eggs = {
+		lineup = { eye = Vector3.new(0, 1203, 17), target = Vector3.new(0, 1201.5, 8) },
+		rolling = { eye = Vector3.new(0, 1216, 22), target = Vector3.new(0, 1206.5, -14) },
+	},
+```
+and two rows to `cameras.md`.
+
+### 9.2 The lineup rig, `build/eggshow.luau` (new, edit mode; complete)
+Run it once to build `workspace.EggShow`, shoot both views, run it again to remove it. mapcheck fails while it exists
+(8.2, `egg show removed`), so it cannot be left in the owner's place. It touches nothing else and draws no map stream.
+
+```lua
+-- Edit mode: the five world eggs side by side for the eggs screenshots (design/eggs.md section 9), 1,200 studs above
+-- the map (its summit is about 300 up): in front, each world's Medium egg as it stands on the path; behind, each
+-- world's rolling look on a 13-stud ball (EggLook.Dress, as a Large egg rolls). Run once to build workspace.EggShow,
+-- shoot cameras.eggs.lineup and cameras.eggs.rolling, run again to remove it. mapcheck fails while it exists.
+local RS = game:GetService("ReplicatedStorage")
+local old = workspace:FindFirstChild("EggShow")
+if old then old:Destroy(); return "PASS EggShow removed" end
+local tmp = Instance.new("Folder")
+RS.Config:Clone().Parent = tmp
+local Config = require(tmp.Config)
+tmp:Destroy()
+local EggLook = require(game:GetService("ServerScriptService").Game.EggLook:Clone())
+local Y = 1200
+local show = Instance.new("Folder"); show.Name = "EggShow"; show.Parent = workspace
+local ground = Instance.new("Part")
+ground.Name = "ShowGround"; ground.Anchored = true; ground.Size = Vector3.new(130, 1, 44); ground.CFrame = CFrame.new(0, Y - 0.5, -6)
+ground.Color = Color3.fromRGB(110, 210, 80); ground.Material = Enum.Material.Plastic; ground.TopSurface = Enum.SurfaceType.Studs
+ground.Parent = show
+for k, world in ipairs(Config.Worlds) do
+	local m = RS.Models.Eggs[world.EggModel]:Clone()
+	m:PivotTo(CFrame.new((k - 3) * 4.5, Y, 8)); m.Parent = show
+	local ball = Instance.new("Part")
+	ball.Name = "ShowBall"; ball.Shape = Enum.PartType.Ball; ball.Size = Vector3.one * 13; ball.Anchored = true; ball.CanCollide = false
+	ball.CFrame = CFrame.new((k - 3) * 24, Y + 6.5, -14); ball.Parent = show
+	EggLook.Dress(ball, k)
+end
+return "PASS EggShow built: shoot cameras.eggs.lineup and cameras.eggs.rolling, then run this again to remove it"
+```
+
+The front row spans x -10 to 10 (eggs 4.5 apart); the back row's eggs lie across x, about 20 long on a 13-stud ball,
+24 apart (4 studs clear between tips). The lineup eye sits 9 studs in front of the eggs; the rolling eye looks over the
+front row (its sight line passes 9 studs above it). Before-shots use the old Blender eggs and the old EggLook (7.5
+step 3); after-shots the new ones.
+
+### 9.3 Review (one line per pair in the task report; a view that fails is fixed and retaken)
+A pair passes when:
+1. each egg reads as its world's egg at a glance: cream with a green band and sprout; moss green with a timber cap;
+   ice blue with a snow cap; basalt with ember cracks and a lit tip; white stone and gold;
+2. calm: no saturated colour, at most one small light on an egg, nothing glossy or glowing in large areas;
+3. no creature or creature part anywhere (no halo, no wings, nothing face-like);
+4. the label is a cream panel with walnut letters and a short red dash, readable in the `egg` view, clear of the egg;
+5. the spot lies flat and low, centred under its egg, in its world's stone, and is the only new thing on the path
+   (`foot`: the floor is as open as in the world task's shot, eggs and spots aside);
+6. the egg stands where it stood (the `egg` view frames it the same way as its before-shot; the fingerprint's
+   `EggSpots` line is the proof);
+7. `eggs.rolling`: every egg lies across its ball, as wide as the ball, all its pieces there, nothing sticking out of
+   the ball's sides beyond the egg's own tips;
+8. the eggs match the hub's finish (smooth painted pieces, the Plaza palette) and look like one family.
 
 ## 10. Removed things
 
-(pending)
+From the game:
+- The five Blender egg templates in `ReplicatedStorage.Models.Eggs` (96 MeshParts across the 30 eggs in the map),
+  replaced by hand-built Models of the same names.
+- With them, every old egg region: Grassy `Spots` and `Sprout`; Forest `Leaves` and acorn `Cap` meshes; Ice `Frost`
+  and the Glass `Crystals`; Lava's Neon `Cracks` and the Neon `Magma` patch on its top; Celestial's Neon `Stars`, Neon
+  `Halo` and `Wings` (the creature parts).
+- The 96 stud Textures the STUDS pass put on the egg MeshParts.
+- The old label: the egg name in `world.EggColor` with a black outline and the luck line in bright `SIZE_COLOR`
+  (220, 220, 220) / (90, 210, 255) / (255, 205, 50) with a black outline. (`SIZE_COLOR` stays, muted, for the dot.)
+- The fallback egg in EGGS (a Ball in `world.EggColor` with a stretched Sphere mesh, built with `part`, so queryable):
+  a missing template now stops the build with a message naming `build/eggs.luau`.
+- EggLook.Crack's raycast against the body (and its CanQuery toggling): the shell is computed exactly.
+
+From the repository (7.5 step 12), so that no re-export or re-import can bring the Blender eggs back over the
+hand-built ones:
+- `assets/blender/eggs.py` and `assets/eggs.fbx`.
+- In `assets/blender/export.py`: `"eggs.py"` from the exec list (line 9), the `("Eggs", "eggs.fbx")` pair (line 15),
+  `"eggs.fbx"` from the size print (line 32), and `assets/eggs.fbx, ` from the header comment (line 2). If the saved
+  `assets/blender/models.blend` still holds an `Eggs` collection, delete it in Blender before the next export.
+- The five `Egg_*` lines of `src/ReplicatedStorage/ModelPalette.lua` (53-57); push the file. (`kit.py`'s `Egg` class
+  stays: `structures.py` uses it for the shop's eggs.)
+
+Kept on purpose: every egg spot, turn and size, the prompts, the tags and attributes, the Hover, `Config.Worlds`
+(`EggColor` still tints the hidden ball and the chat line), `Config.EggSizes`, `EggLook.Dress`'s reach rule and its
+fallback spots, the crack look.
 
 ## 11. Part estimate
 
-(pending)
+**348 parts in `Map/Eggs`** (288 in the 30 egg models + 60 in the 30 spots; per world 66 / 60 / 78 / 66 / 78), plus
+48 template parts in `ReplicatedStorage.Models.Eggs` that are never drawn. Neon: 12 small points in the map (one per
+Lava and Celestial egg). No Texture, no MeshPart, no Glass. Replaces 96 MeshParts and 96 Textures. Nothing is added
+to any area's Plaza roots, so no world budget of shared.md section 6 changes.
 
 ## 12. Risks and open questions
 
-(pending)
+1. **`Model:ScaleTo` and a Sphere SpecialMesh.** The body's look depends on the mesh's `Scale` staying (1, 1, 1)
+   while its part grows. Both cloners reset it after scaling (7.2, section 6), and mapcheck and egglook.luau check it,
+   so either engine behaviour gives the same egg.
+2. **The `Eggs` fingerprint line changes by design.** The new `EggSpots` line (pinned before anything changes) is the
+   proof that no egg moved; `Eggs` is re-baselined only under 8.1's rule. A reviewer should not read a changed
+   `Eggs` line as a moved egg.
+3. **The body is a true ellipsoid**, not the old tapered egg (the Blender egg was 1.4% wider below its middle). At
+   game size the difference is not visible; it buys an exact shell for cracks and checks.
+4. **Label pixels.** 184 x 54 px, offset-sized like today's 210 x 44; LuckiestGuy is wide, so CELESTIAL EGG sets the
+   title height (about 17 px). If the `egg` shots show it too small, widen the panel to 200 px (title 18 px); nothing
+   else moves.
+5. **Lava egg contrast.** Its cracks are plain orange (not Neon) on basalt, with one Neon ember on the tip. If the
+   owner wants more glow, the cracks can turn Neon (6 more small lights per egg; the `egg parts` limit of one light
+   would rise to 7 for Egg_Lava only). Not proposed: one light per egg is the Plaza rule.
+6. **The hover cost** rises from about 3.4 to about 10 moved parts per egg (7.4); still small next to the area movers.
+7. **Order with the cleanup** (shared.md 1.5): independent. Before the cleanup the egg block sits in the Plaza block
+   but runs regardless of the switches; after it, the same. The `EggSpot` block reads `Plaza.palette`, which both
+   states keep.
+8. **No Studio here.** Every number was computed offline from the formulas in 7.1 (boxes, reach, saturations); the
+   eggs.luau result line (7.1) is the first live confirmation.

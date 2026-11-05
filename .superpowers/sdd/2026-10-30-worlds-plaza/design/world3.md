@@ -324,11 +324,172 @@ within 30 studs of the slope, where everything keeps |x| >= 95.3). Parented to `
 
 ## 6. Path-edge nooks
 
-(pending)
+### 6.1 The snowy fir (`fir`, used by nooks, wall tops and the crystal niche)
+One shape of evergreen for the whole world, hand-built from flat discs like the hub's simple trees: a short trunk,
+green tiers getting smaller upward, a line of snow on each tier, a tip. Muted greens from the palette, darkest at the
+bottom. Exact code (it goes where section 2.3 says `<section 6.1>`):
+
+```lua
+	local function fir(parent, foot, h, full)
+		local m = Instance.new("Model"); m.Name = "Fir"
+		if full then -- 7 parts: tiers 0.62 h, 0.46 h and 0.3 h across, snow between them, a tip
+			upright(m, foot, "Trunk", pal.bark, 0.42 * h, 0.11 * h, 0.21 * h)      -- 0 to 0.42 h
+			upright(m, foot, "Tier", pal.leaf3, 0.15 * h, 0.62 * h, 0.355 * h)     -- 0.28 to 0.43 h
+			upright(m, foot, "TierSnow", pal.snow, 0.05 * h, 0.5 * h, 0.455 * h)   -- 0.43 to 0.48 h
+			upright(m, foot, "Tier", pal.leaf, 0.15 * h, 0.46 * h, 0.545 * h)      -- 0.47 to 0.62 h
+			upright(m, foot, "TierSnow", pal.snow, 0.05 * h, 0.36 * h, 0.645 * h)  -- 0.62 to 0.67 h
+			upright(m, foot, "Tier", pal.leaf2, 0.15 * h, 0.3 * h, 0.735 * h)      -- 0.66 to 0.81 h
+			bit(m, foot, { Name = "Tip", Size = V(0.14 * h, 0.19 * h, 0.14 * h), Color = pal.leaf3 }, 0, 0.905 * h, 0) -- to 1.0 h
+		else -- a dwarf, 4 parts: two tiers 0.84 h and 0.52 h across with snow between
+			upright(m, foot, "Trunk", pal.bark, 0.5 * h, 0.13 * h, 0.25 * h)       -- 0 to 0.5 h
+			upright(m, foot, "Tier", pal.leaf3, 0.26 * h, 0.84 * h, 0.5 * h)       -- 0.37 to 0.63 h
+			upright(m, foot, "TierSnow", pal.snow, 0.07 * h, 0.66 * h, 0.665 * h)  -- 0.63 to 0.7 h
+			upright(m, foot, "Tier", pal.leaf, 0.3 * h, 0.52 * h, 0.85 * h)        -- 0.7 to 1.0 h
+		end
+		m.WorldPivot = foot; m.Parent = parent
+		return m
+	end
+```
+
+Colours: `Trunk` `pal.bark` (110, 88, 70); tiers `pal.leaf3` (60, 96, 84), `pal.leaf` (74, 110, 96), `pal.leaf2`
+(90, 126, 110); `TierSnow` `pal.snow` (244, 247, 250). The caller tags the returned Model: `Sway`, pivot at its foot.
+
+### 6.2 The spots (shared) and the two kinds
+`Plaza.nooks` (shared 4.5) picks 8 spots, 4 a side, at z = -630 - 35 (i + 0.5) + rd(-6, 6), right side for even i,
+moves a spot 12 studs toward the zone's middle when it is near a gate (20), the hatch band, an egg (4), the pool,
+a build or the odds board, and calls `kit.nook(at, side, rd, rl)` with the ground point at |x| 99. In zone 3 the
+first right spot (-647.5 +- 6) moves off the gate band and then off the ice cave (section 9.4), and the last left
+spot (-892.5 +- 6) moves off the level-4 gate; the others stay.
+
+Two kinds alternate, by a counter in the kit, so each wall reads fir, crystal, fir, crystal from the gate up when no
+spot is dropped: calls 1 and 2 (the first right and first left spot) are fir nooks, 3 and 4 crystal nooks, 5 and 6
+fir, 7 and 8 crystal.
+
+Local offsets from the ground point `P = at.Position`: u toward the path (world x = P.X - side u), v up, w along +z
+(downhill). Every part keeps its inner face at u + (half its x extent) <= 3.7 (|x| >= 95.3) and its centre at
+u >= -10 (|x| <= 109).
+
+**Fir nook** (11 parts; 1 draw from rd, 2 from rl):
+
+| Part | Shape, size | (u, v, w), turn | Colour | inner face u |
+|---|---|---|---|---|
+| `SnowBank` | Block 5 x 0.8 x 8 | (1.1, 0.4, 0) | `pal.snow` | 3.6 |
+| `SnowBank` | Block 3.6 x 1.6 x 5 | (-0.2, 0.8, -0.6) | `X3.snowSh` (222, 230, 240) | 1.6 |
+| `Stone` | Ball 2.2 | (1.5, 0.7, 2.6) | `pal.rock` (150, 158, 170) | 2.6 |
+| `StoneSnow` | Ball 1.4 | (1.45, 1.35, 2.5) | `pal.snow` | 2.15 |
+| `Fir` (full, 7 parts) | h = rd(6, 7.2) | foot (-0.4, 1.4, -1.4) | section 6.1 | 1.83 at most |
+
+It is 8 long in z, at most 8.6 tall (limits 10 and 9). The fir sways: Sway, 0.04 rad, 6.5 s, pivot at its foot.
+
+**Crystal nook** (9 parts, 2 of them Glass; no draw from rd, 2 from rl):
+
+| Part | Shape, size | (u, v, w), turn | Colour | inner face u |
+|---|---|---|---|---|
+| `SnowBank` | Block 5 x 0.8 x 7 | (1.1, 0.4, 0) | `pal.snow` | 3.6 |
+| `SnowBank` | Block 3.4 x 1.4 x 4.4 | (-0.2, 0.7, 0.8) | `X3.snowSh` | 1.5 |
+| `NookCrystal` | Block 1.2 x 4 x 1.2, Glass, Transparency 0.2 | (0.6, 2.3, -1.2), leaning 12 deg toward the path: `A(0, 0, side * rad(12))` | `pal.ice` (200, 226, 240) | 1.6 |
+| `NookCrystal` | Block 0.9 x 2.8 x 0.9, Glass, Transparency 0.15 | (1.0, 1.7, 0.4), `A(rad(10), 0, side * rad(20))` | `pal.iceDk` (160, 196, 220) | 1.9 |
+| `Stone` | Ball 1.8 | (1.9, 0.6, 2.4) | `pal.rockDk` (120, 128, 140) | 2.8 |
+| `StoneSnow` | Ball 1.1 | (1.85, 1.15, 2.35) | `pal.snow` | 2.4 |
+| Model `Shrub`: `Leaves` | Ball 1.8 | (-0.6, 1.6, -2.6) | `pal.leaf3` | 0.3 |
+| `Shrub`: `Leaves` | Ball 1.3 | (-0.2, 2.3, -2.2) | `pal.leaf` | 0.45 |
+| `Shrub`: `LeafSnow` | Ball 0.9 | (-0.3, 2.85, -2.3) | `pal.snow` | 0.15 |
+
+(A lean about the z axis by +angle moves a part's top toward -x, so `side * angle` leans it toward the path on both
+walls.) 7 long in z, 4.4 tall. The juniper sways: Sway, 0.05 rad, 5.5 s, pivot at its foot (-0.6, 0.7, -2.6).
+
+Exact code:
+
+```lua
+		nook = function(at, side, rd, rl) -- one nook at the cliff's foot: a fir nook or a crystal nook, by turns
+			kit.nookN += 1
+			local firNook = (kit.nookN - 1) // 2 % 2 == 0
+			local P, m = at.Position, Instance.new("Model")
+			m.Name = "Nook"
+			local function put(props, u, v, w, turn)
+				props.CFrame = at3(P, side, u, v, w, turn); props.Parent = m
+				return deco(props)
+			end
+			local live, foot -- the piece that sways, and its foot
+			if firNook then
+				put({ Name = "SnowBank", Size = V(5, 0.8, 8), Color = pal.snow }, 1.1, 0.4, 0)
+				put({ Name = "SnowBank", Size = V(3.6, 1.6, 5), Color = X3.snowSh }, -0.2, 0.8, -0.6)
+				put({ Name = "Stone", Shape = BALL, Size = V(2.2, 2.2, 2.2), Color = pal.rock }, 1.5, 0.7, 2.6)
+				put({ Name = "StoneSnow", Shape = BALL, Size = V(1.4, 1.4, 1.4), Color = pal.snow }, 1.45, 1.35, 2.5)
+				foot = at3(P, side, -0.4, 1.4, -1.4)
+				live = fir(m, foot, rd:NextNumber(6, 7.2), true)
+			else
+				put({ Name = "SnowBank", Size = V(5, 0.8, 7), Color = pal.snow }, 1.1, 0.4, 0)
+				put({ Name = "SnowBank", Size = V(3.4, 1.4, 4.4), Color = X3.snowSh }, -0.2, 0.7, 0.8)
+				put({ Name = "NookCrystal", Size = V(1.2, 4, 1.2), Color = pal.ice, Material = GLASS, Transparency = 0.2 }, 0.6, 2.3, -1.2, A(0, 0, side * rad(12)))
+				put({ Name = "NookCrystal", Size = V(0.9, 2.8, 0.9), Color = pal.iceDk, Material = GLASS, Transparency = 0.15 }, 1, 1.7, 0.4, A(rad(10), 0, side * rad(20)))
+				put({ Name = "Stone", Shape = BALL, Size = V(1.8, 1.8, 1.8), Color = pal.rockDk }, 1.9, 0.6, 2.4)
+				put({ Name = "StoneSnow", Shape = BALL, Size = V(1.1, 1.1, 1.1), Color = pal.snow }, 1.85, 1.15, 2.35)
+				foot = at3(P, side, -0.6, 0.7, -2.6)
+				live = Instance.new("Model"); live.Name = "Shrub"
+				bit(live, foot, { Name = "Leaves", Shape = BALL, Size = V(1.8, 1.8, 1.8), Color = pal.leaf3 }, 0, 0.9, 0)
+				bit(live, foot, { Name = "Leaves", Shape = BALL, Size = V(1.3, 1.3, 1.3), Color = pal.leaf }, -side * 0.4, 1.6, 0.4)
+				bit(live, foot, { Name = "LeafSnow", Shape = BALL, Size = V(0.9, 0.9, 0.9), Color = pal.snow }, -side * 0.3, 2.15, 0.3)
+				live.WorldPivot = foot; live.Parent = m
+			end
+			m.WorldPivot = CFrame.new(P)
+			plant(m) -- upright on the slope (shared 4.0): its downhill bottom edge 0.15 under the slope; it may sink into the rock
+			local drop = m:GetPivot().Position - P -- (tag after planting, so the sway's pivot is where the foot now is)
+			lively(live, "Sway", firNook and 0.04 or 0.05, firNook and 6.5 or 5.5, { Pivot = foot + drop }, rl)
+			return m -- (Plaza.nooks parents it to World3)
+		end,
+```
+
+Nooks in all: 8 (some may be dropped by the shared rules), 4 fir and 4 crystal, at most 80 parts, 8 Glass, 8 swaying
+plants. In the cliffs' worst spots (rock jutting to |x| 94-95) a nook sinks partly into the rock; that is allowed
+(shared 4.5) and only hides it.
 
 ## 7. Wall tops
 
-(pending)
+`Plaza.wallTops` (shared 4.5) makes 6 spots at z = -630 - 23 - 46.7 i: left at -653, -746.4, -839.8 (i even), right
+at -699.7, -793.1, -886.5 (i odd), x = side (103 + rd(-2, 2)), and calls `kit.wallTop(at, side, rd, rl)` with `at`
+on the `WallGrass` top. World 3 has one kind: **a pair of snowy firs on a low drift**, the skyline of the zone.
+
+| Part | Shape, size | Where (u toward the path, w along +z, from `at`) | Colour |
+|---|---|---|---|
+| `Mound` | Block 5 x 0.6 x 8 | (0, 0.2, 0), sunk 0.1 | `pal.snow` |
+| `Fir` (full, 7 parts) | h = rd(13, 16) | foot at (0.6, ground, -1.8 flip) | section 6.1 |
+| `Fir` (dwarf, 4 parts) | h = rd(8, 9.5) | foot at (-1.0, ground, 2.6 flip) | section 6.1 |
+
+12 parts (the limit), 13-16 tall (limits 8-18). `flip` (rd) says which way along the wall the tall fir stands. Each
+fir's foot is on the grass straight under it (a ray down against `wall`): the wall top steps up 5.1 studs between
+columns 23.75 apart, and a fir 2-3 studs off the spot may stand on the next column's slab. The Model's pivot stays at
+`at`, so `plaza nooks and wall tops` (pivot within 0.3 of the grass under it) holds. Centres: the tall fir's axis at
+|x| 100.4-104.4, the dwarf's 102-106, the mound's 101-105 (limits 99-109.5).
+
+Near the cascade: the right spot at z -793.1 is 15 from the fall at z -808 (section 9.3). The fall's spout runs over
+the wall top at z -808 +- 5.5 (to -802.5); the nearest fir tier then ends at z -799.9 (tall fir uphill: 1.8 + 4.96
+from the spot) or -799.7 (dwarf uphill: 2.6 + 4.0), so 2.6 studs stay clear either way.
+
+```lua
+		wallTop = function(at, side, rd, rl) -- a pair of snowy firs on a low drift (section 7)
+			local P, m = at.Position, Instance.new("Model")
+			m.Name = "WallTop"
+			local function foot(u, w) -- the grass straight under a fir (the column tops step up the slope)
+				local x, z = P.X - side * u, P.Z + w
+				local r = workspace:Raycast(V(x, P.Y + 30, z), V(0, -60, 0), rayWall)
+				return CFrame.new(x, r and r.Position.Y or P.Y, z)
+			end
+			bit(m, CFrame.new(P), { Name = "Mound", Size = V(5, 0.6, 8), Color = pal.snow }, 0, 0.2, 0)
+			local tall, small = rd:NextNumber(13, 16), rd:NextNumber(8, 9.5)
+			local flip = rd:NextNumber() < 0.5 and -1 or 1
+			local a = fir(m, foot(0.6, -1.8 * flip), tall, true)
+			local b = fir(m, foot(-1, 2.6 * flip), small, false)
+			lively(a, "Sway", 0.03, 7, { Pivot = a.WorldPivot }, rl)
+			lively(b, "Sway", 0.04, 6, { Pivot = b.WorldPivot }, rl)
+			m.WorldPivot = CFrame.new(P)
+			return m -- (Plaza.wallTops parents it to World3)
+		end,
+```
+
+(`rayWall` is WALL DESIGN's RaycastParams that include only `wall`; it is in scope in PLAZA AREAS, shared 3.4.)
+Wall tops in all: 6 x 12 = 72 parts, 12 swaying firs. They replace about 22 Blender wall-top pieces (snowmen, ice
+crystals, snow piles) and the big igloo.
 
 ## 8. Obstacle looks, footing and cover
 

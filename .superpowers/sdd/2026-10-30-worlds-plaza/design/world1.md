@@ -52,8 +52,10 @@ but one tuft per standing obstacle.
   `UP = A(0, 0, rad(90))`; a cylinder whose axis runs out of the rock in a wall build: `Turn = OUT` with
   `OUT = A(0, rad(90), 0)` (the old `ROUND`).
 - Material: `deco`'s SmoothPlastic (STUDS turns it into studded Plastic, like the hub). Colours are the palette's:
-  `pal = Plaza.palette[1]`, plus `PZ.white` (250, 247, 238), `PZ.red` (217, 71, 60) and `PZ.redDk` (182, 58, 49)
-  from `Plaza.PZ` for the cottage and the windmill cap (the hub kiosk's own colours; saturation 0.05, 0.72, 0.73).
+  `pal = Plaza.palette[1]`, plus `PZ.white` (250, 247, 238) and `PZ.red` (217, 71, 60) from `Plaza.PZ` for the
+  cottage, its roof and the windmill's cap (the hub kiosk's own colours; saturation 0.05 and 0.72).
+- Balls and cylinders already have equal sizes when `part()` sets their properties, so the order in which it sets
+  `Shape` and `Size` (a `pairs` loop) never changes a size.
 - Palette 1 (shared 5.2) resolved: stone (221, 209, 187), stoneDk (188, 172, 144), kerb (177, 157, 124),
   wood (201, 143, 85), woodDk (125, 80, 48), rope (190, 165, 120), metal (74, 67, 60), brass (201, 162, 90),
   glow (255, 239, 196), cloth (134, 178, 116), patch (136, 139, 67), track (124, 180, 74), rock (150, 145, 140),
@@ -66,8 +68,10 @@ but one tuft per standing obstacle.
 ## 2. The kit and the builder (the world 1 block of PLAZA AREAS)
 
 The block sits after the shared builders block (shared 3.4). Locals of the block: `pal`, `PZ`, `OUT`, `UP`, `piece`,
-`plantSway`, `NOOK`, `WALLTOP`, `wallTops`, `kit` (10, well under the 40 of shared 3.4). It also sets one shared
-field, `Plaza.ivy` (section 7.1), which area 0's block calls.
+`plantSway`, `NOOK`, `WALLTOP`, `kit` (9, well under the 40 of shared 3.4). It also sets one shared field,
+`Plaza.ivy` (section 7.1), which area 0's block calls. The shared helpers this kit relies on pass `at` as a CFrame:
+`Plaza.nooks` passes `CFrame.new(side * 99, Util.TrackY(z), z)` and `Plaza.wallTops` passes `CFrame.new(hit.Position)`
+(the WallGrass top under the spot); the world 1 task writes both helpers that way.
 
 ```lua
 do -- world 1, Grassy Base (design/world1.md)
@@ -85,14 +89,14 @@ do -- world 1, Grassy Base (design/world1.md)
 		return m
 	end
 	local NOOK = { [1] = "FlowerBank", [-1] = "FenceCorner" }                 -- section 5.1 (right / left wall)
-	local WALLTOP = { "TreeA", "TreeB", "Windmill", "TreeA", "TreeB", "TreeA" } -- section 5.2, by spot i = 0..5
-	local wallTops = 0                                                         -- spots built so far (Plaza.wallTops calls in order)
+	local WALLTOP = { "TreeA", "TreeB", "Windmill", "TreeA", "TreeB", "TreeA" } -- section 5.2, spot i = 0..5 is WALLTOP[i + 1]
 	Plaza.ivy = function(on, d, g, top, rw, rl, p) ... end                     -- section 7.1
 	local kit = {
 		pal = pal,
 		emblem = function(gui) end, -- unused: world 1 has no speed gate (the gate at z -350 is world 2's)
 		nook = function(at, side, rd, rl) ... end,       -- section 5.1: Model "Nook"
-		wallTop = function(at, side, rd, rl) ... end,    -- section 5.2: Model "WallTop" (wallTops += 1 picks WALLTOP[wallTops])
+		wallTop = function(at, side, rd, rl) ... end,    -- section 5.2: Model "WallTop", kind WALLTOP[i + 1] with
+		                                                 -- i = math.round((zoneStart(1) - 23 - at.Position.Z) / 46.7)
 		feature = function(on, d, g, top, rw, rl) return Plaza.ivy(on, d, g, top, rw, rl, pal) end, -- section 7.1
 		Rock = ..., Log = ..., Tree = ..., Giant = ..., Landmark = ..., -- section 6: (c, ro, rl) -> Model
 		cover = function(at, ro) ... end,                -- section 6.6
@@ -107,7 +111,6 @@ do -- world 1, Grassy Base (design/world1.md)
 	Plaza.build[1] = function(k)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
 		local sf = stadium:FindFirstChild("World" .. k)
-		wallTops = 0 -- (a rebuild in the same session starts the wall-top order again)
 		Plaza.levelSign(sf, k, kit, rl)
 		Plaza.oddsBoard(sf, k, kit, rl)
 		Plaza.finish(sf, kit, rl)
@@ -202,9 +205,10 @@ Removed: the old `OddsSign` (0.6 x 9 x 13 in the theme's board colour with rainb
 odds board (about -134.5); i = 2 moves off the HillDoor (about -169.5); i = 7 moves off world 2's gate line (about
 -320.5). So the edges get about one nook every 35 studs a side, all between z -117 and -327.
 
-Each nook is one Model `Nook`, built level with its parts at (u, y, w) offsets from the ground point (1.2), then
+Each nook is one Model `Nook` with a child Model `Plants` (made first, parented to the Nook before anything is
+planted), built level with its parts at (u, y, w) offsets from the ground point (1.2), then
 `m.WorldPivot = CFrame.new(at.Position)`, then `plantSway(m, plants, 0.03, 7, rl)`: the planted foot is the sway
-pivot, and only its sub-Model `Plants` moves. Every part's box keeps u + half its u-size <= 3.7 (so |x| >= 95.3) and
+pivot, and only `Plants` moves. Every part's box keeps u + half its u-size <= 3.7 (so |x| >= 95.3) and
 its centre at u >= -10 (|x| <= 109). The right wall gets `FlowerBank`, the left `FenceCorner` (`NOOK[side]`).
 
 `FlowerBank` (right wall), 9 parts, 3.9 tall, 8.3 long:
@@ -233,12 +237,15 @@ flowering shrub behind it and one small brown mushroom in front.
 
 ### 5.2 Wall tops (`kit.wallTop(at, side, rd, rl)`, placed by the shared `Plaza.wallTops`, shared 4.5)
 6 spots: i = 0..5 at z = -93, -139.7, -186.4, -233.1, -279.8, -326.5, left wall for even i, x = side x (103 + rd(-2, 2)),
-ground point = the WallGrass top straight under it (ray). The kit counts its calls (`wallTops += 1`) and builds
-`WALLTOP[wallTops]`: TreeA (left, -93), TreeB (right, -139.7), Windmill (left, -186.4), TreeA (right, -233.1), TreeB
-(left, -279.8), TreeA (right, -326.5). Each is one Model `WallTop`, built level with `m.WorldPivot = at` (the hit point:
-`plaza nooks and wall tops` wants the pivot within 0.3 of the grass), not planted (the grass is level). Part centres
-stay at -4.5 <= u <= 1.9, so 99 <= |x| <= 109.5 for any spot x (shared 4.5). The TreeA at z -93 keeps every part at
-w >= -2.6 (its crown reaches z -95.8 at most), clear of the LEVEL sign's left pad (z -101 to -96).
+ground point = the WallGrass top straight under it (ray). The kit finds the spot's number from its z,
+`i = math.round((zoneStart(1) - 23 - at.Position.Z) / 46.7)` (no counter, so a skipped or repeated call never shifts
+the kinds), and builds `WALLTOP[i + 1]`: TreeA (left, -93), TreeB (right, -139.7), Windmill (left, -186.4), TreeA
+(right, -233.1), TreeB (left, -279.8), TreeA (right, -326.5). Each is one Model `WallTop`, built level with
+`m.WorldPivot = at` (the hit point: `plaza nooks and wall tops` wants the pivot within 0.3 of the grass), not planted
+(the grass is level). Part centres stay at -4.5 <= u <= 1.9, so 99 <= |x| <= 109.5 for any spot x (shared 4.5).
+Spot 0 (z -93) is 5.5 studs downhill of the LEVEL sign's left pad (z -101 to -96) and its beam (z -99.7 to -97.3):
+there every w offset of TreeA gets + 1.5 (the tree stands 1.5 downhill of its pivot, which stays on the hit point),
+so nothing of it reaches past z -95.3.
 
 `TreeA` (a round green tree with flowering shrubs at its foot), 9 parts, 11.6 tall; the whole Model sways:
 `lively(m, "Sway", 0.022, 8, { Pivot = at }, rl)`.
@@ -294,7 +301,11 @@ No sliders, so no `SweepTrack`.
 Each look is a Model built in the collider's own frame (shared 4.8), no part turned about the vertical inside it, at
 most 0.4 past the collider's X and Z extent for Rock, Log, Giant and Landmark. `Plaza.looks` names it `Look`, parents
 it to the collider and sets the collider's Transparency to 1. Obstacle looks keep their shadows. In the tables, `s` is
-the collider's size number and every offset is in the named frame.
+the collider's size number and every offset is in the named frame. Each look sets `m.WorldPivot` to its ground point
+before anything is planted: Rock and Giant `G`, Log `L * CFrame.new(0, -1.7, 0)`, Tree `foot`, Landmark
+`F * CFrame.new(0, -Y / 2, 0)`. (A Landmark whose prop was never imported is a Ball collider from `stone`; the props
+exist, mapcheck's voxel-prop check says so, but if one ever does not, the kit gives that Ball the Giant's topiary,
+6.4, sized from its own `s`.)
 
 ### 6.1 Rock: a field stone with a moss cap (5 parts, still)
 Collider: Ball s = 4-9 at `TrackFrame * (0, 0.3s, 0)`. Frame `G = c.CFrame * CFrame.new(0, -0.3 * s, 0)` (the ground

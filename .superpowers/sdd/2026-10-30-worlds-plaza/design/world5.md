@@ -151,8 +151,10 @@ white Secret dot has its 2-px `INK` stroke). 7 parts, 1 glow. The `odds` camera 
 ## 5. Path edges and wall tops
 
 ### 5.1 Nooks (`kit.nook`, placed by the shared `Plaza.nooks`, S4.5)
-Eight spots at the cliffs' foot, four a side, ground point at |x| = 99. Two kinds take turns (counter `state.nook`):
-odd spots get the urn, even spots the broken column. So each side gets two of each. Every part's box stays at
+Eight spots at the cliffs' foot, four a side, ground point at |x| = 99. The shared helper takes the sides in turn
+(right, left, right, ...), so the kind changes every second nook (counter `state.nook`: nooks 1-2 urns, 3-4 broken
+columns, 5-6 urns, 7-8 columns). Each wall then reads urn, column, urn, column going up. (A spot the shared helper
+drops shifts the pattern by one; it still alternates.) Every part's box stays at
 |x| >= 95.3 (each part reaches at most 3.05 toward the path from x = +-99) and every centre at |x| <= 109. The model is
 planted with the old `plant` (no draws), then its plant swings.
 
@@ -191,7 +193,7 @@ Broken marble column with a shrub (8 parts, 5.0 tall, 6.0 long in z):
 			local function P(u, y, v) return p + Vector3.new(-side * u, y, v) end
 			state.nook += 1
 			local m, shrub, pv = model("Nook", CFrame.new(p)), nil, nil
-			if state.nook % 2 == 1 then
+			if (state.nook - 1) // 2 % 2 == 0 then -- nooks 1-2, 5-6: the urn
 				block(m, "UrnPlinth", Vector3.new(3, 0.8, 3), CFrame.new(P(1.5, 0.3, 0)), pal.stoneDk)
 				cyl(m, "UrnFoot", 1.4, 1.4, CFrame.new(P(1.5, 1.4, 0)) * UP, pal.stone)
 				cyl(m, "UrnBowl", 1.6, 2.8, CFrame.new(P(1.5, 2.9, 0)) * UP, pal.stone)
@@ -267,9 +269,11 @@ Marble folly (11 parts, 11.85 tall, 10.6 long in z): a podium, two columns, a go
 
 The podium reaches 5.9 under the grass on purpose: the wall grass steps up about 5.1 studs every 23.75 studs (each cliff
 column's slab is level), so an 8-long piece can land on a step. To keep it on one slab, the folly first looks for a
-flat stretch: for s in { 0, -4, 4, -8, 8 } it casts three rays down at v = s - 4, s, s + 4 (from 20 above the pivot,
-40 long, `rayWall`, which includes only `wall`) and takes the first s where all three hit within 0.3 of the pivot's
-height; if none does, s = 0 and the podium's 5.9-stud skirt hides the step. Every part is built at v + s; the model's
+flat stretch: for s in { 0, -4, 4, -8, 8 } it casts four rays down at v = s - 4, s, s + 4 and s + 6 (the shrub's
+ground), from 20 above the pivot, 40 long, with `rayWall` (it includes only `wall`; the deco `WallGrassEdge` tongues are
+not queryable, so the rays find the `WallGrass` slab), and takes the first s where all four hit within 0.3 of the
+pivot's height. Each slab shows about 23.75 studs of flat top, so one of the five tries always fits the 10-stud need;
+if none did, s = 0 and the podium's 5.9-stud skirt would hide the step. Every part is built at v + s; the model's
 pivot stays at `p`. The shrub (Model `Plant`, pivot at (-0.6, 0, 5.0 + s)) sways 0.04 rad over 6 s.
 
 ```lua
@@ -295,7 +299,7 @@ pivot stays at `p`. The shrub (Model `Plant`, pivot at (-0.6, 0, 5.0 + s)) sways
 			local s = 0 -- spots 2, 3, 6: a folly, on one slab of grass
 			for _, try in ipairs({ 0, -4, 4, -8, 8 }) do
 				local flat = true
-				for _, v in ipairs({ try - 4, try, try + 4 }) do
+				for _, v in ipairs({ try - 4, try, try + 4, try + 6 }) do
 					local hit = workspace:Raycast(P(0, 20, v), Vector3.new(0, -40, 0), rayWall)
 					flat = flat and hit ~= nil and math.abs(hit.Position.Y - p.Y) <= 0.3
 				end
@@ -578,9 +582,10 @@ Its `SweepTrack` (shared): a flat strip 188 x 0.3 x 10 across the path at its ro
 ```lua
 		coverCount = 1,
 		cover = function(at, ro) -- a wisp of cloud at the obstacle's foot
-			deco({ Name = "Cover", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, CFrame = at, Color = pal.cloud, Parent = obstacles })
+			local cf = typeof(at) == "CFrame" and at or Util.TrackFrame(at.X, at.Z) -- (a frame on the slope)
+			deco({ Name = "Cover", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, CFrame = cf, Color = pal.cloud, Parent = obstacles })
 			deco({ Name = "Cover", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.3, Color = CLOUD_DK, Parent = obstacles,
-				CFrame = at * CFrame.new(0.8, -0.1, ro:NextNumber() < 0.5 and -0.3 or 0.3) })
+				CFrame = cf * CFrame.new(0.8, -0.1, ro:NextNumber() < 0.5 and -0.3 or 0.3) })
 		end,
 ```
 - Pebbles: none. Logs: no Footing, no Cover. Boulders: their `SweepTrack` only.
@@ -1057,8 +1062,8 @@ field a list of instances). Each check fails with the full name of the first off
 		check("sky pilasters", shafts >= 10 and shafts <= 19 and summit >= 3, ("area %d: %d pilasters, %d on the summit wall"):format(k, shafts, summit))
 	end
 ```
-(`map`, `check` and `CS` are mapcheck's own top-level names; `areaOf` is the Plaza block's. If `map.Stadium` is
-named differently in mapcheck, use the same folder lookup the block's `roots.dressing` uses.)
+(`map`, `check`, `CS` and `Util` are mapcheck's own top-level names (lines 3-21; `map.Stadium:FindFirstChild("World" .. k)`
+is the lookup mapcheck already uses at lines 403 and 532); `areaOf` is the Plaza block's helper.)
 
 With `PlazaAreas[5]` false none of this runs and mapcheck returns exactly `PASS` (S7.4). With it true, the shared
 `plaza ...` checks of S7.3 also bind area 5: decor flags, roll zone clear, cover, look, slider look welded, look covers
