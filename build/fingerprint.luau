@@ -94,6 +94,21 @@ emit("Hub", hub)
 emit("Plots", map(parts(workspace:FindFirstChild("Plots"), function(d)
 	return d.CanCollide or d:GetAttribute("ShownTransparency") ~= nil or d:IsA("SpawnLocation") or CS:HasTag(d, "PlotUpgrade")
 end), body))
+-- (map remake) every part under Map that collides, is touched or is hit by rays and queries (the egg jump counts any
+-- queryable part under the ball), so a decoration built with part() instead of deco() shows up; eggs have their line
+local eggsF = Map and Map:FindFirstChild("Eggs")
+emit("Solids", map(parts(Map, function(d)
+	return (d.CanCollide or d.CanTouch or d.CanQuery) and not (eggsF and d:IsDescendantOf(eggsF))
+end), function(p)
+	return p.Name .. "|" .. body(p) .. "|" .. tostring(p.CanTouch) .. "|" .. tostring(p.CanQuery) .. "|" .. tostring(p.Anchored)
+end))
+-- (map remake) how many instances carry each gameplay tag
+local tagCounts = {}
+for _, tag in ipairs({ "TrackFloor", "TrackWall", "MapWall", "Gate", "Obstacle", "Slider", "EggPedestal", "ShopStand",
+	"MutationMachine", "MachineCore", "MachineRing", "Treadmill", "PlotUpgrade" }) do
+	tagCounts[#tagCounts + 1] = tag .. "=" .. #CS:GetTagged(tag)
+end
+emit("Tags", tagCounts)
 
 if DETAIL then
 	local items = table.clone(details[DETAIL] or {})
