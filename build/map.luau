@@ -153,17 +153,77 @@ end
 -- its Motion, Amp, Period and Phase (and a Pivot or Reach where it needs one) and a model of them streams in whole; a
 -- "Glow" part carries its Period, Phase and how far it dims (Depth). Its own random stream, so nothing else moves.
 local lrng = Random.new(29)
-local function lively(x, motion, amp, period, attrs)
+local function lively(x, motion, amp, period, attrs, r)
+	r = r or lrng
 	CS:AddTag(x, "Lively")
 	x:SetAttribute("Motion", motion); x:SetAttribute("Amp", amp)
-	x:SetAttribute("Period", period * lrng:NextNumber(0.85, 1.15)); x:SetAttribute("Phase", lrng:NextNumber(0, period))
+	x:SetAttribute("Period", period * r:NextNumber(0.85, 1.15)); x:SetAttribute("Phase", r:NextNumber(0, period))
 	for key, v in pairs(attrs or {}) do x:SetAttribute(key, v) end
 	if x:IsA("Model") then x.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end
 	return x
 end
-local function glow(p, period, depth)
+local function glow(p, period, depth, r)
+	r = r or lrng
 	CS:AddTag(p, "Glow")
-	p:SetAttribute("Period", period * lrng:NextNumber(0.8, 1.2)); p:SetAttribute("Phase", lrng:NextNumber(0, period)); p:SetAttribute("Depth", depth)
+	p:SetAttribute("Period", period * r:NextNumber(0.8, 1.2)); p:SetAttribute("Phase", r:NextNumber(0, period)); p:SetAttribute("Depth", depth)
+end
+-- The Plaza way's shared pieces (docs/superpowers/specs/2026-10-29-map-plaza-design.md): its palette, discs, signs and
+-- sticks, used by the hub and by every area built the Plaza way (PLAZA AREAS). One table, because this chunk is close
+-- to Luau's 200-local limit: the hub block borrows these as its own locals, and new builders live in it as fields.
+local Plaza = {}
+do
+	local PZ = { pave = C(207, 192, 162), kerb = C(177, 157, 124), stone = C(221, 209, 187), stoneDk = C(188, 172, 144),
+		wood = C(201, 143, 85), woodLt = C(220, 174, 120), woodDk = C(125, 80, 48), white = C(250, 247, 238), red = C(217, 71, 60),
+		redDk = C(182, 58, 49), leaf = C(90, 165, 79), leaf2 = C(114, 185, 96), leaf3 = C(74, 146, 70), iron = C(74, 67, 60),
+		brass = C(201, 162, 90), belt = C(60, 61, 66), glow = C(255, 239, 196), soil = C(107, 79, 55) }
+	-- a flat round slab with its top at `top`: a cylinder part turned up, so Size = (height, diameter, diameter)
+	local function disc(make, props, r, h, x, top, z)
+		props.Shape = Enum.PartType.Cylinder; props.Size = Vector3.new(h, r * 2, r * 2)
+		props.CFrame = CFrame.new(x, top - h / 2, z) * A(0, 0, rad(90))
+		return make(props)
+	end
+	-- a Plaza sign: a timber-coloured board whose sides carry a cream panel with a fine rule and walnut letters.
+	-- sides = { { face = NormalId, lines = { { text, size (share of the panel height), y (centre 0..1), "body"?, colour? } },
+	-- dash = y of a short red dash or nil } }
+	local INK, SUB = C(59, 42, 29), C(110, 90, 68)
+	local function plazaFaces(b, sides)
+		for _, side in ipairs(sides) do
+			local g = Instance.new("SurfaceGui")
+			g.Face = side.face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 40; g.LightInfluence = 0; g.Parent = b
+			local panel = Instance.new("Frame")
+			panel.AnchorPoint = Vector2.new(0.5, 0.5); panel.Position = UDim2.fromScale(0.5, 0.5); panel.Size = UDim2.new(1, -24, 1, -24)
+			panel.BackgroundColor3 = C(247, 240, 225); panel.BorderSizePixel = 0; panel.Parent = g
+			Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 10)
+			local rule = Instance.new("UIStroke"); rule.Color = C(201, 174, 132); rule.Thickness = 3; rule.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; rule.Parent = panel
+			for _, l in ipairs(side.lines) do
+				local t = Instance.new("TextLabel")
+				t.Name = "Label"; t.BackgroundTransparency = 1; t.TextScaled = true; t.Text = l[1]
+				t.Font = l[4] == "body" and Enum.Font.FredokaOne or Enum.Font.LuckiestGuy; t.TextColor3 = l[5] or INK
+				t.AnchorPoint = Vector2.new(0.5, 0.5); t.Position = UDim2.fromScale(0.5, l[3]); t.Size = UDim2.fromScale(0.9, l[2]); t.Parent = panel
+			end
+			if side.dash then
+				local d = Instance.new("Frame")
+				d.BackgroundColor3 = PZ.red; d.BorderSizePixel = 0; d.AnchorPoint = Vector2.new(0.5, 0.5)
+				d.Position = UDim2.fromScale(0.5, side.dash); d.Size = UDim2.fromScale(0.12, 0.035); d.Parent = panel
+				Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
+			end
+		end
+		return b
+	end
+	-- a straight stick from a to b (a block whose Z runs along it)
+	local function stick(make, props, a, b, thick)
+		props.Size = Vector3.new(thick, thick, (b - a).Magnitude); props.CFrame = CFrame.lookAt((a + b) / 2, b)
+		return make(props)
+	end
+	Plaza.PZ, Plaza.disc, Plaza.INK, Plaza.SUB = PZ, disc, INK, SUB
+	Plaza.plazaFaces, Plaza.stick = plazaFaces, stick
+	-- a Plaza sign in the areas: a board made with deco (nothing collides with it, touches it or rays it), its sides
+	-- drawn by plazaFaces; give it its Color (the area's pal.wood). The hub's plazaBoard builds with part and stays there.
+	function Plaza.board(props, sides) return plazaFaces(deco(props), sides) end
+	-- an area's own random stream for one purpose, so no area's look ever moves another's: 1 dressing (signs, gate, edges,
+	-- wall tops, sky, fallers), 2 life (Period and Phase of every lively/glow), 3 obstacle looks and their footing, 4 walls
+	function Plaza.rng(k, purpose) return Random.new(1000 + 100 * k + purpose) end
+	Plaza.build = {}
 end
 -- a looping sound heard within `reach` studs of part p (Config.Sounds[name]); Music.client.lua silences the "WorldSound"
 -- ones when Sound Effects is off in Settings, and restores their Volume attribute. Built at Volume 0 so Studio's edit
@@ -857,52 +917,12 @@ end
 ---------------------------------------------------------------- HUB
 -- Plaza (docs/superpowers/specs/2026-10-29-map-plaza-design.md): a calm village green. Light stone walks join a round
 -- spawn plaza to the treadmills, the shop, the machine and the canyon mouth; everything else stays grass.
-local PZ = { pave = C(207, 192, 162), kerb = C(177, 157, 124), stone = C(221, 209, 187), stoneDk = C(188, 172, 144),
-	wood = C(201, 143, 85), woodLt = C(220, 174, 120), woodDk = C(125, 80, 48), white = C(250, 247, 238), red = C(217, 71, 60),
-	redDk = C(182, 58, 49), leaf = C(90, 165, 79), leaf2 = C(114, 185, 96), leaf3 = C(74, 146, 70), iron = C(74, 67, 60),
-	brass = C(201, 162, 90), belt = C(60, 61, 66), glow = C(255, 239, 196), soil = C(107, 79, 55) }
--- a flat round slab with its top at `top`: a cylinder part turned up, so Size = (height, diameter, diameter)
-local function disc(make, props, r, h, x, top, z)
-	props.Shape = Enum.PartType.Cylinder; props.Size = Vector3.new(h, r * 2, r * 2)
-	props.CFrame = CFrame.new(x, top - h / 2, z) * A(0, 0, rad(90))
-	return make(props)
-end
--- a Plaza sign: a timber-coloured board whose sides carry a cream panel with a fine rule and walnut letters.
--- sides = { { face = NormalId, lines = { { text, size (share of the panel height), y (centre 0..1), "body"?, colour? } },
--- dash = y of a short red dash or nil } }
-local INK, SUB = C(59, 42, 29), C(110, 90, 68)
-local function plazaFaces(b, sides)
-	for _, side in ipairs(sides) do
-		local g = Instance.new("SurfaceGui")
-		g.Face = side.face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 40; g.LightInfluence = 0; g.Parent = b
-		local panel = Instance.new("Frame")
-		panel.AnchorPoint = Vector2.new(0.5, 0.5); panel.Position = UDim2.fromScale(0.5, 0.5); panel.Size = UDim2.new(1, -24, 1, -24)
-		panel.BackgroundColor3 = C(247, 240, 225); panel.BorderSizePixel = 0; panel.Parent = g
-		Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 10)
-		local rule = Instance.new("UIStroke"); rule.Color = C(201, 174, 132); rule.Thickness = 3; rule.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; rule.Parent = panel
-		for _, l in ipairs(side.lines) do
-			local t = Instance.new("TextLabel")
-			t.Name = "Label"; t.BackgroundTransparency = 1; t.TextScaled = true; t.Text = l[1]
-			t.Font = l[4] == "body" and Enum.Font.FredokaOne or Enum.Font.LuckiestGuy; t.TextColor3 = l[5] or INK
-			t.AnchorPoint = Vector2.new(0.5, 0.5); t.Position = UDim2.fromScale(0.5, l[3]); t.Size = UDim2.fromScale(0.9, l[2]); t.Parent = panel
-		end
-		if side.dash then
-			local d = Instance.new("Frame")
-			d.BackgroundColor3 = PZ.red; d.BorderSizePixel = 0; d.AnchorPoint = Vector2.new(0.5, 0.5)
-			d.Position = UDim2.fromScale(0.5, side.dash); d.Size = UDim2.fromScale(0.12, 0.035); d.Parent = panel
-			Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
-		end
-	end
-	return b
-end
+do -- the hub and its treadmills in one block: their locals give back their registers when it ends (see Plaza)
+local PZ, disc, INK, SUB = Plaza.PZ, Plaza.disc, Plaza.INK, Plaza.SUB
+local plazaFaces, stick = Plaza.plazaFaces, Plaza.stick
 local function plazaBoard(props, sides)
 	props.Color = props.Color or PZ.wood
 	return plazaFaces(part(props), sides)
-end
--- a straight stick from a to b (a block whose Z runs along it)
-local function stick(make, props, a, b, thick)
-	props.Size = Vector3.new(thick, thick, (b - a).Magnitude); props.CFrame = CFrame.lookAt((a + b) / 2, b)
-	return make(props)
 end
 local spawn = workspace:FindFirstChild("SpawnLocation")
 if spawn then
@@ -1288,6 +1308,7 @@ for _, x in ipairs({ -48, -16, 16, 48 }) do
 	blossoms.WorldPivot = hang; blossoms.Parent = pergola
 	lively(blossoms, "Sway", 0.08, 6, { Pivot = hang })
 end
+end -- (the hub and treadmills block)
 
 ---------------------------------------------------------------- WALL & GROUND
 -- One cliff wall around the map (Config.Map.WallLoop): the base's walls stand right beside the plots and from the
@@ -1485,7 +1506,8 @@ local STREAK = { -- how each fall's streaks look and move, and how its pool ripp
 	Lava = { Color = C(255, 220, 90), Neon = true, Speed = 9, Period = 3.5, Ripple = 0.2 },
 	Light = { Color = C(255, 255, 235), Transparency = 0.3, Neon = true, Speed = 14, Period = 2, Ripple = 0.3 },
 }
-local function cascade(on, d, g, top, w)
+local function cascade(on, d, g, top, w, rs)
+	rs = rs or wrng
 	local style, motion = CASCADE[w.Cascade], STREAK[w.Cascade]
 	local q, inward = on.at(d), on.inward
 	-- the fall drops straight down from the cliff's lip: its sheet stands in front of the rock's outermost point and of
@@ -1496,7 +1518,7 @@ local function cascade(on, d, g, top, w)
 		if pos then depth = math.max(depth, Vector3.new(pos.X - q.X, 0, pos.Z - q.Y):Dot(inward) + 0.5) end
 	end
 	local m = Instance.new("Model"); m.Name = "Cascade"; m:SetAttribute("Style", w.Cascade); m.Parent = design
-	local width = wrng:NextNumber(8, 11)
+	local width = rs:NextNumber(8, 11)
 	local r = width / 2 + 3
 	local foot = Vector3.new(q.X, 0, q.Y) + inward * depth
 	local surface = Util.TrackY(foot.Z) + 0.4 -- the pool's surface; the sheet reaches 1.2 below it (the slope dips across its width)
@@ -1522,10 +1544,10 @@ local function cascade(on, d, g, top, w)
 	-- streaks sliding down its face and wrapping to the top (Falls.client.lua moves them): flowing water, lava or light,
 	-- or slow glints on ice
 	for i = 1, 6 do
-		local len = wrng:NextNumber(6, 9)
+		local len = rs:NextNumber(6, 9)
 		local topCF = face * CFrame.new(-width / 2 + (i - 0.5) * width / 6, h / 2 - len / 2, -0.45)
-		local travel, phase = h - len, wrng:NextNumber(0, h - len)
-		deco({ Name = "FallStreak", Size = Vector3.new(wrng:NextNumber(0.5, 0.9), len, 0.2), CFrame = Util.StreakCFrame(topCF, travel, motion.Speed, phase, 0),
+		local travel, phase = h - len, rs:NextNumber(0, h - len)
+		deco({ Name = "FallStreak", Size = Vector3.new(rs:NextNumber(0.5, 0.9), len, 0.2), CFrame = Util.StreakCFrame(topCF, travel, motion.Speed, phase, 0),
 			Color = motion.Color, Material = motion.Neon and Enum.Material.Neon or nil, Transparency = motion.Transparency or 0, CastShadow = false,
 			Parent = m, Tags = { "FallStreak" }, Attrs = { Top = topCF, Length = travel, Speed = motion.Speed, Phase = phase } })
 	end
@@ -1537,8 +1559,8 @@ local function cascade(on, d, g, top, w)
 		Color = (w.Cascade == "Water" or w.Cascade == "Frozen") and w.CascadeColor:Lerp(C(30, 90, 200), 0.4) or w.CascadeColor })
 	for i = 0, 13 do
 		local a = i / 14 * math.pi * 2
-		deco({ Name = "PoolRim", Size = Vector3.new(wrng:NextNumber(2.2, 3.2), wrng:NextNumber(1.2, 2), wrng:NextNumber(2.2, 3.2)),
-			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, wrng:NextNumber(0, math.pi * 2), 0),
+		deco({ Name = "PoolRim", Size = Vector3.new(rs:NextNumber(2.2, 3.2), rs:NextNumber(1.2, 2), rs:NextNumber(2.2, 3.2)),
+			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, rs:NextNumber(0, math.pi * 2), 0),
 			Color = w.Bands[2], CastShadow = false, Parent = m })
 	end
 	-- the edge decorations its pool and rim landed on make way
@@ -1555,18 +1577,18 @@ local function cascade(on, d, g, top, w)
 	end
 	local splash = Vector3.new(foot.X, surface, foot.Z)
 	for _ = 1, 5 do
-		local at = splash + inward * wrng:NextNumber(0, 2.5) + face.RightVector * wrng:NextNumber(-width / 3, width / 3)
+		local at = splash + inward * rs:NextNumber(0, 2.5) + face.RightVector * rs:NextNumber(-width / 3, width / 3)
 		if style.Splash == "Foam" then
-			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1.4, 2.4), CFrame = CFrame.new(at), Color = C(245, 252, 255), CastShadow = false, Parent = m })
+			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * rs:NextNumber(1.4, 2.4), CFrame = CFrame.new(at), Color = C(245, 252, 255), CastShadow = false, Parent = m })
 		elseif style.Splash == "Ice" then
-			local s = wrng:NextNumber(1.5, 3)
-			deco({ Name = "PoolSplash", Size = Vector3.one * s, CFrame = CFrame.new(at + Vector3.new(0, s / 4, 0)) * A(wrng:NextNumber(0, 1), wrng:NextNumber(0, 6), wrng:NextNumber(0, 1)),
+			local s = rs:NextNumber(1.5, 3)
+			deco({ Name = "PoolSplash", Size = Vector3.one * s, CFrame = CFrame.new(at + Vector3.new(0, s / 4, 0)) * A(rs:NextNumber(0, 1), rs:NextNumber(0, 6), rs:NextNumber(0, 1)),
 				Color = C(215, 245, 255), Material = Enum.Material.Glass, Transparency = 0.1, CastShadow = false, Parent = m })
 		elseif style.Splash == "Crust" then
-			deco({ Name = "PoolSplash", Size = Vector3.new(wrng:NextNumber(1.5, 3), 0.3, wrng:NextNumber(1.5, 3)), CFrame = CFrame.new(at) * A(0, wrng:NextNumber(0, 6), 0),
+			deco({ Name = "PoolSplash", Size = Vector3.new(rs:NextNumber(1.5, 3), 0.3, rs:NextNumber(1.5, 3)), CFrame = CFrame.new(at) * A(0, rs:NextNumber(0, 6), 0),
 				Color = C(55, 38, 34), CastShadow = false, Parent = m })
 		else
-			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)),
+			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * rs:NextNumber(1, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)),
 				Color = w.CascadeColor, Material = Enum.Material.Neon, CastShadow = false, Parent = m })
 		end
 	end
@@ -1581,6 +1603,7 @@ local function cascade(on, d, g, top, w)
 		e.Acceleration = Vector3.new(0, style.Particles == "Mist" and 0.5 or 2, 0); e.EmissionDirection = Enum.NormalId.Right
 		e.Parent = pool
 	end
+	return m
 end
 
 -- Each area's two builds set into its canyon walls (Config.Themes[k].Wall.Builds: the first stands on the ground, the
@@ -2322,23 +2345,25 @@ for _, root in ipairs({ stadium, obstacles, design }) do
 	end
 end
 -- clouds drifting high over every area and the hub: a cluster of big puffs sliding slowly back and forth
-local function skyCloud(parent, at)
+local function skyCloud(parent, at, r)
+	r = r or lrng
 	local m = Instance.new("Model"); m.Name = "SkyCloud"
-	local n = lrng:NextInteger(4, 6)
+	local n = r:NextInteger(4, 6)
 	for i = 1, n do
-		deco({ Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.one * lrng:NextNumber(9, 16), Color = C(255, 255, 255), CastShadow = false, Parent = m,
-			CFrame = CFrame.new(at + Vector3.new((i - n / 2) * lrng:NextNumber(5, 8), lrng:NextNumber(-2, 3), lrng:NextNumber(-4, 4))) })
+		deco({ Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.one * r:NextNumber(9, 16), Color = C(255, 255, 255), CastShadow = false, Parent = m,
+			CFrame = CFrame.new(at + Vector3.new((i - n / 2) * r:NextNumber(5, 8), r:NextNumber(-2, 3), r:NextNumber(-4, 4))) })
 	end
 	m.WorldPivot = CFrame.new(at); m.Parent = parent
-	lively(m, "Drift", lrng:NextNumber(15, 30), 120, { Reach = 1500 })
+	lively(m, "Drift", r:NextNumber(15, 30), 120, { Reach = 1500 }, r)
 end
 -- petals, leaves or ash drifting down from their own spots in the air to the ground, over and over
-local function fallers(parent, colours, n, x0, x1, z0, z1)
+local function fallers(parent, colours, n, x0, x1, z0, z1, r)
+	r = r or lrng
 	for _ = 1, n do
-		local x, z, h = lrng:NextNumber(x0, x1), lrng:NextNumber(z0, z1), lrng:NextNumber(16, 28)
+		local x, z, h = r:NextNumber(x0, x1), r:NextNumber(z0, z1), r:NextNumber(16, 28)
 		local g = z <= M.FootZ and Util.TrackY(z) or 0
-		lively(deco({ Name = "Faller", Size = Vector3.new(0.9, 0.12, 0.7), CFrame = CFrame.new(x, g + h, z), Color = colours[lrng:NextInteger(1, #colours)],
-			CastShadow = false, Parent = parent }), "Fall", h + 1, lrng:NextNumber(8, 13))
+		lively(deco({ Name = "Faller", Size = Vector3.new(0.9, 0.12, 0.7), CFrame = CFrame.new(x, g + h, z), Color = colours[r:NextInteger(1, #colours)],
+			CastShadow = false, Parent = parent }), "Fall", h + 1, r:NextNumber(8, 13), nil, r)
 	end
 end
 for k = 1, NW do
@@ -2352,6 +2377,93 @@ end
 local hubLife = folder("Hub", stadium) -- the base wears Grassy Base's petals
 for _, x in ipairs({ -95, 90 }) do skyCloud(hubLife, Vector3.new(x, lrng:NextNumber(95, 120), lrng:NextNumber(-50, 30))) end
 fallers(hubLife, Config.Themes[1].Fall, 16, -135, 135, -65, 45) -- a few, calm
+
+---------------------------------------------------------------- PLAZA AREAS (visual only)
+-- The whole-map remake, one area at a time (Config.Map.PlazaAreas: 0 = the base's walls, 1-5 the worlds; design in
+-- .superpowers/sdd/2026-10-30-worlds-plaza/design/). Every builder above still runs for every area, so every random
+-- stream, obstacle collider, egg spot and canyon wall is exactly what it was. Here the old looks of each switched area
+-- are taken away and its Plaza look is built from the area's own random streams (Plaza.rng). After LIFE, so its
+-- by-name passes never touch a Plaza part; before STUDS, so Plaza parts get studs and lose their shadows too.
+do
+	local AREAS = M.PlazaAreas or {}
+	local function areaOf(x) -- 0 = the base, else the world under it
+		local pos = x:IsA("Model") and x:GetBoundingBox().Position or x.Position
+		return Util.WorldAt(pos)
+	end
+	-- 1. strip: the old looks of every switched area go; no gameplay part is ever touched (see 2.4)
+	for k = 0, NW do
+		if not AREAS[k] then continue end
+		local sf = k > 0 and stadium:FindFirstChild("World" .. k)
+		for _, x in ipairs(sf and sf:GetChildren() or {}) do x:Destroy() end
+		for _, x in ipairs(k > 0 and obstacles:GetChildren() or {}) do
+			if areaOf(x) ~= k then continue end
+			if CS:HasTag(x, "Obstacle") then -- the collider stays; the look riding on it (boulder look, ice cap) goes
+				for _, c in ipairs(x:GetChildren()) do if c:IsA("Model") or c:IsA("BasePart") then c:Destroy() end end
+			else
+				x:Destroy() -- props, pebbles, Footing, Cover, SweepTrack, fallback canopies
+			end
+		end
+		for _, x in ipairs(design:GetChildren()) do -- features, ledges, cascades, builds; the strata stay
+			if x.Name ~= "Strata" and areaOf(x) == k then x:Destroy() end
+		end
+	end
+	-- 2. the area palettes (section 5.2), then the shared Plaza builders (section 4) and each area's own builder
+	-- (Plaza.build[k], its task), each in its own do ... end block: palettes, shared, 1, 0, 2, 3, 4, 5
+	do -- the area palettes (design/shared.md section 5.2)
+		-- the areas' own muted colours (design/shared.md section 5); 0 = the base's walls, which wear the hub's
+		local PZ = Plaza.PZ
+		Plaza.palette = {
+			[0] = { stone = PZ.stone, stoneDk = PZ.stoneDk, kerb = PZ.kerb, wood = PZ.wood, woodDk = PZ.woodDk, rope = C(190, 165, 120),
+				metal = PZ.iron, brass = PZ.brass, glow = PZ.glow, cloth = C(134, 178, 116), leaf = PZ.leaf, leaf2 = PZ.leaf2, leaf3 = PZ.leaf3,
+				bloom = { C(255, 255, 255), C(255, 199, 214), C(255, 224, 138) } },
+			{ -- 1 Grassy Base: grass and flowers (the hub's own colours)
+				stone = PZ.stone, stoneDk = PZ.stoneDk, kerb = PZ.kerb, wood = PZ.wood, woodDk = PZ.woodDk, rope = C(190, 165, 120),
+				metal = PZ.iron, brass = PZ.brass, glow = PZ.glow, cloth = C(134, 178, 116), patch = C(136, 139, 67), track = C(124, 180, 74),
+				rock = C(150, 145, 140), rockDk = C(124, 120, 116), bark = PZ.woodDk, cut = C(222, 186, 132),
+				leaf = PZ.leaf, leaf2 = PZ.leaf2, leaf3 = PZ.leaf3, bloom = { C(255, 255, 255), C(255, 199, 214), C(255, 224, 138) },
+				water = C(128, 186, 222), rim = C(150, 145, 140),
+				fall = { C(255, 170, 205), C(255, 250, 245), C(255, 225, 110) } }, -- (the theme's own petals, as the hub's)
+			{ -- 2 Pine Forest: pines and timber
+				stone = C(176, 170, 152), stoneDk = C(140, 135, 118), kerb = C(150, 140, 118), wood = C(150, 100, 62), woodDk = C(96, 64, 40),
+				rope = C(175, 150, 105), metal = C(70, 64, 58), brass = C(190, 150, 84), glow = C(255, 226, 170), cloth = C(96, 128, 86),
+				patch = C(92, 96, 52), track = C(64, 120, 60), rock = C(128, 124, 112), rockDk = C(100, 98, 90), bark = C(96, 64, 40),
+				cut = C(196, 160, 110), leaf = C(58, 110, 72), leaf2 = C(74, 128, 84), leaf3 = C(46, 92, 60),
+				bloom = { C(236, 220, 170), C(214, 160, 110) }, moss = C(96, 140, 80), water = C(100, 170, 210), rim = C(128, 124, 112),
+				fall = { C(196, 122, 66), C(214, 172, 98), C(160, 88, 60) } }, -- (muted autumn leaves: 0.66, 0.54, 0.63)
+			{ -- 3 Frozen Cliffs: snow and ice
+				stone = C(196, 204, 214), stoneDk = C(150, 162, 178), kerb = C(170, 180, 194), wood = C(170, 140, 110), woodDk = C(110, 88, 70),
+				rope = C(205, 195, 175), metal = C(84, 90, 100), brass = C(190, 170, 120), glow = C(255, 244, 214), cloth = C(150, 180, 205),
+				patch = C(206, 219, 234), track = C(200, 226, 240), rock = C(150, 158, 170), rockDk = C(120, 128, 140), bark = C(110, 88, 70),
+				cut = C(205, 185, 150), leaf = C(74, 110, 96), leaf2 = C(90, 126, 110), leaf3 = C(60, 96, 84), bloom = {},
+				snow = C(244, 247, 250), ice = C(200, 226, 240), iceDk = C(160, 196, 220), water = C(196, 226, 240), rim = C(150, 158, 170) },
+			{ -- 4 Volcano Ridge: dark rock and lava
+				stone = C(110, 100, 96), stoneDk = C(78, 70, 68), kerb = C(92, 84, 80), wood = C(92, 70, 58), woodDk = C(60, 46, 40),
+				rope = C(120, 110, 100), metal = C(58, 54, 56), brass = C(170, 130, 80), glow = C(255, 170, 90), cloth = C(150, 72, 52),
+				patch = C(52, 44, 42), track = C(60, 49, 46), rock = C(70, 60, 58), rockDk = C(48, 42, 42), bark = C(60, 46, 40),
+				cut = C(150, 110, 80), leaf = C(90, 100, 70), leaf2 = C(104, 112, 80), leaf3 = C(76, 86, 60), bloom = {},
+				basalt = C(88, 78, 74), ash = C(110, 104, 100), ember = C(255, 120, 50), water = C(190, 90, 60), rim = C(48, 42, 42),
+				fall = { C(120, 115, 115), C(80, 75, 78), C(160, 155, 150) } }, -- (the theme's own ash)
+			{ -- 5 Sky Peak: white stone and gold
+				stone = C(242, 238, 228), stoneDk = C(214, 206, 190), kerb = C(226, 218, 200), wood = C(196, 160, 110), woodDk = C(150, 116, 76),
+				rope = C(226, 206, 160), metal = C(150, 128, 90), brass = C(214, 178, 98), glow = C(255, 244, 205), cloth = C(224, 206, 150),
+				patch = C(240, 238, 230), track = C(214, 238, 206), rock = C(226, 220, 206), rockDk = C(196, 188, 170), bark = C(150, 116, 76),
+				cut = C(230, 206, 160), leaf = C(150, 196, 140), leaf2 = C(170, 210, 160), leaf3 = C(128, 176, 120),
+				bloom = { C(255, 255, 255), C(255, 236, 170) }, gold = C(214, 178, 98), goldDk = C(176, 142, 74), cloud = C(250, 250, 252),
+				water = C(250, 236, 190), rim = C(226, 220, 206) },
+		}
+	end
+	-- (the world 1 task puts the shared builders block here, then the area blocks, in the order above)
+	-- 3. build every switched area
+	for k = 0, NW do
+		if AREAS[k] then
+			assert(Plaza.build[k], ("Config.Map.PlazaAreas[%d] is on but Plaza.build[%d] is missing"):format(k, k))
+			Plaza.build[k](k)
+		end
+	end
+	local built = {} -- (not `on`: that is the wall-segment object's name in WALL DESIGN and Plaza.wallSeg)
+	for k = 0, NW do if AREAS[k] then table.insert(built, k) end end
+	map:SetAttribute("PlazaAreas", table.concat(built, ","))
+end
 
 ---------------------------------------------------------------- STUDS
 -- Classic studs on everything in Map and Plots: plain parts get stud surfaces on all six faces (Plastic), meshes a
