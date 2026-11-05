@@ -1,4 +1,4 @@
-IN PROGRESS (not yet critiqued; do not build from this yet)
+FINAL (critiqued by gameplay, plaza and build critics; revised)
 
 # World 5, Sky Peak, in the Plaza way
 
@@ -59,6 +59,13 @@ The area palette is shared's `Plaza.palette[5]` (S5.2), unchanged. The values th
 Three world-only colours, as locals of the world block (all under 0.75 saturation; the highest is 0.17):
 `TRUNK = C(204, 192, 170)` (pale bark, like today's Tree_Sky trunks), `CLOUD_DK = C(232, 234, 240)` (the shaded lower
 puffs of a cloud), `CREAM = C(247, 240, 225)` (the sign cream, for the banner star).
+
+Ruling (plaza #4, make them palette keys): kept as locals. shared.md is final and its `Plaza.palette` is written into
+the code byte for byte (S5.2), so this doc cannot add `trunk` or `cloudDk` to `Plaza.palette[5]`; shared's `bark`
+(150, 116, 76) is a dark walnut that would lose the pale Sky trunks. There is no shared cream constant to reuse: the
+hub's sign code writes `C(247, 240, 225)` inline (map.luau 195, 1169, 1230), and `CREAM` is exactly that value. If a
+later shared revision adds the keys, the three locals become `pal.trunk`, `pal.cloudDk` and that constant, with no other
+change.
 
 `Config.Themes[5]` does not change (S5.1): the mint floor (175, 240, 170), the tan soil (235, 205, 150), the mint wall
 grass and the white, gold and cream strata (250, 245, 235), (230, 195, 120), (240, 232, 215) stay. They already carry
@@ -941,6 +948,9 @@ Notes for the builder:
 - `kit` is declared after `state`, `ball`, `cyl`, `block`, `model`, `put`, `templeDoor` and `belvedere`, so every
   function in it sees them as upvalues. Nothing in the kit refers to `kit` itself (the counters live in `state`), so the
   table constructor never reads a `kit` that does not exist yet.
+- For the plan / Task 0 (shared leaves it open; this doc works either way): `Plaza.nooks` and `Plaza.wallTops` set
+  each returned Model's `Parent = sf`, and `kit.cover`'s `at` is a CFrame on the slope with the obstacle's yaw; the
+  cover parents its parts to `obstacles` and returns nothing.
 - `deco`, `lively`, `glow`, `plant`, `rayWall`, `design`, `obstacles`, `stadium`, `C`, `A`, `rad`, `Util` are the old
   top-level names that S3.4 lists as in scope in PLAZA AREAS. `plant` is the old OBSTACLES helper (map.luau 512): it
   draws nothing.
@@ -998,12 +1008,12 @@ Counted from the tables above (T = the number of Trees among the 10 Tree-or-Log 
 | obstacles | T trees x (8 + Footing 1 + Cover 2), (10 - T) fallen columns x 5, giant 7 + 1 + 2, 2 star stones x (8 + 1 + 2), 2 resting isles x (11 + 1 + 2), cloud bank 7 + 1 + 2, 3 boulders x (4 + SweepTrack 1) | **135 + 6T: 165** at T = 5 (135-195; cap 247 + 5T = 272) |
 | walls | pilasters 9-12 x 6 (at most 14 x 6 = 84, the check's limit), the fall 30, `TempleDoor` 26, `Belvedere` 25 | **135-153** (at most 165; cap 310) |
 | kept (not capped) | `Strata` and `WallGrassEdge` on area 5's 35 columns | about 250, unchanged |
-| **new in all** | dressing + obstacles + walls | **about 510** (about 470-570 over every T and spot count; S6 allows 870) |
+| **new in all** | dressing + obstacles + walls | **about 490** (about 450-540 over every T and spot count; S6 allows 870) |
 
 Today, estimated from the code (Studio was not run here): about 590 wall-design parts (pillars and zigzags about 165,
 ledges about 92, two falls about 60, eight builds about 270), about 55 plain dressing parts and about 50 Blender
 decorations, 19 Blender obstacle looks with about 32 footing slabs, about 120 cover puffs and 3 tracks: roughly 850
-plain parts plus about 75 Blender models. After: about 510 plain parts and no Blender model, so the area also drops all
+plain parts plus about 75 Blender models. After: about 490 plain parts and no Blender model, so the area also drops all
 of its meshes' stud Textures.
 
 Phone limits (S6, `plaza phone limits`): Neon 5 (limit 24), Glass 3 (40), PointLights 0 (2), ParticleEmitters 3 (4),
@@ -1135,20 +1145,27 @@ rebuild). Views from `build/cameras.luau` [5] and the `odds` view of S8.2. Each 
 | `world5-odds` | (-72, 251.9, -1208) -> (-95.6, 251.0, -1208) | the odds board readable: CELESTIAL EGG, red dash, EPIC 40%, LEGENDARY 35%, MYTHIC 22%, SECRET 3% with coloured dots, the lamp on its cap |
 | `world4-top` (retake, S8.3) | (0, 265, -1205) -> (0, 201.4, -1010) | world 4 unchanged apart from area 5's gate pillars and sign now in the near frame |
 
+The six Celestial eggs in `Map/Eggs/World5` keep their models' `Halo` and `Wings` parts until the eggs task (S4.11), so
+the `foot`, `top` and `egg` after-shots still show them: they belong to that task and are exempt from this review until
+then. Nothing the area builds has a wing or a halo.
+
 Review (S8.4) for each pair: the world reads as white stone and gold with clouds and isles; fewer pieces (in `foot` and
 `top`, at most 7 standing pieces per 100 studs: area 5 has at most 19 by construction, 8 nooks + 6 wall tops + 2 builds +
 1 fall + the gate + the odds board, over 280 studs); nothing new on the floor but the obstacles' looks with one wisp each
-and the flat pool; no creature, wing or halo; Neon only on the five small lamps; the signs are cream with walnut letters
+and the flat pool; no creature, wing or halo in anything the area builds (the eggs as above); Neon only on the five small lamps; the signs are cream with walnut letters
 and a red dash; the materials match the hub's studded stone and timber; the obstacles and eggs stand where they stood.
 
 ## 16. Why it is calmer than before
 
 Side by side with `world5-foot-before.png`, `world5-top-before.png` and `world5-wall-before.png`:
 
-- **Fewer things standing.** The before-shots show, in one 280-stud zone, about 50 voxel props (clouds, neon stars,
-  islands, a rainbow), 8 wall builds, 2 glowing falls, about 22 pillars with zigzags and about 23 floating ledges: over
-  100 pieces, about 37 per 100 studs of path. After: 8 nooks, 6 wall tops, 2 builds, 1 fall, the gate and the odds
-  board: 18-19 pieces, under 7 per 100 studs, each hand-built and each with room round it.
+- **Fewer things standing.** Counted the same way before and after (wall features included): the before-shots show,
+  in one 280-stud zone, about 50 voxel props (clouds, neon stars, islands, a rainbow), 8 wall builds, 2 glowing falls,
+  about 22 pillars with zigzags and about 23 floating ledges: over 100 pieces, about 37 per 100 studs of path. After:
+  8 nooks, 6 wall tops, 2 builds, 1 fall, the gate and the odds board (19) plus 9-12 pilasters: 28-31 pieces, 10-11 per
+  100 studs, each hand-built and each with room round it. S8.4's rule-2 count, which leaves wall features out in every
+  area, is 19 (6.8 per 100). The pilasters were thinned to match the other worlds (10-12 feature spots per area, S4.9): 5-7
+  on the two canyon walls, one about every 96 studs on each, and 4-5 across the summit wall.
 - **No glare.** Before, about 55 Neon parts glow at once: two 16-Neon light falls, four Neon halos, four temple seams,
   the neon-yellow stars along both edges, plus two 230-tall sky beams. After: five small lamps (the largest 1.6 studs)
   and no beams. The fall is pale-gold glass, not a light slab.
@@ -1161,6 +1178,36 @@ Side by side with `world5-foot-before.png`, `world5-top-before.png` and `world5-
 - **Gentle motion.** Before: spinning stars, bobbing clouds and islands, swaying trees, sparkles at rate 14. After:
   three isles breathing up and down 0.6 studs, slow sways on plants and trees, one swinging sign and two banners,
   sparkles at rate 6.
-- **No creature.** The golden wings and their halos are gone; the summit keeps its temple, its clouds, its isles and its
-  stars, built from plain parts like the hub and the plots.
+- **No creature.** The golden wings and their halos are gone, and no ring-and-disc stands in their place; the summit
+  keeps its temple, its clouds, its isles and its stars, built from plain parts like the hub and the plots. (The eggs'
+  own `Halo` and `Wings` parts go in the eggs task, S4.11; until then they are the one place a halo still shows.)
 - **Same game.** Every collider, egg, gate, path strip and cliff is where it was; the fingerprint proves it (S2.5).
+
+## Revision log
+
+- gameplay #1 (important): `Deco_Island` look now fills its box: a square upper rock course 0.9X x 0.25Y x 0.9Z over the
+  drum (rock and grass to 0.59Y + 0.8), a wide low crown whose top is the box's top less 1 (11 parts, was 10);
+  `Deco_Cloud` end puffs raised to 0.45D; `sky landmark looks` wants 4 `IsleRock`; budget updated (obstacles 135 + 6T).
+- gameplay #2 (important): Belvedere `up = 41` (both build tables, 9.2, the `wall` shot); the BuildRock slab's bottom is
+  then at least 31.6 over the slope wherever the frame lands; the "move z by 12" fix removed; wall view re-checked.
+- gameplay #3 (minor): section 8 now asks for the six egg positions to be recorded before building and says what to do
+  if both fall spots fail; the proposed third spot (right wall z -1300) ruled out (about 4 from row 37's star stone box).
+- gameplay #4 (minor): note in 6.2 that the crown reaches about 3.8s past a 1.5s collider, as allowed; do not enlarge it.
+- plaza #1 (important): `SunRing` and `SunDisc` dropped; `BalconyDoor` (3.6 x 6 x 0.3, `goldDk`) and `DoorLintel`
+  (4.6 x 0.5 x 0.5, `stone`) added, still 24 parts; wording in sections 0, 1.1, 9.2 and 16 updated. No ring-and-disc
+  remains (the temple door's 2-stud `PedimentDisc` is a lone disc, no ring).
+- plaza #2 (important): side pilasters thinned in `kit.feature` (a canyon-wall spot under 56 studs from the last built
+  one is skipped, `state.pil`): 9-12 in all, 4-5 on the summit wall; `sky pilasters` now 8-14 with at least 3 on the
+  summit wall; wall budget 135-153, total about 490; section 16 restated with the pilasters counted (28-31 pieces,
+  10-11 per 100 studs; rule-2 count 19).
+- plaza #3 (minor): section 15 says the eggs' `Halo` and `Wings` belong to the eggs task and are exempt until then;
+  section 16 reworded.
+- plaza #4 (minor): ruled, locals kept (shared's palette is final byte for byte; no shared cream constant exists).
+- plaza #5 (minor, optional): pairing under a lintel ruled not cheap; the thinning gives each side pilaster room instead.
+- build #1 (minor): jut guard added after `on.rock` (canyon walls only, |x| < 90.5 skipped, so parts keep |x| >= 89;
+  the critic's 89.5 would allow 88); draws unchanged.
+- build #2 (minor): note for the plan / Task 0 added to section 11 (who parents nook and wall-top Models; `kit.cover`'s
+  `at` is a CFrame).
+- build #3 (minor): `sky wall tops` now asks isles + follies == the `WallTop` count with at least 2 of each.
+- build #4 (minor): 6.2 says the canopy is the 4 `Crown` balls; the 3 `Blossom`s are details outside the 3-5 count.
+- build #5 (minor): first line set to FINAL.
