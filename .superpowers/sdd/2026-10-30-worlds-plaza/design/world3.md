@@ -2,7 +2,7 @@ IN PROGRESS (not yet critiqued; do not build from this yet)
 
 # World 3, Frozen Cliffs, in the Plaza way
 
-Status: being written section by section (2026-11-05). Builds on `design/shared.md` (FINAL); every rule there holds
+Status: all sections written (2026-11-05); awaiting the critics. Builds on `design/shared.md` (FINAL); every rule there holds
 here, and this doc only adds what world 3 decides. Line numbers are today's `build/map.luau` (2,407 lines) and
 `build/mapcheck.luau` (1,213 lines).
 
@@ -359,8 +359,9 @@ Colours: `Trunk` `pal.bark` (110, 88, 70); tiers `pal.leaf3` (60, 96, 84), `pal.
 `Plaza.nooks` (shared 4.5) picks 8 spots, 4 a side, at z = -630 - 35 (i + 0.5) + rd(-6, 6), right side for even i,
 moves a spot 12 studs toward the zone's middle when it is near a gate (20), the hatch band, an egg (4), the pool,
 a build or the odds board, and calls `kit.nook(at, side, rd, rl)` with the ground point at |x| 99. In zone 3 the
-first right spot (-647.5 +- 6) moves off the gate band and then off the ice cave (section 9.4), and the last left
-spot (-892.5 +- 6) moves off the level-4 gate; the others stay.
+first right spot (-647.5 +- 6) lies between the gate band and the ice cave (z -668, kept 14 clear): by its jitter it
+stays at -650..-653.5, or moves past the cave to -682..-686, or is dropped; the last left spot (-892.5 +- 6) may move
+12 off the level-4 gate band; the others stay. (`plaza nooks and wall tops` allows 4-8 nooks.)
 
 Two kinds alternate, by a counter in the kit, so each wall reads fir, crystal, fir, crystal from the gate up when no
 spot is dropped: calls 1 and 2 (the first right and first left spot) are fir nooks, 3 and 4 crystal nooks, 5 and 6
@@ -1061,24 +1062,294 @@ Walls in all: about 45 feature parts + 30 cascade + 48 builds = about 123 (cap 2
 
 ## 10. Particles, sky clouds, fallers, motion, glow and sound
 
-(pending)
+### 10.1 Snowfall (the one particle box)
+`Plaza.sky` calls `Plaza.particles(sf, 3, kit.rate)` with `kit.rate = 36` (today 70; shared default 40, allowed 20-60).
+It is the old `Particles` box, unchanged but for the rate: 184 x 1 x 266.35 (the zone's slope length less 20),
+invisible, at `Util.TrackFrame(0, -770) * CFrame.new(0, 45, 0)`, one Box/Volume `ParticleEmitter` with the `Snow`
+settings (lifetime 7-10 s, speed 5-8 downward, size 0.4 to 0.16, colours (255, 255, 255) to (220, 240, 255), light
+emission 0.3). Snowfall is the world's signature motion, so it keeps most of its strength: about 300 flakes in the
+air instead of about 600. Detail.client still cuts it to 0.35x (about 13 a second) on low detail.
+
+### 10.2 Sky clouds and fallers
+- Two `SkyCloud`s (was 3), by `Plaza.sky` on rd: at z = -700 + rd(-15, 15) and z = -840 + rd(-15, 15), x = rd(-70, 70),
+  y = TrackY(z) + rd(100, 125); 4-6 white puffs each (9-16 across), `Drift` 15-30 studs over 120 s, Reach 1500.
+- Fallers: none. `Config.Themes[3].Fall` does not exist and palette 3 has no `fall`; the snow particles are this
+  world's falling things. (`plaza falling` wants `life[3].Fall == nil`; world 2's fallers stop at z -625 and world 4's
+  start at -915, so none cross into area 3.)
+
+### 10.3 Every motion in area 3 (Life tags; every period gets x0.85-1.15 from `rl`)
+
+| What | Tag, Motion | Amp | Period | Pivot | Count |
+|---|---|---|---|---|---|
+| `SignHang` (the LEVEL board) | Lively, Swing | rad(1) | 6 s | (0, 193.94, -630.5) | 1 (the area's one swing) |
+| `GateBanner`s of gate 3 | Lively, Swing | 0.12 | 4.5 s | at the bar, z -628.15 (in area 2, skipped by name in the tally) | 2 |
+| Wall-top firs | Lively, Sway | 0.03 (tall), 0.04 (dwarf) | 7 s, 6 s | each fir's foot | 12 |
+| Nook firs | Lively, Sway | 0.04 | 6.5 s | its foot after planting | 4 |
+| Nook junipers (`Shrub`) | Lively, Sway | 0.05 | 5.5 s | its foot after planting | 4 |
+| Tree looks | Lively, Sway | 0.02 | 6 s | the planted foot | one per Tree collider (0-7) |
+| The niche's dwarf fir | Lively, Sway | 0.04 | 6 s | its foot on the sill | 1 |
+| `SkyCloud`s | Lively, Drift | 15-30 | 120 s | (their own) | 2 |
+| Eggs (old LIFE, untouched) | Lively, Hover | 0.5 | 2.8 s | (their own) | 6 |
+| Fall streaks, pool ripples | `FallStreak` (6), `PoolRipple` (2): Falls.client | - | 3 studs/s; 6 s | - | 8 |
+
+(Gate 4's banners at z -908.15 also pivot in area 3; they are world 4's and skipped by name.) Mapcheck's "lively
+area" for area 3: 21-28 Sway (at least 8), 6 Hover, exactly 1 Swing; "clouds drift": 2. No Bob, no Spin, no Turn: the
+old spinning ice crystals and swaying snowmen go. `Lively` instances in the area's roots: 26-33 (limit 60). Nothing
+in an IceBlock's look moves on its own (it rides the slider).
+
+### 10.4 Every glow in area 3 (all `glow(p, 5, 0.3, rl)`: a slow breath, period 4-6 s, dimming 0.3)
+`GateLantern` x2 (gate 3, z -630), the odds board's `LampGlass` (z -648), the ice cave's `CaveLamp` (z -668): 4 glows
+(`plaza glows` wants 2-12). All are small warm Neon lamps (longest side 1.6, 0.9 and 1.0). Gate 4's lanterns at
+z -910 count in area 4.
+
+### 10.5 Sound and light
+- No sound in area 3, as today: a Frozen fall has no loop (only Water and Lava falls do) and there is no fire. Kept:
+  the area's music "Ice Palace" (`Config.Themes[3].Music`) and its ambience (`.Ambience`), which Music.client plays
+  as you walk in; neither is touched.
+- No PointLight. One ParticleEmitter (the snow box; the Frozen fall has none). Neon parts: 12 (the fall's 6 streaks
+  and 2 ripples, 2 gate lanterns, the odds lamp, the cave lamp), limit 24.
 
 ## 11. What is removed (by name)
 
-(pending)
+All of it by the shared strip (shared 1.2, 2.4) when `Config.Map.PlazaAreas[3] = true`; none of it is a gameplay part.
+
+From `Map/Stadium/World3` (every child):
+- The old LEVEL sign: `SignBeam` (230 long), Model `SignBoard` with `Banner` (90 x 16, pale blue, snowflake icon,
+  Michroma letters), 4 `SignTrim`, 2 `SignHanger`; 59 `SignDecor` (29 icicles of 2 parts and the snow strip).
+- The old `OddsSign` (pale blue, rarity-coloured letters).
+- The old `Particles` box (Snow, rate 70).
+- About 50 Blender decorations (`Decor` attribute): `Deco_SnowPile`, `Deco_IceCrystal` and **`Deco_Snowman`** along
+  both edges and on the wall tops (`OnWall`), and the big `Deco_Igloo` on the wall top.
+- The three old `SkyCloud`s (LIFE built them into World3).
+
+From `Map/Track/Obstacles` in zone 3:
+- Every Blender look: `Rock` (with its snow `Cap`), `Rock_Meatball`, `Rock_CoffeeCup`, the 2-4 pebble `Rock`s at each
+  rock, `Log`, `Log_Baguette`, `Tree_Ice`, `Giant_Iceberg`, and the landmark props **`Deco_Snowman` x2** (33-47 tall),
+  `Deco_IceCrystal`, `Deco_Igloo` (the strip destroys them; their colliders stay, sized from them as today).
+- Every old `Footing` (2 per standing obstacle), every old `Cover` (5-12 snow-drift balls per standing obstacle, 6
+  along each log), both old `SweepTrack`s (rebuilt as ice), and the welded `IceBlockSnow` cap of each ice block.
+
+From `Map/WallDesign` in area 3 (everything but `Strata`):
+- About 28 `Crystals` features: about 110 Glass `WallCrystal` prisms and 28 `WallFrost` patches.
+- About 15 ledges: `WallLedge`, `WallLedgeTop`, 1-3 `WallLedgeTuft` each.
+- Both old `Cascade` Models (the left one does not come back; the right one is rebuilt at z -808).
+- All eight `WallBuild`s: four `IceCave`s (`CaveMouth`, the Neon `CaveGlow` 6.3 x 6.9, `CaveIce`, `Icicle`, `Drift`,
+  `SnowCap`, 2 `BuildRock`) and four **`FrozenBrainrot`**s (Glass `IceBlock`, `SnowCap`, `Icicle`s, 2 `BuildRock` and
+  a cloned brainrot character from `RS.Brainrots`: a creature).
+
+Creatures gone from area 3: every snowman (about 16 on the edges and wall tops, and the two landmarks) and the four
+frozen brainrots. The fingerprint does not change: all of the above is looks.
 
 ## 12. The BasePart budget (counted)
 
-(pending)
+Counted piece by piece from sections 3-9 (BaseParts only; shared 6's groups).
+
+| Group | Pieces | Parts at most | Expected |
+|---|---|---|---|
+| dressing | `LevelSign` 14, `OddsBoard` 8, `GatePillars` 20, 8 nooks (4 x 11 + 4 x 9 = 80), 6 wall tops (6 x 12 = 72), `Particles` 1, 2 sky clouds (8-12) | 207 | 205 |
+| obstacles | 7 singles: Rock 8 / Tree 11 / Log 5 each (35-77); 4 landmarks: 2 towers x 13 + crystals 12 + igloo 13 = 51; giant 12; 2 ice blocks x 6 = 12 | 152 | 128 |
+| walls | features: 9-12 spots x 4-5 (about 45, at most 60); the fall 30; `IceCave` 24; `CrystalNiche` 24 | 138 | 123 |
+| **new parts in all** | | **497** | **456** |
+| kept (not capped) | `Strata` (about 74), `WallGrassEdge` (96) | - | about 170 |
+| with the kept parts | | - | about 626 |
+
+Caps (shared 6): dressing 207 <= 260; obstacles <= the sum of the per-kind caps for zone 3's colliders (222 if all
+seven singles are rocks or trees; 212 for, say, 3 rocks, 2 logs, 2 trees), the most this design can make being 152;
+walls 138 <= 240. Per piece: nook 11 and 9 (<= 12), wall top 12 (<= 12), feature 5 and 4 (<= 10), looks 3-8 (<= 10;
+landmarks <= 14), Cover piece 2 (<= 2), builds 24 and 24 (20-40), LEVEL sign 11 + 3 extras, gate 18 + 2 extras, odds
+board 7 + 1 extra.
+
+Today's zone 3 for comparison (the recon's counting method): sign 67, odds 1, particles 1, clouds about 15, about 50
+Blender decorations of several MeshParts each (about 250), obstacle props, pebbles, 2 footings and 5-12 drifts per
+standing obstacle and 6 per log (about 300), wall features about 140, ledges about 60, two falls 60, eight builds
+about 270 with the brainrot clones: **about 1,160 look parts, now about 456** (with the kept 170 in both).
+
+Phone limits for area 3 (`plaza phone limits`, `plaza small lights`): Neon 12 (<= 24), every Neon part outside the
+fall at most 1.6 on its longest side (<= 2.5); Glass 33 (<= 40): the fall 8, the ice tracks 2, the giant's shards 3,
+the crystal landmark 5, the crystal nooks 4 x 2 = 8, the cave's lintel 2, the niche's crystals 5 (the IceBlock
+colliders are gameplay and not counted); PointLights 0 (<= 2); ParticleEmitters 1 (<= 4); `Lively` 26-33 (<= 60);
+glows 4 (2-12); no MeshPart, Texture, Decal or Sound. Stud textures: area 3 adds none and its Blender props go, so
+the `Studs` texture count falls by every MeshPart of about 70 props (the stud budget gets easier).
 
 ## 13. The new mapcheck lines
 
-(pending)
+### 13.1 Where they go
+In the Plaza block of `build/mapcheck.luau` (shared 7.3), after its helpers and before the `for k = 0, NW` loop:
+`PLAZA_BUILDS[3]`, `PLAZA_FALLS[3]` and `WORLD[3]`. They use the block's `areaOf` and mapcheck's top-level `check`,
+`CS`, `Util`, `M`, `map`, `design` (line 882) and `obstacleFolder` (line 1079). With `PlazaAreas[3]` false none of it
+runs (the loop skips area 3) and mapcheck returns exactly what it does today.
+
+### 13.2 The shared checks that bind world 3 (they need nothing new)
+Every 7.3 check runs for area 3 once switched: `plaza decor flags`, `plaza roll zone clear`, `plaza cover`,
+`plaza look`, `plaza slider look welded` (the two ice-block looks), `plaza look covers its collider` (rocks, logs, the
+giant, the four landmarks), `plaza look planted` (trees, the giant, the landmarks), `plaza level sign` ("LEVEL 3",
+"150"), `plaza odds board` ("ICE EGG", 4 percents), `plaza gate pillars` (gate 3), `plaza cascade` (style `Frozen`,
+the pool's distances), `plaza wall builds` (one each side, 20-40 parts, styles below), `plaza nooks and wall tops`,
+`plaza falling` (none in area 3), `plaza glows` (4), `plaza palette`, `plaza small lights`, `no creatures`,
+`plaza budget`, `plaza phone limits`. And every old check of shared 7.1 that still binds (landmarks, giant size,
+rows, sliding ice in the snow area, the cascade's shape, strata, wall build on its rock, hugs the cliffs, materials).
+
+### 13.3 World 3's own lines (exact code)
+
+```lua
+	PLAZA_BUILDS[3] = { "IceCave", "CrystalNiche" } -- (the ground build, the face build: design/world3.md 9.4)
+	PLAZA_FALLS[3] = "Frozen"
+	WORLD[3] = function(k, roots) -- world 3, Frozen Cliffs (design/world3.md section 13)
+		local ICE, ICE_DK = Color3.fromRGB(200, 226, 240), Color3.fromRGB(160, 196, 220)
+		local sf = map.Stadium:FindFirstChild("World" .. k)
+		local function corners(p, f) -- calls f(corner) for the 8 corners of a part's box
+			local s = p.Size / 2
+			for i = 0, 7 do f(p.CFrame * Vector3.new((i % 2 * 2 - 1) * s.X, (i // 2 % 2 * 2 - 1) * s.Y, (i // 4 * 2 - 1) * s.Z)) end
+		end
+		local function bottom(p) local y = math.huge; corners(p, function(c) y = math.min(y, c.Y) end); return y end
+		local function over(p) local h = math.huge; corners(p, function(c) h = math.min(h, c.Y - Util.TrackY(c.Z)) end); return h end
+		local LOOK = { Deco_Snowman = { "Spire", 3 }, Deco_IceCrystal = { "Crystal", 5 }, Deco_Igloo = { "IglooCourse", 5 } }
+		for _, o in ipairs(CS:GetTagged("Obstacle")) do
+			if areaOf(o) ~= k then continue end
+			local kind, look = o:GetAttribute("Kind"), o:FindFirstChild("Look")
+			if kind == "IceBlock" then
+				local cap = look and look:FindFirstChild("IceSnow")
+				check("w3 ice block", o.Material == Enum.Material.Glass and o.Transparency <= 0.3 and o.Color == ICE_DK and cap ~= nil
+					and o.CFrame:PointToObjectSpace(cap.Position).Y > o.Size.Y / 2, o:GetFullName())
+			elseif kind == "Landmark" then
+				local want, n, balls = LOOK[o:GetAttribute("Look")], 0, 0
+				for _, p in ipairs(look and look:GetDescendants() or {}) do
+					if p:IsA("BasePart") then
+						if want and p.Name == want[1] then n += 1 end
+						if p:IsA("Part") and p.Shape == Enum.PartType.Ball then balls += 1 end
+					end
+				end
+				check("w3 landmark look", want ~= nil and n == want[2] and balls == 0, ("%s (%s): %d %s, %d balls"):format(o:GetFullName(),
+					tostring(o:GetAttribute("Look")), n, want and want[1] or "?", balls))
+			elseif kind == "Tree" then
+				for _, p in ipairs(look and look:GetDescendants() or {}) do
+					if p:IsA("BasePart") and p.Name ~= "Trunk" then
+						check("w3 tree crown high", bottom(p) - Util.TrackY(o.Position.Z) >= o.Size.X / 2, p:GetFullName())
+					end
+				end
+			end
+		end
+		for _, d in ipairs(obstacleFolder:GetChildren()) do
+			if d.Name == "SweepTrack" and areaOf(d) == k then
+				check("w3 ice track", d.Material == Enum.Material.Glass and d.Color == ICE and math.abs(d.Size.Z - 14) < 0.01, d:GetFullName())
+			end
+		end
+		local PROP = { "^Deco_", "^Tree_", "^Giant_", "^Rock", "^Log", "^Boulder" } -- (Blender prop Models; colliders are Parts)
+		for _, root in ipairs({ sf, obstacleFolder, design }) do
+			for _, x in ipairs(root and root:GetDescendants() or {}) do
+				local n, bad = x.Name, false
+				if x:IsA("Model") then for _, pat in ipairs(PROP) do bad = bad or n:match(pat) ~= nil end end
+				if x:IsA("BasePart") then bad = n:match("^Hat_") ~= nil or n:match("^Scarf_") ~= nil or n == "Coal" or n == "Carrot" end
+				if bad then check("w3 snowmen gone", root ~= sf and Util.WorldAt(x:GetPivot().Position) ~= k, x:GetFullName()) end
+			end
+		end
+		for _, x in ipairs(CS:GetTagged("Lively")) do
+			local at, mo = x:GetAttribute("Pivot") or (x:IsA("Model") and x:GetPivot() or x.CFrame), x:GetAttribute("Motion")
+			if Util.WorldAt(at.Position) == k then
+				check("w3 calm motion", mo == "Sway" or mo == "Swing" or mo == "Drift" or mo == "Hover", x:GetFullName() .. " " .. tostring(mo))
+			end
+		end
+		local sign, gp, ob = sf and sf:FindFirstChild("LevelSign"), sf and sf:FindFirstChild("GatePillars"), sf and sf:FindFirstChild("OddsBoard")
+		local caps = 0
+		for _, p in ipairs(gp and gp:GetChildren() or {}) do if p.Name == "CapSnow" then caps += 1 end end
+		check("w3 snow on the signs", sign ~= nil and sign:FindFirstChild("BeamSnow") ~= nil and caps == 2 and ob ~= nil and ob:FindFirstChild("OddsSnow") ~= nil,
+			("World%d: BeamSnow %s, %d CapSnow, OddsSnow %s"):format(k, tostring(sign and sign:FindFirstChild("BeamSnow") ~= nil), caps,
+			tostring(ob and ob:FindFirstChild("OddsSnow") ~= nil)))
+		local box = sf and sf:FindFirstChild("Particles")
+		local pe = box and box:FindFirstChildOfClass("ParticleEmitter")
+		check("w3 snowfall", pe ~= nil and pe.Rate == 36, tostring(pe and pe.Rate))
+		for _, m in ipairs(design and design:GetChildren() or {}) do
+			if m:IsA("Model") and m.Name == "WallBuild" and areaOf(m) == k then
+				local neon, lowest, style, lamp = 0, math.huge, m:GetAttribute("Style"), m:FindFirstChild("CaveLamp")
+				for _, p in ipairs(m:GetDescendants()) do
+					if p:IsA("BasePart") then
+						if p.Material == Enum.Material.Neon then neon += 1 end
+						lowest = math.min(lowest, over(p))
+					end
+				end
+				if style == "IceCave" then
+					check("w3 cave lamp", neon == 1 and lamp ~= nil and lamp.Material == Enum.Material.Neon and CS:HasTag(lamp, "Glow"), m:GetFullName())
+				else
+					check("w3 niche high", style == "CrystalNiche" and neon == 0 and lowest >= 30.7,
+						("%s: %s, lowest corner %.1f over the slope"):format(m:GetFullName(), tostring(style), lowest))
+				end
+			end
+		end
+		for _, x in ipairs(sf and sf:GetChildren() or {}) do
+			if x.Name == "Nook" or x.Name == "WallTop" then
+				local live = 0
+				for _, c in ipairs(x:GetChildren()) do if c:IsA("Model") and CS:HasTag(c, "Lively") then live += 1 end end
+				check("w3 plants sway", live >= (x.Name == "WallTop" and 2 or 1), x:GetFullName() .. ": " .. live)
+			end
+		end
+	end
+```
+
+### 13.4 What each line asserts
+| Check | Asserts |
+|---|---|
+| `w3 ice block` | each IceBlock collider in area 3 is still visible Glass (Transparency <= 0.3) in `pal.iceDk`, and its `Look` has an `IceSnow` cap whose centre is above the block's top (the ice reads as a hazard; the cap rides on it) |
+| `w3 landmark look` | each landmark's `Look` is the piece for its `Look` attribute: 3 `Spire` columns (`Deco_Snowman`), 5 `Crystal`s (`Deco_IceCrystal`), 5 `IglooCourse`s (`Deco_Igloo`), and no Ball in any of them (never stacked balls) |
+| `w3 tree crown high` | in every Tree look, no part but the `Trunk` comes lower than half the trunk's height over the ground (the crown starts at 6 s, planted 5.5 s; the check allows 5 s) |
+| `w3 ice track` | every `SweepTrack` in area 3 is Glass `pal.ice`, 14 deep |
+| `w3 snowmen gone` | no Model named `Deco_*`, `Tree_*`, `Giant_*`, `Rock*`, `Log*`, `Boulder*` and no snowman part (`Hat_*`, `Scarf_*`, `Coal`, `Carrot`) is left in `Stadium/World3`, or in `Track/Obstacles` or `WallDesign` within area 3 |
+| `w3 calm motion` | every `Lively` thing pivoting in area 3 Sways, Swings, Drifts or Hovers (no Spin, Bob or Turn, no Fall) |
+| `w3 snow on the signs` | `LevelSign` has its `BeamSnow`, `GatePillars` its 2 `CapSnow`, `OddsBoard` its `OddsSnow` |
+| `w3 snowfall` | `World3.Particles` carries one emitter at Rate 36 |
+| `w3 cave lamp` | the `IceCave` build has exactly one Neon part, its `CaveLamp`, tagged `Glow` (the old cyan glow slab is gone) |
+| `w3 niche high` | the other build is the `CrystalNiche`, has no Neon, and its lowest corner is at least 30.7 over the slope under it (30 square to the slope: outside the roll zone wherever the rock juts) |
+| `w3 plants sway` | every `Nook` holds a swaying plant (fir or juniper) and every `WallTop` two swaying firs |
+
+Run mapcheck twice in the task (shared 9.2): with `PlazaAreas[3]` false (exactly `PASS`; the old world 3 checks still
+pass) and true (`plaza 3: dressing ..., obstacles ... (cap ...), walls ..., kept ..., new ...` above `PASS`;
+expected about dressing 205, obstacles 128, walls 123, kept 170, new 456).
 
 ## 14. The screenshots that prove it
 
-(pending)
+Shot as shared 8: `build/cameras.luau` views, FieldOfView 70, `CFrame.lookAt(eye, target)`, Scriptable then back to
+Fixed, Studio's window 2260 x 768 and visible, edit mode right after a full rebuild with `PlazaAreas[3] = true`
+(Life at rest). Saved in `.superpowers/sdd/2026-10-30-worlds-plaza/shots/`, each next to its `-before` pair. Snow
+particles move between shots; read the pairs side by side.
+
+| Shot | Eye -> target | Must show (beyond shared 8.4's seven rules) |
+|---|---|---|
+| `world3-foot.png` | (-25, 136.6, -642) -> (-10, 164.3, -790) | from just past the gate up the zone (the ice cave at z -668 is 72 degrees off the view's axis, just outside its right edge at 64; `sign`, `top` and `above` show it): nooks at both cliff feet (fir, crystal, fir, crystal); the rock tower at (0, -671) where the big snowman stood, right of centre; the frozen fall on the right wall at z -808 with its flat pool; the crystal niche high on the left wall; fir pairs on both wall tops; snowfall. No snowman anywhere; nothing standing at the path's edges inside |x| 95. |
+| `world3-top.png` | (0, 205, -925) -> (0, 141.4, -730) | the whole zone from its top end: both ice tracks across the path with their blocks, the obstacles with their snow, the fall and pool on the right, the niche on the left (near), the LEVEL 3 board far away over the gate; at most 7 standing pieces per 100 studs (19 in the zone by construction: 8 nooks, 6 wall tops, 2 builds, 1 fall, 1 gate, 1 odds board) |
+| `world3-above.png` | (0, 350, -490) -> (0, 150, -790) | from above zone 2: the zone reads white with blue-grey cliffs; wall tops carry six fir pairs, not 22 props; one fall instead of two; no floating ledges; the walls' frost is sparse |
+| `world3-sign.png` | (0, 166.9, -575.5) -> (0, 170.9, -630.5) | the cream board "LEVEL 3 / FROZEN CLIFFS / 150 SPEED" with the red dash, readable; the timber beam with its line of snow resting on two snowy pads on the wall tops; below, the two stone pillars with lanterns, snow on their capitals, and pale-blue banners with a cream snowflake; beyond the right pillar, low on the right wall, the ice cave with its one small lamp (no cyan glow) |
+| `world3-wall.png` | (20, 168.6, -740) -> (110, 191.4, -800) | the right wall near z -800: the frozen fall (Glass sheet, white glints, flat pool with a low rim), a few icicle shelves and frost crystals high on the rock, the strata bands, the fir pair on the wall top beside the fall's spout; the ice-crystal landmark on the path in front (z -767) |
+| `world3-egg.png` | (-4, 161.2, -800.1) -> (2, 158.2, -808.1) | the Large ice egg on the snow exactly where it stood; behind it the right wall with the fall's pool, and the ice track of row -831 |
+| `world3-odds.png` | (-72, 131.9, -648) -> (-95.6, 131.0, -648) | the timber odds board on the left wall: "ICE EGG", the red dash, UNCOMMON 35%, RARE 35%, EPIC 22%, LEGENDARY 8% with rarity dots; the lamp on its cap standing in a line of snow |
+| `world2-top.png` (retake) | (0, 145, -645) -> (0, 81.4, -450) | its eye stands in area 3; world 2 must look the same as its own last after-shot (or its before-shot, if world 2 is still legacy) |
+
+The fingerprint (all 9 lines equal to the baseline) proves that obstacles, eggs, gates, cliffs and the path did not
+move; `foot`, `top` and `egg` show it to the eye.
 
 ## 15. Why it is calmer than before
 
-(pending)
+Read against `world3-*-before.png` and the recon shot `world3-before.png`:
+- **Nothing stands at the path's edges.** The before-shots show snowmen, ice crystals and snow piles all along both
+  edges (about 27 Blender pieces at |x| 86-89, inside the roll zone) and up on the wall tops (about 22, with the
+  big igloo). Now: 8 low nooks at the cliff feet (all at |x| >= 95.3) and 6 fir pairs on the skyline. 19 standing
+  pieces in the zone, 6.8 per 100 studs of path; about 70 before.
+- **No creatures.** About 16 decorative snowmen, two 33-47-stud snowman landmarks and four brainrots frozen in ice
+  are gone. The snowman boxes hold a rock tower; the frozen brainrot's place holds a crystal niche.
+- **Quiet walls.** The before-shots' walls carry crystals every 20 studs (about 110 Glass prisms), 15 floating snow
+  ledges, two falls and eight builds. Now: about 10 small frost pieces, no ledges, one fall, two builds. The strata
+  and the wall grass stay, so the cliffs read as the same cliffs.
+- **No loud light.** The four ice caves' 6.3 x 6.9 cyan Neon glows are gone: area 3 has 4 small warm lamps and the
+  fall's white glints. Neon in area 3: 12 small parts.
+- **A Plaza sign.** The pale-blue banner with blue Michroma letters, a snowflake icon and 58 icicles becomes the
+  hub's cream board with walnut letters and a red dash, on timber, with one line of snow.
+- **Muted colour.** Ice in (200, 226, 240) and (160, 196, 220) instead of (165, 220, 255) and (185, 235, 255); greens
+  (60-90, 96-126, 84-110); blue-greys for stone; warm timber. Every non-Neon part has saturation <= 0.42 (the pool)
+  and most <= 0.25.
+- **Less on the ground.** 2 low drifts at each standing obstacle (5-12 before, 6 along each log before, none now),
+  no pebbles, one footing slab; the sliding ice keeps its snow cap.
+- **Gentler sky.** Snow at 36 a second (70), two clouds (three), nothing spinning: only sways, the sign's swing and
+  the banners.
+- **Lighter.** About 456 new look parts (with the kept 170, about 626) instead of about 1,160 plus the same 170; no
+  MeshParts, so no stud Textures at all in the area's looks.
+
+What stays is the world: a white snowfield between blue-grey cliffs with pale bands, falling snow, a frozen fall,
+sliding blocks of ice, ice crystals, an igloo, an ice cave, snowy firs.

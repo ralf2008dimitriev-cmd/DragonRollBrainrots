@@ -12,7 +12,7 @@ The Mac builds world 2 from shared.md plus this doc, in the order of shared 9.2.
 leaves to a world:
 
 - the world 2 block in PLAZA AREAS (shared 3.4, 4.1): its palette additions, its `kit` and `Plaza.build[2]`, written out
-  in full as code in section 11 (one `do ... end` block, 21 locals of its own, under the 40 of shared 3.4);
+  in full as code in section 11 (one `do ... end` block, 24 locals of its own, under the 40 of shared 3.4);
 - in `build/mapcheck.luau`, inside the Plaza check block of shared 7.3: `PLAZA_BUILDS[2]`, `PLAZA_FALLS[2]` and
   `WORLD[2]` (section 14, exact code);
 - the screenshots that prove it (section 15).
@@ -76,7 +76,7 @@ Every standing piece of the world, from the gate up. "Side" -1 is the left wall,
 | -402.5, -472.5, -542.5, -612.5 (each +-6) | `Nook` spots 1, 3, 5, 7 | left, ground point x -99 | <= 9 |
 | -437.5 (the spot search moves it up to 12) | `WallBuild` MineEntrance (section 9.5) | left, on the ground | 0 .. 12 over the slope |
 | picked at build time, -450 .. -500 (right) | the `Cascade` (section 9.4) | right (left only as a fallback) | wall top to pool |
-| -542.5 (+-12) | `WallBuild` LogCabin (section 9.6) | right, up the face | 41 .. 52 over the slope |
+| -542.5 (+-12) | `WallBuild` LogCabin (section 9.6) | right, up the face | 32 .. 52 over the slope (deck at 41) |
 | every 48 +- 15% | `Root` features (section 9.3) | both walls | 42 .. 70 over the slope |
 
 Why these spots. Same-side nooks are 70 studs apart (they alternate sides every 35), so each build sits midway between
@@ -85,7 +85,7 @@ from the build's centre, more than the W/2 + 4 (12 and 14) that would push it aw
 the zone's downhill half and the face build in its uphill half, on opposite walls (shared 4.9); the ground build keeps
 69.5 studs from the odds board (needs W/2 + 9 = 17) and 87.5 from the gate (needs W/2 + 6 = 14). The cascade shares the
 right wall with the face build: every cascade spot on the right list is at least 30.5 studs from the face build's
-nearest spot (-530.5; `avoid` needs W/2 + 14 = 24) and at least 35.5 from anything on the left. The right wall then
+nearest spot (-530.5; `avoid` needs W/2 + 14 = 24); the mine stands on the other wall. The right wall then
 carries the fall and the cabin, the left wall the odds board and the mine: two pieces on each wall, and the `wall` view
 (it looks at the right wall from z -460) shows the fall, the cabin and the roots.
 
@@ -293,12 +293,14 @@ an upright disc made with `Plaza.disc(deco, props, r, h, x, top, z)` (world-alig
 | `Tier` | 2.0g | 2.4g | p.Y + 9.7g | p.X, p.Z | `pal.leaf2` |
 | `Tier` | 1.25g | 2.2g | p.Y + 11.6g | p.X, p.Z | `pal.leaf` |
 | `Tip` | 0.5g | 1.8g | p.Y + 13.2g | p.X, p.Z | `pal.leaf2` |
-| `Trunk` | 0.45q | 2.2q | p.Y + 2.0q | p.X + side x 3, p.Z - 4.5 | `pal.bark` |
-| `Tier` | 2.4q | 1.9q | p.Y + 3.7q | p.X + side x 3, p.Z - 4.5 | `pal.leaf3` |
-| `Tier` | 1.7q | 1.8q | p.Y + 5.2q | p.X + side x 3, p.Z - 4.5 | `pal.leaf` |
-| `Tier` | 1.0q | 1.7q | p.Y + 6.6q | p.X + side x 3, p.Z - 4.5 | `pal.leaf2` |
+| `Trunk` | 0.45q | 2.2q | y2 + 2.0q | p.X + side x 3.5, p.Z - 3 | `pal.bark` |
+| `Tier` | 2.4q | 1.9q | y2 + 3.7q | p.X + side x 3.5, p.Z - 3 | `pal.leaf3` |
+| `Tier` | 1.7q | 1.8q | y2 + 5.2q | p.X + side x 3.5, p.Z - 3 | `pal.leaf` |
+| `Tier` | 1.0q | 1.7q | y2 + 6.6q | p.X + side x 3.5, p.Z - 3 | `pal.leaf2` |
 
-10 parts, 11.9 to 15.8 tall (shared: 8-18); centres at |x| 101-108 (shared: 99-109.5). One Model `WallTop`, WorldPivot
+`y2` is the small pine's own ground: a ray straight down at its spot from p.Y + 30, 60 long, against `rayWall` (the
+WallGrass tops step up the slope column by column, about 5 studs every 24, so it must not borrow the tall pine's).
+10 parts, 11.9 to 15.8 tall (shared: 8-18); centres at |x| 101-108.5 (shared: 99-109.5). One Model `WallTop`, WorldPivot
 `CFrame.new(p)` (so `plaza nooks and wall tops` finds it on the grass), in `World2`, and
 `lively(WallTop, "Sway", 0.03, 7, { Pivot = CFrame.new(p) }, rl)`: the tall pine rocks from its own foot, the small one
 with it. The lowest tier is 2.8g over the grass, so the trunks show under the skirts, as a pine's do.
@@ -503,9 +505,9 @@ the built pool). If no entry is clear the builder stops with
 `error("world 2: no clear spot for the cascade on FALLS (design/world2.md 9.4)")`: never a silent fall in a bad place.
 
 Why this list. The right entries (-450 to -500) are the middle of the zone, at least 30.5 from the cabin's nearest spot
-(-530.5) and at least 35.5 from the mine (other wall); the zone's colliders near x 85 are lane 5's at z -501 and -387
+(-530.5), and the mine stands on the other wall; the zone's colliders near x 85 are lane 5's at z -501 and -387
 (section 2): at -470 even a Log at -501 turned 32 degrees (its box reaches z -490) is 20 away, so -470 fails only if an
-egg lies within 21 studs. The left entries are a fallback (-480 to -530: at least 30.5 from the mine's furthest spot,
+egg lies within 21 studs. The left entries are a fallback (-480 to -530: at least 30.5 from the mine's most uphill spot,
 -449.5; lane 1's giant at -463 blocks the nearer ones). The colliders and eggs are frozen, so the pick is the same every
 build; the builder writes the pick in the task report, and the `wall` and `foot` shots show it.
 
@@ -640,24 +642,652 @@ braziers while world 4 is legacy, and `Waterfall` from world 1 or this fall.
 
 ## 11. The builder: Plaza.build[2] in full
 
-(pending)
+The world 2 block, exactly. It goes in PLAZA AREAS after the world 0 block (shared 3.4: shared, 1, 0, 2, 3, 4, 5). It
+declares 24 locals of its own (limit 40); helpers inside functions have their own scope. Names it uses from above:
+`deco`, `lively`, `glow`, `plant`, `Util`, `C`, `A`, `rad`, `CS`, `stadium`, `obstacles`, `rayWall`, `Plaza`. The
+streams: `rd` draws in `kit.wallTop` (2 per wall top) and in the shared helpers; `ro` only in `kit.cover`; `rw` in
+`kit.feature` and the shared wall code; `rl` in every `lively`/`glow`. The order of `Plaza.build[2]`'s calls is fixed,
+so every draw comes in the same order every build.
+
+```lua
+do -- world 2, Pine Forest (design/world2.md): pines and timber, calm
+	local pal = Plaza.palette[2]
+	pal.barkDk = C(78, 54, 36)   -- the giant stump's root flare
+	pal.ring = C(172, 136, 88)   -- growth ring on cut wood
+	pal.shaft = C(38, 32, 28)    -- the dark of the mine's mouth
+	pal.iron = C(84, 80, 76)     -- the ore cart
+	pal.clay = C(170, 112, 84)   -- the flower pot on the cabin deck
+	local UP, ALONG = A(0, 0, rad(90)), A(0, rad(90), 0) -- a cylinder stood upright; a cylinder's axis turned to Z
+	local kit -- (filled at the end of the block; the builds' draw functions read kit.rl)
+	local function posOf(at) return typeof(at) == "CFrame" and at.Position or at end
+	-- an upright part at (x, z) on the slope, its bottom `lift` over the ground at its downhill edge less 0.1 (shared
+	-- 4.0); an upright cylinder is given as Size = (height, d, d)
+	local function stand(props, x, z, lift)
+		local cyl = props.Shape == Enum.PartType.Cylinder
+		local h = cyl and props.Size.X or props.Size.Y
+		local bottom = Util.TrackY(z + props.Size.Z / 2) - 0.1 + (lift or 0)
+		props.CFrame = CFrame.new(x, bottom + h / 2, z) * (cyl and UP or CFrame.identity)
+		props.CastShadow = false
+		return deco(props)
+	end
+	local function fern(parent, x, z) -- two crossed fronds, about 1.1 tall
+		stand({ Name = "Fern", Size = Vector3.new(0.3, 1.5, 2), Color = pal.leaf3, Parent = parent }, x, z, -0.3)
+		stand({ Name = "Fern", Size = Vector3.new(1.8, 1.3, 0.3), Color = pal.leaf2, Parent = parent }, x, z, -0.3)
+	end
+	local function mushroom(parent, x, z) -- a cream stem under a tan cap, about 0.95 tall
+		local stem = stand({ Name = "MushroomStem", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.9, 0.36, 0.36), Color = pal.bloom[1],
+			Parent = parent }, x, z, -0.2)
+		deco({ Name = "MushroomCap", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.35, 1.1, 1.1),
+			CFrame = CFrame.new(x, stem.Position.Y + 0.45 - 0.1 + 0.175, z) * UP, Color = pal.bloom[2], CastShadow = false, Parent = parent })
+	end
+
+	-- the path-edge nooks (7.1), in a fixed order; a dropped spot takes nothing
+	local NOOKS, nookN = { "Stump", "Lantern", "Logs", "Ferns", "Lantern", "Logs", "Ferns", "Stump" }, 0
+	local function nook(at, side, rd, rl)
+		nookN += 1
+		local kind, p = NOOKS[(nookN - 1) % #NOOKS + 1], posOf(at)
+		local m = Instance.new("Model"); m.Name = "Nook"; m.WorldPivot = CFrame.new(p)
+		local plants = Instance.new("Model"); plants.Name = "Plants"; plants.Parent = m
+		local function X(o) return side * (99 - o) end -- o studs out from the x = +-99 line, toward the path
+		local CYL = Enum.PartType.Cylinder
+		if kind == "Stump" then
+			local st = stand({ Name = "Stump", Shape = CYL, Size = Vector3.new(1.7, 2.6, 2.6), Color = pal.bark, Parent = m }, X(1.6), p.Z, -0.1)
+			local t = st.Position.Y + 0.85
+			deco({ Name = "StumpTop", Shape = CYL, Size = Vector3.new(0.12, 2.2, 2.2), CFrame = CFrame.new(X(1.6), t, p.Z) * UP, Color = pal.cut,
+				CastShadow = false, Parent = m })
+			deco({ Name = "StumpRing", Shape = CYL, Size = Vector3.new(0.12, 1.1, 1.1), CFrame = CFrame.new(X(1.6), t + 0.03, p.Z) * UP, Color = pal.ring,
+				CastShadow = false, Parent = m })
+			fern(plants, X(0.8), p.Z + 2.6); fern(plants, X(1.2), p.Z - 2.4); mushroom(plants, X(2.6), p.Z + 1.5)
+		elseif kind == "Logs" then
+			for _, l in ipairs({ { 1, 0.45 }, { 2.25, 0.45 }, { 1.625, 1.49 } }) do
+				local cf = Util.TrackFrame(X(l[1]), p.Z) * CFrame.new(0, l[2], 0) * ALONG -- lying along the wall, on the slope
+				deco({ Name = "NookLog", Shape = CYL, Size = Vector3.new(4.6, 1.2, 1.2), CFrame = cf, Color = pal.bark, CastShadow = false, Parent = m })
+				deco({ Name = "NookLogEnd", Shape = CYL, Size = Vector3.new(4.9, 0.95, 0.95), CFrame = cf, Color = pal.cut, CastShadow = false, Parent = m })
+			end
+			fern(plants, X(0.9), p.Z + 3.9); mushroom(plants, X(2.4), p.Z - 3.4)
+		elseif kind == "Lantern" then
+			local y0, xl = Util.TrackY(p.Z + 0.25) - 0.5, X(2.5)
+			local function bit(name, size, x, y, colour, neon)
+				return deco({ Name = name, Size = size, CFrame = CFrame.new(x, y0 + y, p.Z), Color = colour,
+					Material = neon and Enum.Material.Neon or nil, CastShadow = false, Parent = m })
+			end
+			bit("LampPost", Vector3.new(0.5, 5.6, 0.5), X(0.9), 2.8, pal.woodDk)
+			bit("LampArm", Vector3.new(1.9, 0.3, 0.3), X(1.85), 5.35, pal.woodDk)
+			bit("LampHook", Vector3.new(0.15, 0.5, 0.15), xl, 4.95, pal.metal)
+			bit("LampCap", Vector3.new(0.8, 0.25, 0.8), xl, 4.6, pal.metal)
+			local lamp = bit("NookLamp", Vector3.new(0.6, 0.8, 0.6), xl, 4.075, pal.glow, true)
+			bit("LampBase", Vector3.new(0.7, 0.15, 0.7), xl, 3.6, pal.metal)
+			glow(lamp, 5, 0.3, rl)
+			fern(plants, X(1.3), p.Z + 1.8)
+			stand({ Name = "NookRock", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, Color = pal.rock, Parent = m }, X(1.9), p.Z - 1.5, -0.5)
+		else -- Ferns
+			fern(plants, X(1), p.Z - 1.4); fern(plants, X(1.6), p.Z + 1.6)
+			mushroom(plants, X(2.6), p.Z + 0.1); mushroom(plants, X(2.9), p.Z - 0.9)
+			local rock = stand({ Name = "NookRock", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, Color = pal.rock, Parent = m }, X(1.5), p.Z + 3.6, -0.6)
+			deco({ Name = "NookMoss", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.2, CFrame = rock.CFrame * CFrame.new(0, 0.55, 0), Color = pal.moss,
+				CastShadow = false, Parent = m })
+		end
+		m.Parent = stadium:FindFirstChild("World2")
+		lively(plants, "Sway", 0.05, 6, { Pivot = CFrame.new(p) }, rl)
+		return m
+	end
+
+	-- a wall top (7.2): a tall and a small tiered pine on the WallGrass
+	local function wallTop(at, side, rd, rl)
+		local p = posOf(at)
+		local g, q = rd:NextNumber(0.9, 1.2), rd:NextNumber(0.85, 1.1)
+		local m = Instance.new("Model"); m.Name = "WallTop"; m.WorldPivot = CFrame.new(p)
+		local x2, z2 = p.X + side * 3.5, p.Z - 3 -- the small pine stands on its own grass (the tops step up the slope)
+		local hit = workspace:Raycast(Vector3.new(x2, p.Y + 30, z2), Vector3.new(0, -60, 0), rayWall)
+		local y2 = hit and hit.Position.Y or p.Y
+		for _, t in ipairs({ -- name, r, h, top over the ground, x, z, ground, colour
+			{ "Trunk", 0.65 * g, 3.2 * g, 3 * g, p.X, p.Z, p.Y, pal.bark }, { "Tier", 3.6 * g, 2.6 * g, 5.4 * g, p.X, p.Z, p.Y, pal.leaf3 },
+			{ "Tier", 2.8 * g, 2.5 * g, 7.6 * g, p.X, p.Z, p.Y, pal.leaf }, { "Tier", 2 * g, 2.4 * g, 9.7 * g, p.X, p.Z, p.Y, pal.leaf2 },
+			{ "Tier", 1.25 * g, 2.2 * g, 11.6 * g, p.X, p.Z, p.Y, pal.leaf }, { "Tip", 0.5 * g, 1.8 * g, 13.2 * g, p.X, p.Z, p.Y, pal.leaf2 },
+			{ "Trunk", 0.45 * q, 2.2 * q, 2 * q, x2, z2, y2, pal.bark }, { "Tier", 2.4 * q, 1.9 * q, 3.7 * q, x2, z2, y2, pal.leaf3 },
+			{ "Tier", 1.7 * q, 1.8 * q, 5.2 * q, x2, z2, y2, pal.leaf }, { "Tier", 1 * q, 1.7 * q, 6.6 * q, x2, z2, y2, pal.leaf2 },
+		}) do
+			Plaza.disc(deco, { Name = t[1], Color = t[8], CastShadow = false, Parent = m }, t[2], t[3], t[5], t[7] + t[4], t[6])
+		end
+		m.Parent = stadium:FindFirstChild("World2")
+		lively(m, "Sway", 0.03, 7, { Pivot = CFrame.new(p) }, rl)
+		return m
+	end
+
+	-- the wall feature (9.3): a short root down the rock from under the grass, two shelf fungi beside it
+	local function feature(on, d, g, top, rw, rl)
+		local d0, y = d, top - 3.2
+		for i = 1, rw:NextInteger(3, 5) do
+			on.stick({ Name = "Root", Size = Vector3.new(i == 1 and 1.6 or 1.3, 6, 1), Color = pal.bark }, d, y, 0.45)
+			d += rw:NextNumber(-1.2, 1.2); y -= 5.4
+		end
+		for j = 1, 2 do
+			local s, dd, dy = rw:NextNumber(2.2, 3.2), rw:NextNumber(2.5, 4.5), rw:NextNumber(10, 22)
+			on.stick({ Name = "Shelf", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, s, s), Color = pal.bloom[j] },
+				d0 + (j == 1 and -dd or dd), top - dy, 0, UP)
+		end
+	end
+
+	-- the obstacle looks (8): built in each collider's frame, never turned about its vertical
+	local function crown(m, foot, tiers) -- upright discs { d, from, to, colour } over `foot`, the last one the tip
+		local c = Instance.new("Model"); c.Name = "Crown"; c.Parent = m
+		for i, t in ipairs(tiers) do
+			deco({ Name = i == #tiers and "Tip" or "Tier", Shape = Enum.PartType.Cylinder, Size = Vector3.new(t[3] - t[2], t[1], t[1]),
+				CFrame = foot * CFrame.new(0, (t[2] + t[3]) / 2, 0) * UP, Color = t[4], Parent = c })
+		end
+		return c
+	end
+	local function Rock(c, ro, rl) -- 8.1: a mossy granite stone, the collider's own ball
+		local s, m = c.Size.X, Instance.new("Model")
+		local base = c.CFrame * CFrame.new(0, -0.3 * s, 0)
+		for _, b in ipairs({ { "Stone", 1, 0, 0.3, 0, pal.rock }, { "Stone", 0.5, 0.24, 0.08, -0.18, pal.rockDk },
+			{ "Stone", 0.4, -0.28, 0.02, 0.2, pal.rockDk }, { "Moss", 0.7, 0, 0.5, 0, pal.moss } }) do
+			deco({ Name = b[1], Shape = Enum.PartType.Ball, Size = Vector3.one * b[2] * s, CFrame = base * CFrame.new(b[3] * s, b[4] * s, b[5] * s),
+				Color = b[6], Parent = m })
+		end
+		return m
+	end
+	local function Log(c, ro, rl) -- 8.2: bark, cut ends, two moss patches, a shelf fungus
+		local m, CYL = Instance.new("Model"), Enum.PartType.Cylinder
+		for _, b in ipairs({ { "Bark", CYL, Vector3.new(36, 3.2, 3.2), Vector3.new(0, -0.1, 0), pal.bark },
+			{ "CutEnd", CYL, Vector3.new(0.3, 3, 3), Vector3.new(-18, -0.1, 0), pal.cut }, { "CutEnd", CYL, Vector3.new(0.3, 3, 3), Vector3.new(18, -0.1, 0), pal.cut },
+			{ "Moss", Enum.PartType.Block, Vector3.new(10, 0.5, 1.8), Vector3.new(-6, 1.45, 0), pal.moss },
+			{ "Moss", Enum.PartType.Block, Vector3.new(5, 0.45, 1.5), Vector3.new(9, 1.43, 0), pal.moss },
+			{ "Shelf", CYL, Vector3.new(0.3, 1.3, 1.3), Vector3.new(3, 0.3, 1.4), pal.bloom[1], UP } }) do
+			deco({ Name = b[1], Shape = b[2], Size = b[3], CFrame = c.CFrame * CFrame.new(b[4]) * (b[6] or CFrame.identity), Color = b[5], Parent = m })
+		end
+		return m
+	end
+	local function Tree(c, ro, rl) -- 8.3: the collider's trunk under a tiered crown from 6.6s up
+		local s = c.Size.X / 10
+		local foot = CFrame.new(c.Position - Vector3.new(0, c.Size.X / 2, 0))
+		local m = Instance.new("Model"); m.WorldPivot = foot
+		deco({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = c.Size, CFrame = foot * CFrame.new(0, 5 * s, 0) * UP, Color = pal.bark, Parent = m })
+		local top = crown(m, foot, { { 7.2 * s, 6.6 * s, 9 * s, pal.leaf3 }, { 5.6 * s, 8.7 * s, 11 * s, pal.leaf },
+			{ 4 * s, 10.7 * s, 12.9 * s, pal.leaf2 }, { 2.4 * s, 12.6 * s, 14.6 * s, pal.leaf }, { 0.9 * s, 14.4 * s, 15.8 * s, pal.leaf2 } })
+		local w, d = plant(m)
+		lively(top, "Sway", 0.025, 6, { Pivot = m:GetPivot() }, rl)
+		return m, w, d
+	end
+	local function Giant(c, ro, rl) -- 8.4: a giant stump with its rings on top
+		local s = c.Size.X
+		local foot = CFrame.new((c.CFrame * CFrame.new(0, -0.3 * s, 0)).Position)
+		local m = Instance.new("Model"); m.WorldPivot = foot
+		local function disc(name, d, from, to, colour, x, z) -- an upright cylinder from `from` to `to` over the foot
+			deco({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(to - from, d, d), CFrame = foot * CFrame.new(x or 0, (from + to) / 2, z or 0) * UP,
+				Color = colour, Parent = m })
+		end
+		local t = 0.9 * s
+		disc("StumpBark", 0.98 * s, 0, t, pal.bark)
+		disc("StumpFlare", 1.04 * s, 0, 0.16 * s, pal.barkDk)
+		disc("StumpTop", 0.86 * s, t - 0.06, t + 0.06, pal.cut)
+		disc("StumpRing", 0.5 * s, t - 0.03, t + 0.09, pal.ring)
+		disc("StumpCore", 0.14 * s, t, t + 0.12, pal.cut)
+		for i, a in ipairs({ 120, 300 }) do
+			local y = (i == 1 and 0.35 or 0.55) * s
+			disc("Shelf", 0.16 * s, y - 0.15, y + 0.15, pal.bloom[i], 0.44 * s * math.cos(rad(a)), 0.44 * s * math.sin(rad(a)))
+		end
+		for _, b in ipairs({ { 0.26, -0.3, 0.88, 0.22 }, { 0.2, 0.32, 0.86, -0.1 } }) do
+			deco({ Name = "Moss", Shape = Enum.PartType.Ball, Size = Vector3.one * b[1] * s, CFrame = foot * CFrame.new(b[2] * s, b[3] * s, b[4] * s),
+				Color = pal.moss, Parent = m })
+		end
+		local w, d = plant(m)
+		return m, w, d
+	end
+	local function Landmark(c, ro, rl) -- 8.5 a big pine, 8.6 a stacked log pile, filling the old prop's box
+		local foot = c.CFrame * CFrame.new(0, -c.Size.Y / 2, 0)
+		local m = Instance.new("Model"); m.WorldPivot = foot
+		if c:GetAttribute("Look") == "Deco_LogPile" then
+			local d = (c.Size.Z + 0.6) / 3
+			for _, at in ipairs({ { -d, 0.5 }, { 0, 0.5 }, { d, 0.5 }, { -d / 2, 1.366 }, { d / 2, 1.366 }, { 0, 2.232 } }) do
+				local cf = foot * CFrame.new(0, at[2] * d, at[1])
+				deco({ Name = "Bark", Shape = Enum.PartType.Cylinder, Size = Vector3.new(c.Size.X - 0.6, d, d), CFrame = cf, Color = pal.bark, Parent = m })
+				deco({ Name = "CutEnd", Shape = Enum.PartType.Cylinder, Size = Vector3.new(c.Size.X - 0.3, 0.8 * d, 0.8 * d), CFrame = cf, Color = pal.cut, Parent = m })
+			end
+			local w, d2 = plant(m)
+			return m, w, d2
+		end
+		local W, H = math.min(c.Size.X, c.Size.Z), c.Size.Y -- (Deco_Pine)
+		deco({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.14 * H, 0.16 * W, 0.16 * W), CFrame = foot * CFrame.new(0, 0.07 * H, 0) * UP,
+			Color = pal.bark, Parent = m })
+		local top = crown(m, foot, { { W, 0.08 * H, 0.28 * H, pal.leaf3 }, { 0.8 * W, 0.26 * H, 0.45 * H, pal.leaf }, { 0.6 * W, 0.43 * H, 0.61 * H, pal.leaf2 },
+			{ 0.42 * W, 0.59 * H, 0.76 * H, pal.leaf }, { 0.25 * W, 0.74 * H, 0.89 * H, pal.leaf2 }, { 0.1 * W, 0.88 * H, 0.98 * H, pal.leaf } })
+		local w, d = plant(m)
+		lively(top, "Sway", 0.02, 7, { Pivot = m:GetPivot() }, rl)
+		return m, w, d
+	end
+	local function cover(at, ro) -- 8.7: one fern (60%) or one small mushroom at a standing obstacle's foot
+		local p = posOf(at)
+		local turn = CFrame.new(p) * A(0, ro:NextNumber(0, 2 * math.pi), 0)
+		local function piece(props, y)
+			props.Name, props.CFrame = "Cover", turn * CFrame.new(0, y, 0) * (props.Shape and UP or CFrame.identity)
+			props.CastShadow, props.Parent = false, obstacles
+			return deco(props)
+		end
+		if ro:NextNumber() < 0.6 then
+			piece({ Size = Vector3.new(0.3, 1.3, 1.7), Color = pal.leaf3 }, 0.4)
+			piece({ Size = Vector3.new(1.5, 1.1, 0.3), Color = pal.leaf2 }, 0.3)
+		else
+			piece({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 0.32, 0.32), Color = pal.bloom[1] }, 0.15)
+			piece({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 0.95, 0.95), Color = pal.bloom[2] }, 0.6)
+		end
+	end
+
+	-- the two wall builds (9.5, 9.6), drawn at full size in the build's frame: x along the wall, y up, z out of the rock
+	local function drawMine(b)
+		local f, V3 = b.floor, Vector3.new
+		local lo = math.min(f(-3), f(3)) - 0.25
+		b.put({ Name = "MineShaft", Size = V3(6, 8 - lo, 1.2), At = V3(0, (8 + lo) / 2, 0.6), Color = pal.shaft })
+		for _, x in ipairs({ -3.6, 3.6 }) do
+			local y0 = f(x) - 0.3
+			b.put({ Name = "MinePost", Size = V3(1.2, 8.8 - y0, 1.2), At = V3(x, (8.8 + y0) / 2, 1.3), Color = pal.woodDk })
+			b.span({ Name = "MineBrace", Size = V3(0.6, 0.6, 0), Color = pal.woodDk }, V3(x, 6.4, 1.3), V3(x > 0 and 1.6 or -1.6, 8.8, 1.3))
+		end
+		b.put({ Name = "MineBeam", Size = V3(9.6, 1.2, 1.6), At = V3(0, 9.4, 1.4), Color = pal.wood })
+		b.put({ Name = "LampHook", Size = V3(0.2, 0.6, 0.2), At = V3(2, 8.5, 1.9), Color = pal.metal })
+		b.put({ Name = "LampCap", Size = V3(0.8, 0.25, 0.8), At = V3(2, 8.075, 1.9), Color = pal.metal })
+		local lamp = b.put({ Name = "MineLamp", Size = V3(0.6, 0.8, 0.6), At = V3(2, 7.55, 1.9), Color = pal.glow, Material = Enum.Material.Neon })
+		b.put({ Name = "LampBase", Size = V3(0.7, 0.15, 0.7), At = V3(2, 7.075, 1.9), Color = pal.metal })
+		for _, x in ipairs({ -0.7, 0.7 }) do b.put({ Name = "Rail", Size = V3(0.3, 0.3, 3), At = V3(x, f(x) + 0.15, 1.5), Color = pal.metal }) end
+		for _, z in ipairs({ 0.8, 2.3 }) do
+			b.span({ Name = "Sleeper", Size = V3(0.5, 0.2, 0), Color = pal.woodDk }, V3(-1.3, f(-1.3) + 0.02, z), V3(1.3, f(1.3) + 0.02, z))
+		end
+		b.put({ Name = "Cart", Size = V3(2, 1.4, 2.4), At = V3(0, f(0) + 1.1, 1.6), Color = pal.iron })
+		b.put({ Name = "CartRim", Size = V3(2.3, 0.3, 2.7), At = V3(0, f(0) + 1.95, 1.6), Color = pal.metal })
+		b.put({ Name = "Ore", Shape = Enum.PartType.Ball, Size = V3(0.9, 0.9, 0.9), At = V3(-0.4, f(0) + 2.15, 1.4), Color = pal.rock })
+		b.put({ Name = "Ore", Shape = Enum.PartType.Ball, Size = V3(0.8, 0.8, 0.8), At = V3(0.45, f(0) + 2.1, 1.85), Color = pal.rockDk })
+		for _, x in ipairs({ -1.05, 1.05 }) do
+			b.put({ Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = V3(0.25, 0.8, 0.8), At = V3(x, f(x) + 0.4, 2.3), Color = pal.metal })
+		end
+		for _, l in ipairs({ { 5.4, 0.4 }, { 6.4, 0.4 }, { 5.9, 1.15 } }) do
+			b.put({ Name = "PropLog", Shape = Enum.PartType.Cylinder, Size = V3(2.4, 0.9, 0.9), At = V3(l[1], f(l[1]) + l[2], 1.3), Turn = ALONG, Color = pal.wood })
+		end
+		glow(lamp, 5, 0.3, kit.rl)
+		local light = Instance.new("PointLight"); light.Range = 10; light.Brightness = 0.8; light.Color = pal.glow; light.Parent = lamp
+	end
+	local function drawCabin(b)
+		local V3 = Vector3.new
+		b.put({ Name = "Deck", Size = V3(16, 0.8, 6), At = V3(0, -0.4, 3), Color = pal.wood })
+		for _, x in ipairs({ -5.5, 5.5 }) do
+			b.span({ Name = "Strut", Size = V3(0.8, 0.8, 0), Color = pal.woodDk }, V3(x, -5.6, 0.2), V3(x, -0.8, 5))
+		end
+		b.put({ Name = "DeckRail", Size = V3(16, 0.35, 0.35), At = V3(0, 2.3, 5.8), Color = pal.woodDk })
+		for _, x in ipairs({ -7.8, -2.6, 2.6, 7.8 }) do b.put({ Name = "RailPost", Size = V3(0.4, 2.3, 0.4), At = V3(x, 1.15, 5.8), Color = pal.woodDk }) end
+		for i = 0, 2 do
+			b.put({ Name = "CabinLog", Shape = Enum.PartType.Cylinder, Size = V3(11, 1.7, 1.7), At = V3(0, 0.85 + 1.6 * i, 3.4), Color = pal.wood })
+			for _, x in ipairs({ -5.3, 5.3 }) do
+				b.put({ Name = "CabinLog", Shape = Enum.PartType.Cylinder, Size = V3(3.6, 1.6, 1.6), At = V3(x, 1 + 1.6 * i, 1.6), Turn = ALONG, Color = pal.wood })
+			end
+		end
+		b.put({ Name = "CabinDoor", Size = V3(1.8, 3.2, 0.3), At = V3(-2.4, 1.6, 4.3), Color = pal.woodDk })
+		b.put({ Name = "WindowFrame", Size = V3(2.3, 1.8, 0.2), At = V3(2.2, 2.8, 4.25), Color = pal.woodDk })
+		local window = b.put({ Name = "CabinWindow", Size = V3(1.8, 1.3, 0.25), At = V3(2.2, 2.8, 4.32), Color = pal.glow, Material = Enum.Material.Neon })
+		b.span({ Name = "Roof", Size = V3(13, 0.8, 0), Color = pal.woodDk }, V3(0, 7, -0.4), V3(0, 5, 5.2))
+		b.span({ Name = "RoofMoss", Size = V3(12.2, 0.4, 0), Color = pal.moss }, V3(0, 7.57, -0.2), V3(0, 5.74, 4.9))
+		b.put({ Name = "Chimney", Size = V3(1.4, 3.6, 1.4), At = V3(3.6, 7, 1.2), Color = pal.stone })
+		local cap = b.put({ Name = "ChimneyTop", Size = V3(1.7, 0.45, 1.7), At = V3(3.6, 9, 1.2), Color = pal.stoneDk })
+		b.span({ Name = "HoistArm", Size = V3(0.5, 0.5, 0), Color = pal.woodDk }, V3(-9.2, 3.8, 0), V3(-9.2, 3.8, 5))
+		b.put({ Name = "HoistRope", Size = V3(0.2, 4.6, 0.2), At = V3(-9.2, 1.4, 4.8), Color = pal.rope })
+		b.put({ Name = "Crate", Size = V3(1.6, 1.6, 1.6), At = V3(-9.2, -1.7, 4.8), Color = pal.wood })
+		b.put({ Name = "Pot", Shape = Enum.PartType.Cylinder, Size = V3(0.8, 0.9, 0.9), At = V3(6.8, 0.4, 4.6), Turn = UP, Color = pal.clay })
+		b.put({ Name = "PotFern", Shape = Enum.PartType.Ball, Size = V3(1.3, 1.3, 1.3), At = V3(6.8, 1.35, 4.6), Color = pal.leaf })
+		glow(window, 5, 0.3, kit.rl)
+		local a = Instance.new("Attachment"); a.Name = "Smoke"; a.Parent = cap; a.WorldCFrame = CFrame.new(cap.Position + Vector3.new(0, 0.25, 0))
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Smoke"; e.Texture = "rbxasset://textures/particles/smoke_main.dds"; e.Color = ColorSequence.new(C(200, 198, 195)); e.Rate = 1.2
+		e.Lifetime = NumberRange.new(3, 5); e.Speed = NumberRange.new(1.5, 2.5); e.SpreadAngle = Vector2.new(12, 12); e.EmissionDirection = Enum.NormalId.Top
+		e.Size = NumberSequence.new(1, 3); e.Transparency = NumberSequence.new(0.4, 1); e.LightInfluence = 1; e.Parent = a
+	end
+
+	-- where the one cascade goes (9.4; draws nothing): the first entry whose spot (side x 85.5, z) is 16 studs (XZ) from
+	-- every collider's box, 19 from every slider's row and 21 from every egg
+	local FALLS = { { 1, -470 }, { 1, -460 }, { 1, -480 }, { 1, -450 }, { 1, -490 }, { 1, -500 },
+		{ -1, -500 }, { -1, -510 }, { -1, -490 }, { -1, -520 }, { -1, -530 }, { -1, -480 } }
+	local function fallSpot()
+		for _, f in ipairs(FALLS) do
+			local x0, z0, clear = f[1] * 85.5, f[2], true
+			for _, o in ipairs(CS:GetTagged("Obstacle")) do
+				local cf = o:GetAttribute("BaseCF") or o.CFrame
+				local s, x1, x2, z1, z2 = o.Size / 2, math.huge, -math.huge, math.huge, -math.huge
+				for i = 0, 7 do
+					local c = cf * Vector3.new((i % 2 * 2 - 1) * s.X, (i // 2 % 2 * 2 - 1) * s.Y, (i // 4 * 2 - 1) * s.Z)
+					x1, x2, z1, z2 = math.min(x1, c.X), math.max(x2, c.X), math.min(z1, c.Z), math.max(z2, c.Z)
+				end
+				local dx, dz = math.max(x1 - x0, 0, x0 - x2), math.max(z1 - z0, 0, z0 - z2)
+				if dx * dx + dz * dz < 16 * 16 or CS:HasTag(o, "Slider") and math.abs((o:GetAttribute("RowZ") or math.huge) - z0) < 19 then
+					clear = false
+					break
+				end
+			end
+			for _, e in ipairs(CS:GetTagged("EggPedestal")) do
+				if Vector2.new(e.Position.X - x0, e.Position.Z - z0).Magnitude < 21 then clear = false end
+			end
+			if clear then return f[1], f[2] end
+		end
+		error("world 2: no clear spot for the cascade on FALLS (design/world2.md 9.4)")
+	end
+
+	kit = {
+		pal = pal,
+		emblem = function(gui) -- a cream pine on the gate banners: three stacked diamonds and a trunk (5)
+			for _, t in ipairs({ { 26, 26, 98, 45 }, { 36, 36, 122, 45 }, { 46, 46, 150, 45 }, { 10, 22, 186, 0 } }) do
+				local fr = Instance.new("Frame")
+				fr.AnchorPoint = Vector2.new(0.5, 0.5); fr.Position = UDim2.new(0.5, 0, 0, t[3]); fr.Size = UDim2.fromOffset(t[1], t[2])
+				fr.Rotation = t[4]; fr.BackgroundColor3 = C(247, 240, 225); fr.BorderSizePixel = 0; fr.Parent = gui
+			end
+		end,
+		nook = nook, wallTop = wallTop, feature = feature,
+		Rock = Rock, Log = Log, Tree = Tree, Giant = Giant, Landmark = Landmark,
+		cover = cover, coverCount = 1,
+		cascade = { side = 1, z = -470, style = "Water", water = pal.water, rim = pal.rim }, -- (side and z: fallSpot)
+		builds = {
+			{ side = -1, z = -437.5, style = "MineEntrance", W = 16, H = 11, up = 0, out = 3, draw = drawMine },
+			{ side = 1, z = -542.5, style = "LogCabin", W = 20, H = 10, up = 41, out = 6, draw = drawCabin },
+		},
+		rate = 5,
+	}
+	Plaza.build[2] = function(k) -- (the build loop calls it with k = 2)
+		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
+		local sf = stadium:FindFirstChild("World" .. k)
+		nookN, kit.rl = 0, rl
+		kit.cascade.side, kit.cascade.z = fallSpot() -- before the walls, which read it
+		Plaza.levelSign(sf, k, kit, rl)
+		Plaza.oddsBoard(sf, k, kit, rl)
+		Plaza.gatePillars(sf, k, kit, rl)
+		Plaza.walls(k, kit, rw, rl)        -- strata kept; the mine, the cabin, the cascade, the roots
+		Plaza.looks(k, kit, ro, rl)        -- obstacle looks, footing, cover
+		Plaza.nooks(sf, k, kit, rd, rl)    -- after walls: nooks keep off the pool and the builds
+		Plaza.wallTops(sf, k, kit, rd, rl)
+		Plaza.sky(sf, k, kit, rd)          -- the specks at rate 5, two clouds, 24 leaves
+	end
+end
+```
+
+Notes for the builder:
+- `stand`'s cylinders: Roblox draws a cylinder's diameter from the smaller of `Size.Y` and `Size.Z`, and a Ball from its
+  smallest side; every size above keeps Y = Z for cylinders and all three equal for balls, so nothing depends on that.
+- The kit functions parent their own Models (`Nook`, `WallTop` to `World2`); if `Plaza.nooks` / `Plaza.wallTops` also
+  set the parent, it is the same folder. A look's Model is parented by `Plaza.looks`. Every part of a look, nook, wall
+  top, feature and build is a `deco` part: CanCollide, CanTouch and CanQuery false.
+- If the world 1 task gave a shared helper a different argument form for `at` (a CFrame or a Vector3), `posOf` takes
+  either. If `Plaza.footing` takes the look's bottom from somewhere other than the kit function's extra returns
+  (`m, w, d`), those returns are simply ignored.
+- `error` in `fallSpot` stops the rebuild on purpose (shared 4.9: a piece with no clear spot fails loudly). With the
+  frozen layout it is not expected to fire (9.4).
 
 ## 12. What is removed (by name)
 
-(pending)
+All of it goes by the shared strip (shared 1.2, 2.4) when `PlazaAreas[2]` is on; the old code still runs first, so no
+stream moves. Nothing gameplay is removed.
+
+From `Map/Stadium/World2` (every child):
+- the old LEVEL sign: `SignBeam` (a 230 x 4 x 4 log cylinder), Model `SignBoard` with its `Banner` (90 x 16 x 1.2) and 4
+  `SignTrim`, 2 rope `SignHanger`, 10 moss-ball `SignDecor`;
+- the old `OddsSign` (dark board, egg emoji, rarity-coloured LuckiestGuy lines);
+- the lanterns: 14 `LanternPost` and 14 Neon `Lantern`s with their 14 `PointLight`s (range 18), every 40 studs on both
+  cliff faces (fewer where old builds cleared them);
+- the old `Particles` box (Fireflies at rate 10);
+- about 50 Blender decorations: `Deco_Stump`, `Deco_Mushroom` (red and white), `Deco_LogPile`, `Deco_Pine` along the path's
+  edges (about 27), `Deco_Pine` and `Deco_Stump` on the wall tops (about 22), and the `Deco_Campfire` (its `Flames` and
+  `Smoke` attachments and its `Fire` sound);
+- LIFE's 3 `SkyCloud` and 50 `Faller` (orange leaves).
+
+From `Map/Track/Obstacles` in zone 2 (the 14 colliders stay, tags and attributes untouched):
+- every Blender look: `Rock` (and the themed `Rock_Meatball` / `Rock_CoffeeCup`), `Log` (and `Log_Baguette`),
+  `Tree_Forest`, `Giant_Stump`, the 5 landmark props `Deco_Pine` (3) and `Deco_LogPile` (2) (used only to size the
+  hitboxes, which stay);
+- the 2-4 Blender `Rock` pebbles round each rock;
+- the old `Footing` (2 slabs per standing obstacle) and every old `Cover` tuft (5-12 per standing obstacle, 6 along each
+  log, 2 parts each). World 2 has no sweepers, so no `SweepTrack`.
+
+From `Map/WallDesign` in area 2 (the `Strata` stay):
+- the `Roots` feature: every `WallRoot` strand and `WallShelf` disc;
+- every `WallLedge`, `WallLedgeTop`, `WallLedgeTuft` (about 15 floating shelves);
+- both `Cascade` Models (one per wall, each about 30 parts, each with a `Waterfall` sound);
+- all 8 `WallBuild`s: 4 `MineEntrance` (shaft, posts, braces, beam, "MINE" `MineBoard`, Neon `Lantern`, rails, sleepers,
+  cart with gold `Ore`, wheels) and 4 `LogCabin` (deck, struts, logs, door, Neon `Window`, roof, `RoofMoss`, chimney with
+  smoke, hoist and crate), each with its 2 `BuildRock`s.
+
+Not built again in world 2: lanterns on the cliff faces, a campfire, floating ledges, a second fall, red mushrooms, gold,
+the "MINE" board, any pebble, any themed food variant.
 
 ## 13. The BasePart budget
 
-(pending)
+Counted from sections 4-11 (shared 6's groups; caps from shared 6 and 7.3).
+
+**Dressing** (`Map/Stadium/World2`), cap 260:
+
+| Piece | Parts each | Count | Parts |
+|---|---|---|---|
+| `LevelSign` | 11 | 1 | 11 |
+| `OddsBoard` | 7 | 1 | 7 |
+| `GatePillars` | 18 | 1 | 18 |
+| `Nook` Stump / Lantern / Logs / Ferns | 9 / 9 / 10 / 10 | 2 each | 76 |
+| `WallTop` | 10 | 6 | 60 |
+| `Particles` box | 1 | 1 | 1 |
+| `SkyCloud` | 4-6 | 2 | 8-12 |
+| `Faller` | 1 | 24 | 24 |
+| **dressing** | | | **205-209** (fewer if a nook spot drops) |
+
+**Obstacles** (the 14 `Look`s plus `Footing` and `Cover`), cap = sum of the per-kind caps = 194-234:
+
+| Collider | Look | Footing | Cover | Each | Count | Parts |
+|---|---|---|---|---|---|---|
+| Rock | 4 | 1 | 2 | 7 | 8 singles in all, each a Rock, Tree or Log | 48-72 |
+| Tree | 6 | 1 | 2 | 9 | (see above) | |
+| Log | 6 | 0 | 0 | 6 | (see above) | |
+| Giant (stump) | 9 | 1 | 2 | 12 | 1 | 12 |
+| Landmark `Deco_Pine` | 7 | 1 | 2 | 10 | 3 | 30 |
+| Landmark `Deco_LogPile` | 12 | 1 | 2 | 15 | 2 | 30 |
+| **obstacles** | | | | | | **120-144** |
+
+(A Cover piece left out where no spot is clear makes it 2 fewer. The cap is 194 if all eight singles are logs and 234
+if none are, so the look always fits: at worst 144 against 194.)
+
+**Walls** (`Map/WallDesign` in area 2 without the strata), cap 240:
+
+| Piece | Parts | Count | Parts |
+|---|---|---|---|
+| `Root` features | 5-7 | 9-11 spots after the skips (12 at most) | 45-84, about 54 |
+| `Cascade` (Water) | 30 | 1 | 30 |
+| `WallBuild` MineEntrance | 24 | 1 | 24 |
+| `WallBuild` LogCabin | 30 | 1 | 30 |
+| **walls** | | | **129-168, about 138** |
+
+**Kept** (not capped, frozen): about 74 `Strata` and 96 `WallGrassEdge` in area 2, about 170.
+
+| | Parts |
+|---|---|
+| new parts (dressing + obstacles + walls) | 454-521, about 480 |
+| with the kept parts | about 650 |
+| today (old dressing about 340, old obstacle looks, pebbles, footing and cover about 350, roots, ledges, two falls and eight builds about 650, kept about 170; estimated from the code) | about 1,500 |
+
+Phone limits (shared 6, `plaza phone limits`): Neon 7 (limit 24); Glass 3, the fall's (limit 40); PointLights 1 (limit 2,
+Range 10 <= 16, Brightness 0.8 <= 1); ParticleEmitters 4 (limit 4); `Lively` 46-54 (limit 60); Glow 7 (2-12); no
+MeshPart, Texture or Decal; one Sound (the fall's). Stud textures: world 2's Blender props go, so mapcheck's stud-texture
+count (< 6000) drops.
 
 ## 14. The new mapcheck lines (WORLD[2])
 
-(pending)
+With `PlazaAreas[2]` on, every shared Plaza check of shared 7.3 runs for area 2 (`plaza decor flags`, `plaza roll zone
+clear`, `plaza cover`, `plaza look`, `plaza look covers its collider`, `plaza look planted`, `plaza level sign`, `plaza
+odds board`, `plaza gate pillars`, `plaza cascade`, `plaza wall builds`, `plaza nooks and wall tops`, `plaza falling`,
+`plaza glows`, `plaza palette`, `plaza small lights`, `no creatures`, `plaza budget`, `plaza phone limits`), the old checks
+of shared 7.1 keep binding, and 7.2's guards turn off area 2's old look checks. World 2 adds these, in the same commit as
+its builder:
+
+| Check | Asserts |
+|---|---|
+| `w2 pines sway` | every area-2 collider has a `Look`; a Tree's look and a `Deco_Pine` landmark's look have one child Model `Crown`, tagged `Lively`, Motion `Sway`, Amp 0.02-0.03, a CFrame `Pivot`; no other look has a `Crown`; nothing else in any look is tagged `Lively` |
+| `w2 crown up high` | for every Tree (s = `Size.X / 10`): every `Crown` part's bottom is at least 6s - 0.05 over `Util.TrackY` at the tree's centre, and the only other part of its look is the `Trunk`, no wider than the collider |
+| `w2 builds` | exactly one `WallBuild` of Style `MineEntrance`, centred at x < 0 and reaching down into the ground (its lowest corner under 4 over the slope), and exactly one `LogCabin`, centred at x > 0, every part of it 30 or more over the slope (square to the slope) |
+| `w2 chimney smoke` | exactly one `Attachment` named `Smoke` with a ParticleEmitter in area 2's roots, in the cabin's `ChimneyTop` |
+| `w2 lamps` | every Neon part outside the `Cascade` is a `GateLantern`, `LampGlass`, `NookLamp`, `MineLamp` or `CabinWindow` tagged `Glow`; at most 2 `NookLamp`; exactly one PointLight, in the `MineLamp`, Range <= 10, Brightness <= 0.81 |
+| `w2 no campfire` | nothing in area 2's roots is named `Campfire`, `Deco_Campfire`, `Flames`, `Fire` or `Brazier` (no camp theming) |
+| `w2 roots up high` | every `Root` and `Shelf` part of the walls is 30 or more over the slope (square to it) and at |x| >= 89 |
+| `w2 sky` | `World2` holds exactly 24 `Faller`s, 2 `SkyCloud`s and one `Particles` box whose emitter's Rate is 5 |
+| `w2 cascade in the middle` | the area's `Cascade` has its `CascadePool` at z -445 .. -535 (`fallSpot`'s range; `plaza cascade` checks its clearances) |
+| `w2 nooks` | every `Nook` has a child Model `Plants` tagged `Lively` with Motion `Sway` |
+
+The code, in `build/mapcheck.luau`'s Plaza check block (shared 7.3), after its helpers (`creature`, `areaOf`, `slope`,
+`up`, `inRollZone`, `inBand`) and before its `for k = 0, NW do` loop. It assumes `roots.dressing`, `.obstacles`, `.walls`
+and `.kept` are lists of instances, as shared 7.3 describes them. It adds no top-level local (`WORLD`, `PLAZA_BUILDS`,
+`PLAZA_FALLS` are the block's tables).
+
+```lua
+	-- world 2, Pine Forest (design/world2.md section 14)
+	PLAZA_BUILDS[2] = { "MineEntrance", "LogCabin" }
+	PLAZA_FALLS[2] = "Water"
+	WORLD[2] = function(k, roots)
+		local function overSlope(p) -- a part's lowest corner over the slope, measured square to it (as inRollZone does)
+			local s, low = p.Size / 2, math.huge
+			for i = 0, 7 do
+				local c = p.CFrame * Vector3.new((i % 2 * 2 - 1) * s.X, (i // 2 % 2 * 2 - 1) * s.Y, (i // 4 * 2 - 1) * s.Z)
+				low = math.min(low, (c - slope):Dot(up))
+			end
+			return low
+		end
+		local function each(fn) -- every instance in or under the area's roots
+			for _, list in pairs(roots) do
+				for _, x in ipairs(list) do
+					fn(x)
+					for _, d in ipairs(x:GetDescendants()) do fn(d) end
+				end
+			end
+		end
+		-- the pines sway and nothing else in a look moves; a tree's crown starts 6s up, only its trunk stands below
+		for _, o in ipairs(CS:GetTagged("Obstacle")) do
+			if areaOf(o) ~= k then continue end
+			local kind, look = o:GetAttribute("Kind"), o:FindFirstChild("Look")
+			local crown = look and look:FindFirstChild("Crown")
+			local pine = kind == "Tree" or kind == "Landmark" and o:GetAttribute("Look") == "Deco_Pine"
+			local amp = crown and crown:GetAttribute("Amp") or 0
+			check("w2 pines sway", look ~= nil and (crown ~= nil) == pine and (crown == nil or CS:HasTag(crown, "Lively")
+				and crown:GetAttribute("Motion") == "Sway" and amp >= 0.02 and amp <= 0.03 and typeof(crown:GetAttribute("Pivot")) == "CFrame"),
+				o:GetFullName())
+			for _, d in ipairs(look and look:GetDescendants() or {}) do
+				check("w2 pines sway", d == crown or not CS:HasTag(d, "Lively"), d:GetFullName())
+				if kind == "Tree" and d:IsA("BasePart") then
+					local s, g = o.Size.X / 10, Util.TrackY(o.Position.Z)
+					if crown and d:IsDescendantOf(crown) then -- (crown parts are upright cylinders: their height is Size.X)
+						check("w2 crown up high", d.Position.Y - d.Size.X / 2 - g >= 6 * s - 0.05, d:GetFullName())
+					else
+						check("w2 crown up high", d.Name == "Trunk" and d.Size.Y <= o.Size.Y + 0.01, d:GetFullName())
+					end
+				end
+			end
+		end
+		-- the two builds: the mine on the left wall's ground, the cabin up the right wall, above the roll zone
+		local mine, cabin = 0, 0
+		for _, m in ipairs(roots.walls) do
+			if m:IsA("Model") and m.Name == "WallBuild" then
+				local cf, low = m:GetBoundingBox(), math.huge
+				for _, p in ipairs(m:GetDescendants()) do if p:IsA("BasePart") then low = math.min(low, overSlope(p)) end end
+				local style = m:GetAttribute("Style")
+				if style == "MineEntrance" then mine += 1 elseif style == "LogCabin" then cabin += 1 end
+				check("w2 builds", style == "MineEntrance" and cf.X < 0 and low < 4 or style == "LogCabin" and cf.X > 0 and low >= 30,
+					m:GetFullName() .. (" %s at x %.1f, lowest %.1f over the slope"):format(tostring(style), cf.X, low))
+			end
+		end
+		check("w2 builds", mine == 1 and cabin == 1, ("%d mine entrances, %d log cabins"):format(mine, cabin))
+		-- lamps, the one light, the one plume; no campfire
+		local LAMPS = { GateLantern = true, LampGlass = true, NookLamp = true, MineLamp = true, CabinWindow = true }
+		local CAMP = { Campfire = true, Deco_Campfire = true, Flames = true, Fire = true, Brazier = true }
+		local nookLamps, lights, smokes = 0, 0, 0
+		each(function(d)
+			check("w2 no campfire", not CAMP[d.Name], d:GetFullName())
+			if d:IsA("BasePart") and d.Material == Enum.Material.Neon and not d:FindFirstAncestor("Cascade") then
+				check("w2 lamps", LAMPS[d.Name] == true and CS:HasTag(d, "Glow"), d:GetFullName())
+				if d.Name == "NookLamp" then nookLamps += 1 end
+			elseif d:IsA("PointLight") then
+				lights += 1
+				check("w2 lamps", d.Parent.Name == "MineLamp" and d.Range <= 10.01 and d.Brightness <= 0.81, d:GetFullName())
+			elseif d:IsA("Attachment") and d.Name == "Smoke" and d:FindFirstChildOfClass("ParticleEmitter") then
+				smokes += 1
+				check("w2 chimney smoke", d.Parent.Name == "ChimneyTop" and d:FindFirstAncestor("WallBuild") ~= nil, d:GetFullName())
+			end
+		end)
+		check("w2 lamps", nookLamps <= 2 and lights == 1, ("%d nook lamps, %d lights"):format(nookLamps, lights))
+		check("w2 chimney smoke", smokes == 1, smokes .. " smoke plumes")
+		-- the roots hang high, the fall is in the zone's middle
+		for _, x in ipairs(roots.walls) do
+			if x:IsA("BasePart") and (x.Name == "Root" or x.Name == "Shelf") then
+				check("w2 roots up high", overSlope(x) >= 30 and math.abs(x.Position.X) >= 89, x:GetFullName())
+			elseif x:IsA("Model") and x.Name == "Cascade" then
+				local pool = x:FindFirstChild("CascadePool")
+				check("w2 cascade in the middle", pool ~= nil and pool.Position.Z <= -445 and pool.Position.Z >= -535, x:GetFullName())
+			end
+		end
+		-- the sky and the nooks
+		local leaves, clouds, boxes = 0, 0, 0
+		for _, x in ipairs(roots.dressing) do
+			if x.Name == "Faller" then leaves += 1
+			elseif x.Name == "SkyCloud" then clouds += 1
+			elseif x.Name == "Particles" then
+				boxes += 1
+				local e = x:FindFirstChildOfClass("ParticleEmitter")
+				check("w2 sky", e ~= nil and e.Rate == 5, x:GetFullName())
+			elseif x:IsA("Model") and x.Name == "Nook" then
+				local plants = x:FindFirstChild("Plants")
+				check("w2 nooks", plants ~= nil and CS:HasTag(plants, "Lively") and plants:GetAttribute("Motion") == "Sway", x:GetFullName())
+			end
+		end
+		check("w2 sky", leaves == 24 and clouds == 2 and boxes == 1, ("%d leaves, %d clouds, %d particle boxes"):format(leaves, clouds, boxes))
+	end
+```
+
+Run it as shared 7.4 says: once with `PlazaAreas[2]` false (WORLD[2] never runs; exactly `PASS`), once true (every check
+above and every shared Plaza check PASS; mapcheck prints `plaza 2: dressing ..., obstacles ... (cap ...), walls ...,
+kept ..., new ...` above its PASS: expect about 207, 120-144 (cap 194-234), about 138, about 170, about 480).
 
 ## 15. The screenshots that prove it
 
-(pending)
+Shot as shared 8.1 says: the views of `build/cameras.luau` (world 2) and the `odds` view Task 0 adds (shared 8.2),
+FieldOfView 70, `CFrame.lookAt(eye, target)`, the Studio window at 2260 x 768 and on screen, edit mode right after a full
+rebuild with `PlazaAreas[2]` on. Each after-shot `.superpowers/sdd/2026-10-30-worlds-plaza/shots/world2-<view>.png` is
+read side by side with its `world2-<view>-before.png` and gets one line in the task report (shared 8.4).
+
+| Shot | Eye | Target | It proves (pass if all hold) |
+|---|---|---|---|
+| `world2-foot` | (0, 76.6, -362) | (0, 104.3, -510) | the zone up the slope from just past the gate: the odds board at the left edge, the mine (left, about 75 ahead), the fall and the cabin on the right, roots and fungi on both walls, the wall-top pines on both skylines; obstacles in their old places in their new looks; the floor open (nothing standing on it but obstacles, each with one patch and at most one fern or mushroom). Count: at most 19 standing pieces over the zone (8 nooks, 6 wall tops, 2 builds, 1 fall, the gate, the odds board), 6.8 per 100 studs (shared 8.4 rule 2: at most 7) |
+| `world2-top` | (0, 145, -645) | (0, 81.4, -450) | the zone from world 3's gate looking down: the same count; muted greens and timber; the LEVEL board and gate pillars at the far end; no Neon but small lamps |
+| `world2-above` | (0, 290, -210) | (0, 90, -510) | the canyon from above: 6 evenly spaced pine pairs on the wall tops (today a crowded row of about 22 voxel pines and stumps), one fall, two builds, the beam across at -350.5 on its stone pads |
+| `world2-sign` | (0, 106.9, -295.5) | (0, 110.9, -350.5) | the LEVEL board readable: "LEVEL 2", "PINE FOREST", "50 SPEED", the red dash, cream panel on timber; the beam on its pads; the gate pillars with their lanterns and the two green banners with the cream pine |
+| `world2-wall` | (20, 108.6, -460) | (110, 131.4, -520) | the right wall: the fall (from the wall top into its flat-rimmed pool), the cabin on its deck 41 up with its warm window and thin smoke, roots with cream and tan shelf fungi, the strata, the wall grass, pines on the top; no ledges, no lanterns on the face. (If `fallSpot` fell back to the left wall, the report says so and `world2-foot` shows the fall.) |
+| `world2-egg` | (56.1, 104.5, -535.9) | (62.1, 101.5, -543.9) | the Large egg exactly where it stood (shared 8.4 rule 7); no red mushroom, no gold cart behind it; nothing new on the floor near it |
+| `world2-odds` | (-72, 71.9, -368) | (-95.6, 71.0, -368) | the odds board readable: "FOREST EGG", the dash, COMMON 40%, UNCOMMON 35%, RARE 20%, EPIC 5% with their coloured dots; its posts, cap and lamp |
+| `world1-top` (retake) | (0, 85, -365) | (0, 21.4, -170) | its eye stands in area 2 (shared 8.3): world 1 below looks as it did (its own before- or after-shot); world 2's gate pillars and the back of the LEVEL board are the only world 2 pieces in it |
+
+Also in the report (shared 9.2 step 9): the fingerprint (all 9 lines equal), the full suite (mapcheck PASS with the
+`plaza 2: ...` counts above it; every playtest check PASS but `serversize`; `gate.luau` checks the 15 studs each side of
+z -350 and -630), and which `FALLS` entry `fallSpot` picked.
 
 ## 16. Why it is calmer than before
 
-(pending)
+Compared with `world2-*-before.png` and `.superpowers/recon/shots/world2-before.png`:
+
+1. **Far fewer pieces.** The before-shots show, in one zone: about 27 voxel props along the path's edges, about 22 more
+   on the wall tops, a campfire, 14 lantern posts, about 15 floating ledges with orange fungus, 8 builds and 2 falls:
+   close to 90 standing pieces over 280 studs (about 32 per 100). After: 19 (6.8 per 100), each one hand-built and
+   placed with room round it. The `above` pair shows it most: a solid row of voxel pines on both wall tops becomes six
+   spaced pairs.
+2. **The floor is open.** Today's edge props stand on the floor at x +-86..89, inside the roll zone, and every obstacle
+   sits in a ring of 5-12 grass tufts and 2-4 pebbles (`foot` and `top` before-shots). After: nothing stands on the
+   floor but the obstacles; the nooks keep to the cliffs' feet (|x| >= 95.3); an obstacle gets one patch of litter and
+   at most one fern or mushroom, a log none.
+3. **Muted colour.** Out go the saturated voxel greens, the red-and-white mushrooms (224, 46, 38), the orange fungus
+   (215, 125, 55), the orange leaves (saturation up to 0.83), the yellow banner letters and the rainbow odds text. In:
+   three deep pine greens, timber browns, grey stone, moss, cream and tan accents, every part at saturation 0.75 or
+   less, and the hub's cream signs.
+4. **Gentle light and motion.** 14 flickering lanterns (period 0.7) and 14 PointLights become 7 small lamps breathing
+   slowly (period 5) and 1 light; 50 leaves become 24, the fireflies' 10 specks a second become 5, 3 clouds become 2; the
+   campfire's flames go; one thin chimney plume stays. Pines and ferns sway softly (0.02-0.05 rad over 6-7 s).
+5. **Hand-built, like the hub.** Blender voxel meshes give way to plain studded parts: the hub's stone pillars,
+   lanterns and cloth banners at the gate, its cream boards for the LEVEL sign and the odds, timber builds in the
+   plots' manner. No food variants, no gold, no camp props, nothing figurative.
+6. **Still the Pine Forest.** Pines everywhere (the wall tops, the trees, the landmarks, the banners' emblem), timber
+   everywhere (the beam, the boards, the mine's frame, the cabin, the log piles, the logs' cut ends), roots and shelf
+   fungi on the rock, mushrooms and ferns at the cliffs' feet, warm lamps, the mine and the log cabin, the waterfall,
+   falling autumn leaves and glowing specks in the air.
+7. **Lighter for phones.** About 650 parts instead of about 1,500, no MeshParts or stud Textures, 7 Neon parts, 1 light,
+   4 emitters, 1 sound.

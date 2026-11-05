@@ -115,6 +115,7 @@ do -- world 4, Volcano Ridge (design/world4.md)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
 		local sf = stadium:FindFirstChild("World" .. k)
 		kit.cascade = pickFall() -- (draws nothing; colliders and eggs are already built)
+		kit.rl = rl -- the wall builds' draw(b) gets no stream, so their two glows read it here
 		Plaza.levelSign(sf, k, kit, rl)
 		Plaza.oddsBoard(sf, k, kit, rl)
 		Plaza.gatePillars(sf, k, kit, rl)
@@ -138,7 +139,11 @@ Two placement helpers, locals of the block, used by nooks and looks (they draw n
 local function stand(props, x, h, z, turn) props.CFrame = CFrame.new(x, Util.TrackY(z) + h, z) * (turn or CFrame.identity); return deco(props) end
 local function flat(props, x, up, z, turn) props.CFrame = Util.TrackFrame(x, z) * CFrame.new(0, up, 0) * (turn or CFrame.identity); return deco(props) end
 local DISC = A(0, 0, rad(90)) -- turns a Cylinder (Size = height, d, d) upright, as Plaza.disc does
+local V = Vector3.new
 ```
+
+Locals of the block: pal, kit, stand, flat, DISC, V, smoke, FALLS, pickFall, plus a few kind tables (`NOOK`, `TOP`,
+`NOOK_ORDER`, `TOP_ORDER`): about 15, under shared 3.4's 40.
 
 And the area's one smoke plume (the old LIFE `puff` is deleted at the cleanup, so world 4 makes its own; mapcheck's
 lively tally counts an Attachment named `Smoke` with an emitter):
@@ -219,7 +224,9 @@ with `stand` or `flat` (section 4) at x = `side * (99 - inn)` and z + dz: `inn` 
 from x = +-99 toward the path. Every part keeps `inn + Size.X / 2 <= 3.4`, so its box stays at |x| >= 95.6 (roll zone
 rule, shared 4.0), and every centre at |x| <= 99.4 (<= 109). Each nook is under 6 tall and under 10 long in z. The plant
 group in each is one Model that sways from its foot: `lively(m, "Sway", amp, period, { Pivot = foot }, rl)`, where
-`foot = CFrame.new(side * (99 - inn), Util.TrackY(z + dz), z + dz)` of its first part.
+`foot = CFrame.new(side * (99 - inn), Util.TrackY(z + dz), z + dz)` of its first part. Each part's props carry its
+`Name`, `Shape`, `Size`, `Color = pal.<key>` and `Parent` (the plant Model for the plant's parts, else the `Nook`);
+the plant Model is parented to the `Nook`, its `WorldPivot` set to `foot`, then made `lively`.
 
 **A, "basalt and shrub" (8 parts; Model `Shrub` = parts 5-8, Sway 0.05 rad, 6 s)**
 
@@ -473,38 +480,50 @@ round the fall's sheet and W/2 + 6 round each build). The kinds alternate by cal
 the roll zone's height band wherever the rock stands, and is stuck on the rock with `on.stick` (out <= 0.6), so its
 centre is at |x| >= 89 like today's veins (mapcheck "wall design hugs the cliffs").
 
-**BasaltRelief** (7 parts): columnar jointing set into the face.
-```lua
-local base = g + 34 + rw:NextNumber(0, 6)
-local H = { 14, 10, 16, 8, 12 }
-for i = 1, 5 do -- five columns side by side, 1.9 apart along the wall
-	local h = H[i] * rw:NextNumber(0.85, 1.1)
-	local p = on.stick({ Name = "Column", Size = Vector3.new(1.8, h, 1.0), Color = ({ pal.basalt, pal.rock, pal.stone, pal.rockDk, pal.basalt })[i] },
-		d + (i - 3) * 1.9, base + h / 2, 0.5)
-	if p and (i == 1 or i == 3) then -- an ash ledge on two tops
-		deco({ Name = "ColumnCap", Size = Vector3.new(2.0, 0.3, 1.2), CFrame = p.CFrame * CFrame.new(0, h / 2 + 0.15, 0), Color = pal.ash, CastShadow = false, Parent = <the Model> })
-	end
-end
-```
-Highest top: g + 40 + 17.6 = g + 57.6 (< g + 64).
+**BasaltRelief** (7 parts: 5 columns, 2 ash caps): columnar jointing set into the face. **Seam** (6 parts: 4 lines,
+2 crust patches): a cooled lava vein, rust on the dark rock, no glow. The whole function:
 
-**Seam** (6 parts): a cooled lava vein, rust on the dark rock, no glow.
 ```lua
-local y = g + rw:NextNumber(58, 63)
-local p0 = on.rock(d, y)
-for i = 1, 4 do -- four segments zigzagging down, like the old zigzag but calm and not Neon
-	local d2, y2 = d + rw:NextNumber(-3, 3), y - rw:NextNumber(4, 6)
-	local p1, n = on.rock(d2, y2)
-	if not (p0 and p1) then break end
-	local mid, dir = (p0 + p1) / 2 + n * 0.15, p1 - p0
-	deco({ Name = "SeamLine", Size = Vector3.new(0.7, dir.Magnitude + 0.4, 0.3), CFrame = CFrame.lookAt(mid, mid + n, dir.Unit), Color = pal.seam, CastShadow = false, Parent = <the Model> })
-	if i == 2 or i == 4 then -- a darker crust patch at two bends
-		deco({ Name = "SeamCrust", Size = Vector3.new(1.6, 1.2, 0.25), CFrame = CFrame.lookAt(p1 + n * 0.12, p1 + n), Color = pal.rockDk, CastShadow = false, Parent = <the Model> })
+kit.feature = function(on, d, g, top, rw, rl)
+	kit.nFeature += 1
+	local m = Instance.new("Model"); m.Parent = design
+	if kit.nFeature % 2 == 1 then
+		m.Name = "BasaltRelief"
+		local base = g + 34 + rw:NextNumber(0, 6)
+		local H = { 14, 10, 16, 8, 12 }
+		for i = 1, 5 do -- five columns side by side, 1.9 apart along the wall
+			local h = H[i] * rw:NextNumber(0.85, 1.1)
+			local p = on.stick({ Name = "Column", Size = Vector3.new(1.8, h, 1.0), Color = ({ pal.basalt, pal.rock, pal.stone, pal.rockDk, pal.basalt })[i] },
+				d + (i - 3) * 1.9, base + h / 2, 0.5)
+			if p then
+				p.Parent = m
+				if i == 1 or i == 3 then -- an ash ledge on two tops
+					deco({ Name = "ColumnCap", Size = Vector3.new(2.0, 0.3, 1.2), CFrame = p.CFrame * CFrame.new(0, h / 2 + 0.15, 0), Color = pal.ash, CastShadow = false, Parent = m })
+				end
+			end
+		end
+	else
+		m.Name = "Seam"
+		local y = g + rw:NextNumber(58, 63)
+		local p0 = on.rock(d, y)
+		for i = 1, 4 do -- four segments zigzagging down, like the old zigzag (map.luau 1404-1419) but calm and not Neon
+			local d2, y2 = d + rw:NextNumber(-3, 3), y - rw:NextNumber(4, 6)
+			local p1, n = on.rock(d2, y2)
+			if not (p0 and p1) then break end
+			local mid, dir = (p0 + p1) / 2 + n * 0.15, p1 - p0
+			deco({ Name = "SeamLine", Size = Vector3.new(0.7, dir.Magnitude + 0.4, 0.3), CFrame = CFrame.lookAt(mid, mid + n, dir.Unit), Color = pal.seam, CastShadow = false, Parent = m })
+			if i == 2 or i == 4 then -- a darker crust patch at two bends
+				deco({ Name = "SeamCrust", Size = Vector3.new(1.6, 1.2, 0.25), CFrame = CFrame.lookAt(p1 + n * 0.12, p1 + n), Color = pal.rockDk, CastShadow = false, Parent = m })
+			end
+			p0, d, y = p1, d2, y2
+		end
 	end
-	p0, d, y = p1, d2, y2
+	if #m:GetChildren() == 0 then m:Destroy() end
 end
 ```
-Lowest point: g + 58 - 24 = g + 34. (The old `zigzag` used exactly this stick-and-lookAt pattern, map.luau 1404-1419.)
+BasaltRelief's highest top: g + 40 + 17.6 = g + 57.6; Seam's lowest point: g + 58 - 24 = g + 34. Both stay in
+g + 34 to g + 64. Spots start 20 studs inside the zone's stretch and a feature is at most ~10 wide, so every feature
+Model lies in area 4 (shared `areaOf`: its box centre).
 
 ## 9. The lava fall (the one cascade)
 
@@ -551,28 +570,355 @@ Large egg (-14.8, -1061.2) is 100 studs from the first candidate. Expected pick:
 
 ## 10. The two wall builds
 
-(pending)
+Both are drawn by `Plaza.wallBuild` (shared 4.9: full size, its own `BuildRock` slab, the old spot search over
+z + 0, -6, +6, -12, +12, and Plaza's `avoid`). Coordinates are the build's own: x along the wall, y up from its foot
+(the ground at its centre plus `up`), z out of the rock. `b.floor(x)` is the ground's height at x (the ground slopes
+2.4 studs across a 22-wide build). `rl` is not passed to `draw`, so `Plaza.build[4]` sets `kit.rl = rl` before
+`Plaza.walls` (section 4), and the draw functions use `kit.rl`. `V = Vector3.new` (a local of the world block).
+**Nothing in either build is a creature, a skull, a lair or a fire bowl; neither has a sound or a smoke.**
+`PLAZA_BUILDS[4] = { "Forge", "QuarryLedge" }`.
+
+### 10.1 Ground build `Forge` (replaces `LairGate`): left wall, z -975, W 22, H 16, up 0, out 2.2, 32 parts
+A smithy cut into the volcano: a stone doorway with a banded timber door and a small cream FORGE sign, a hearth whose
+ember bed glows under an iron hood and a stone chimney, a hammer on a tool bar, an anvil on a stump, a quench barrel
+and a stack of cut obsidian. Shallow (nothing more than 2.2 off the rock), so with Plaza's reach line (95.3) every
+piece stays at |x| >= 95.6. Avoid check at -975: the odds board (-928) is 47 away (needs 20), the gate 65 (needs 17).
+
+```lua
+draw = function(b)
+	local f = b.floor
+	local fd, fh, fa, fq, fc = f(-2), f(6.2), f(-8.2), f(9.6), f(-10.2) -- the ground at the door, hearth, anvil, barrel, stock
+	b.put({ Name = "DoorDark", Size = V(5.0, 7.6, 0.3), At = V(-2, fd + 3.7, 0.15), Color = pal.dark })
+	b.put({ Name = "Door", Size = V(4.2, 7.0, 0.4), At = V(-2, fd + 3.45, 0.5), Color = pal.wood })
+	for _, y in ipairs({ 1.6, 5.4 }) do b.put({ Name = "DoorStrap", Size = V(4.4, 0.35, 0.14), At = V(-2, fd + y, 0.77), Color = pal.metal }) end
+	b.put({ Name = "DoorRing", Shape = Enum.PartType.Ball, Size = V(0.5, 0.5, 0.5), At = V(-0.5, fd + 3.4, 0.82), Color = pal.brass })
+	for _, x in ipairs({ -5.2, 1.2 }) do -- each jamb from the ground at its own x up to the lintel
+		local lo, hi = f(x) - 0.1, fd + 7.9
+		b.put({ Name = "Jamb", Size = V(1.6, hi - lo, 1.3), At = V(x, (lo + hi) / 2, 0.65), Color = pal.stone })
+	end
+	b.put({ Name = "Lintel", Size = V(8.4, 1.4, 1.5), At = V(-2, fd + 8.6, 0.75), Color = pal.stoneDk })
+	b.put({ Name = "Keystone", Size = V(1.3, 1.9, 1.7), At = V(-2, fd + 8.9, 0.85), Color = pal.stone })
+	b.put({ Name = "DoorStep", Size = V(6.6, 1.4, 1.6), At = V(-2, fd - 0.2, 0.8), Color = pal.stoneDk })
+	Plaza.plazaFaces(b.put({ Name = "ForgeSign", Size = V(5.6, 1.5, 0.3), At = V(-2, fd + 10.6, 0.9), Color = pal.wood }),
+		{ { face = Enum.NormalId.Front, lines = { { "FORGE", 0.6, 0.42 } }, dash = 0.8 } })
+	b.put({ Name = "HearthBase", Size = V(4.6, 2.8, 2.0), At = V(6.2, fh + 1.3, 1.0), Color = pal.stone })
+	b.put({ Name = "Coals", Size = V(3.6, 0.3, 1.5), At = V(6.2, fh + 2.85, 1.0), Color = pal.rockDk })
+	local bed = b.put({ Name = "HearthBed", Size = V(2.4, 0.2, 1.1), At = V(6.2, fh + 3.05, 1.0), Color = pal.ember, Material = Enum.Material.Neon })
+	glow(bed, 4, 0.35, kit.rl)
+	local light = Instance.new("PointLight"); light.Range = 12; light.Brightness = 0.8; light.Color = pal.glow; light.Parent = bed
+	b.span({ Name = "Hood", Size = V(4.4, 0.35, 0), Color = pal.metal }, V(6.2, fh + 6.0, 2.0), V(6.2, fh + 8.2, 0.3))
+	b.put({ Name = "Chimney", Size = V(1.8, 7.6, 1.4), At = V(6.2, fh + 12.0, 0.7), Color = pal.stoneDk })
+	b.put({ Name = "ChimneyCap", Size = V(2.3, 0.4, 1.9), At = V(6.2, fh + 16.0, 0.7), Color = pal.metal })
+	b.put({ Name = "ToolBar", Size = V(3.0, 0.3, 0.3), At = V(2.8, f(2.8) + 5.4, 0.3), Color = pal.woodDk })
+	b.put({ Name = "HammerHandle", Size = V(0.25, 2.0, 0.25), At = V(2.2, f(2.8) + 4.2, 0.5), Color = pal.wood })
+	b.put({ Name = "HammerIron", Size = V(0.9, 0.45, 0.45), At = V(2.2, f(2.8) + 3.3, 0.5), Color = pal.metal })
+	b.put({ Name = "AnvilStump", Shape = Enum.PartType.Cylinder, Size = V(1.4, 1.8, 1.8), At = V(-8.2, fa + 0.6, 1.1), Turn = A(0, 0, rad(90)), Color = pal.bark })
+	b.put({ Name = "Anvil", Size = V(1.6, 0.6, 0.8), At = V(-8.2, fa + 1.6, 1.1), Color = pal.metal })
+	b.put({ Name = "AnvilTip", Size = V(0.7, 0.35, 0.45), At = V(-7.1, fa + 1.7, 1.1), Color = pal.metal })
+	b.put({ Name = "Barrel", Shape = Enum.PartType.Cylinder, Size = V(1.8, 1.6, 1.6), At = V(9.6, fq + 0.8, 1.0), Turn = A(0, 0, rad(90)), Color = pal.wood })
+	for _, y in ipairs({ 0.35, 1.3 }) do
+		b.put({ Name = "Hoop", Shape = Enum.PartType.Cylinder, Size = V(0.15, 1.7, 1.7), At = V(9.6, fq + y, 1.0), Turn = A(0, 0, rad(90)), Color = pal.metal })
+	end
+	b.put({ Name = "CutBlock", Size = V(1.6, 1.0, 1.4), At = V(-10.2, fc + 0.4, 0.9), Color = pal.obsidian })
+	b.put({ Name = "CutBlock", Size = V(1.2, 0.8, 1.0), At = V(-10.1, fc + 1.3, 0.8), Color = pal.obsidianHi })
+	b.put({ Name = "LampArm", Size = V(0.2, 0.2, 1.2), At = V(-6.6, fd + 6.9, 0.7), Color = pal.metal })
+	glow(b.put({ Name = "ForgeLamp", Size = V(0.8, 1.0, 0.8), At = V(-6.6, fd + 6.2, 1.2), Color = pal.glow, Material = Enum.Material.Neon }), 5, 0.3, kit.rl)
+	b.put({ Name = "LampHat", Size = V(1.0, 0.25, 1.0), At = V(-6.6, fd + 6.85, 1.2), Color = pal.metal })
+end
+```
+31 drawn parts + `BuildRock` = 32 (shared: 20-40). 2 Neon (each <= 2.5 on its longest side), 2 glows, 1 PointLight
+(Range 12, Brightness 0.8). Width 21.2 (x -11.0 to +10.4), top about 16 (the chimney cap). The sign uses the shared
+`plazaFaces` (cream panel, walnut "FORGE", red dash), like every Plaza sign.
+
+### 10.2 Face build `QuarryLedge` (replaces `DragonSkull`): right wall, z -1128, W 20, H 10, up 41, out 7.6, 33 parts
+Obsidian is cut up on the face and worked in the forge below: a timber deck bolted to the cliff on three struts, a
+railing, a small hut with a warmly lit window under a slate roof, a hoist arm with a rope and a bucket of obsidian,
+crates and cut blocks on the deck. **Why `up = 41`:** shared's face-build slab reaches 7 below the foot (`foot = -7`);
+at up 41 its lowest corner, even at the uphill end of a 22-wide slab, is 41 - 7 - 11 * 0.2143 = 31.6 studs over the
+ground, 30.9 measured square to the slope, so no part of this build can enter the roll zone however far the rock
+juts (at up 30 the slab would reach 23 over the ground and fail `plaza roll zone clear` wherever the rock stands in
+front of x = +-95.3). The build spans 34 to 52 over the ground; the wall top is at 70.
+
+```lua
+draw = function(b)
+	b.put({ Name = "Deck", Size = V(18, 0.8, 6.2), At = V(0, -0.4, 3.1), Color = pal.wood })
+	b.put({ Name = "DeckEdge", Size = V(18.2, 0.5, 0.4), At = V(0, -0.75, 6.3), Color = pal.woodDk })
+	for _, x in ipairs({ -7.5, 0, 7.5 }) do
+		b.span({ Name = "Strut", Size = V(0.7, 0.7, 0), Color = pal.woodDk }, V(x, -5.6, 0.35), V(x, -0.8, 5.2))
+		b.put({ Name = "StrutPlate", Size = V(1.3, 1.3, 0.25), At = V(x, -5.6, 0.12), Color = pal.metal })
+	end
+	for _, x in ipairs({ -8.7, -2.9, 2.9, 8.7 }) do b.put({ Name = "RailPost", Size = V(0.4, 2.4, 0.4), At = V(x, 1.2, 5.8), Color = pal.woodDk }) end
+	b.put({ Name = "Rail", Size = V(17.8, 0.3, 0.3), At = V(0, 2.3, 5.8), Color = pal.woodDk })
+	for _, x in ipairs({ -8.7, 8.7 }) do b.put({ Name = "Rail", Size = V(0.3, 0.3, 5.4), At = V(x, 2.3, 3.1), Color = pal.woodDk }) end
+	b.put({ Name = "Hut", Size = V(7.6, 6.0, 3.6), At = V(-4.6, 3.0, 1.8), Color = pal.wood })
+	b.put({ Name = "HutDoor", Size = V(1.5, 3.2, 0.2), At = V(-6.6, 1.6, 3.7), Color = pal.woodDk })
+	glow(b.put({ Name = "HutWindow", Size = V(1.8, 1.4, 0.2), At = V(-3.2, 3.6, 3.7), Color = pal.glow, Material = Enum.Material.Neon }), 5, 0.3, kit.rl)
+	b.put({ Name = "WindowSill", Size = V(2.2, 0.25, 0.4), At = V(-3.2, 2.8, 3.75), Color = pal.woodDk })
+	b.span({ Name = "Roof", Size = V(8.8, 0.45, 0), Color = pal.stoneDk }, V(-4.6, 7.9, -0.2), V(-4.6, 5.8, 4.6))
+	b.put({ Name = "HoistPost", Size = V(0.6, 7.0, 0.6), At = V(6.2, 3.5, 0.5), Color = pal.woodDk })
+	b.span({ Name = "HoistArm", Size = V(0.6, 0.6, 0), Color = pal.woodDk }, V(6.2, 6.8, 0.5), V(6.2, 6.8, 7.3))
+	b.span({ Name = "HoistBrace", Size = V(0.4, 0.4, 0), Color = pal.woodDk }, V(6.2, 4.0, 0.6), V(6.2, 6.6, 4.0))
+	b.put({ Name = "Pulley", Shape = Enum.PartType.Cylinder, Size = V(0.4, 0.9, 0.9), At = V(6.2, 6.3, 7.0), Color = pal.metal })
+	b.put({ Name = "HoistRope", Size = V(0.15, 3.6, 0.15), At = V(6.2, 4.4, 7.0), Color = pal.rope })
+	b.put({ Name = "Bucket", Shape = Enum.PartType.Cylinder, Size = V(1.1, 1.3, 1.3), At = V(6.2, 2.0, 7.0), Turn = A(0, 0, rad(90)), Color = pal.metal })
+	b.put({ Name = "Ore", Shape = Enum.PartType.Ball, Size = V(0.6, 0.6, 0.6), At = V(6.0, 2.65, 6.9), Color = pal.obsidian })
+	b.put({ Name = "Ore", Shape = Enum.PartType.Ball, Size = V(0.5, 0.5, 0.5), At = V(6.45, 2.6, 7.15), Color = pal.obsidianHi })
+	b.put({ Name = "Crate", Size = V(1.6, 1.6, 1.6), At = V(1.4, 0.8, 1.6), Color = pal.wood })
+	b.put({ Name = "Crate", Size = V(1.2, 1.2, 1.2), At = V(1.5, 2.2, 1.5), Color = pal.woodDk })
+	b.put({ Name = "CutBlock", Size = V(1.4, 0.8, 1.0), At = V(3.4, 0.4, 1.2), Color = pal.obsidian })
+	b.put({ Name = "CutBlock", Size = V(1.0, 0.6, 0.8), At = V(3.4, 1.1, 1.3), Color = pal.obsidianHi })
+end
+```
+32 drawn parts + `BuildRock` = 33. 1 Neon (the window, 1.8 on its longest side), 1 glow, no light. Outermost face
+7.6 off the rock (the hoist arm's end), so with Plaza's high reach line (83) every piece's centre stays at
+|x| >= 83.3 (mapcheck "wall design hugs the cliffs" wants >= 83 for build parts 14+ up). Nothing swings: the bucket
+hangs still (shared 4.0 allows one swing per area, the LEVEL board). Avoid check at -1128: the fall (-1056 or -1060
+on this wall) is at least 68 away (needs 24).
 
 ## 11. Sky, particles, fallers, motion, glow, sounds
 
-(pending)
+### 11.1 Sky (`Plaza.sky(sf, 4, kit, rd)`, shared 4.6-4.7)
+- Particles: one `Particles` box (184 x 1 x zone length - 20, 1 stud over the floor, invisible) with
+  `PARTICLES.Embers` at `kit.rate = 12` (was 30; shared's default for Embers): small sparks rising 15-40 studs and
+  fading. Detail.client still cuts it to 0.35x on low detail.
+- Two `SkyCloud`s (was 3) at z = -980 and -1120 (+-15), x within +-70, 100-125 over the slope, drifting (the old
+  `skyCloud`, on `rd`).
+- 24 ash `Faller`s (was 50) in `pal.fall` (120, 115, 115), (80, 75, 78), (160, 155, 150), over x -90..90,
+  z -1185..-915, each falling from 16-28 up (the old `fallers`, on `rd`).
+
+### 11.2 Every motion (`Lively`) in area 4
+
+| What | Motion | Amp | Period (s) | Pivot | Count |
+|---|---|---|---|---|---|
+| `SignHang` (LEVEL board) | Swing | rad(1) | 6 | the beam's underside | 1 |
+| `GateBanner` (in World4's `GatePillars`; pivots fall in area 3, the tally skips them by name) | Swing | 0.12 | 4.5 | its bar | 2 |
+| Nook plants: `Shrub` (A), `Tuft` (B, C), `Fireweed` (D) | Sway | 0.05, 0.06, 0.05 | 6, 5, 5.5 | the plant's foot | 8 |
+| Wall tops: `Pine` WallTop, the two `Pine`s of a PinePair, the Columns' `Tuft` | Sway | 0.03, 0.03, 0.06 | 7, 6.5, 5 | foot | 8 |
+| Tree looks (stone pines on the path) | Sway | 0.025 | 6 | the planted foot | 0-7 |
+| `SkyCloud` | Drift | 15-30 | 120 | (Reach 1500) | 2 |
+| `Faller` (ash) | Fall | its height + 1 | 8-13 | - | 24 |
+| Eggs (untouched, eggs task) | Hover | 0.5 | 2.8 | - | 6 |
+
+Plus one smoke plume (an Attachment `Smoke`, rate 1.5) on the Giant's `CraterEmber`. mapcheck's "lively area" for
+area 4: sway/bob/spin/smoke = 8 + 8 + trees + 1 >= 17 (>= 13 even if 4 nooks drop; needs 8), 6 hovering eggs,
+exactly 1 swing (`SignHang`). Instances tagged `Lively` in the roots: at most 1 + 2 + 8 + 8 + 7 + 2 + 24 = 52 (cap 60).
+Nothing on a boulder's look moves by Life (it rolls with its collider).
+
+### 11.3 Every glow (`Glow`, all Neon, all <= 2.5 on the longest side)
+
+| Part | Where | Period, depth | Count |
+|---|---|---|---|
+| `GateLantern` | gate pillars at z -910 (shared) | 5, 0.3 | 2 |
+| `LampGlass` | odds board (shared) | 5, 0.3 | 1 |
+| `CraterEmber` (Ball 2.2) | the Giant's crater | 5, 0.3 | 1 |
+| `VentEmber` (Ball 1.6) | the two vent mounds | 4.5, 0.35 | 2 |
+| `NookEmber` (Ball 0.8) | the two ember-vent nooks | 4.5, 0.35 | 2 |
+| `HearthBed` (2.4 x 0.2 x 1.1) | the Forge's hearth | 4, 0.35 | 1 |
+| `ForgeLamp` (0.8 x 1 x 0.8) | the Forge's door lamp | 5, 0.3 | 1 |
+| `HutWindow` (1.8 x 1.4 x 0.2) | the QuarryLedge's hut | 5, 0.3 | 1 |
+
+11 glows (`plaza glows` wants 2-12). Neon parts in the area: the fall's 11 + these 11 = **22** (phone limit 24). No
+Neon on the walls' features, the path or the signs.
+
+### 11.4 Lights, emitters, sounds
+- PointLights: 2 (limit 2): `HearthBed` (Range 12, Brightness 0.8, `pal.glow`) and `CraterEmber` (Range 16, Brightness
+  0.7, `pal.ember`). Today: 6-7 lava-pool lights (Range up to 16.5, Brightness 1.5).
+- ParticleEmitters: 4 (limit 4): the `Particles` box, the fall's `Flow` and `Embers`, the Giant's `Smoke`.
+- Glass: none.
+- Sounds kept: the lava fall's `LavaFall` loop only (made inside `cascade()`, volume 0.7, heard 140 studs). Gone: 6-7
+  `LavaPool` loops, the 8 `Fire` loops of the old fire bowls (2 per `LairGate`), the second `LavaFall`. Music and
+  ambience (`Config.Themes[4].Music`, `.Ambience`) are unchanged.
 
 ## 12. What is removed
 
-(pending)
+All by the shared strip (shared 1.2, 2.4) when `Config.Map.PlazaAreas[4]` is true; none of it is rebuilt.
+
+- **`Map/Stadium/World4`, every child:** `SignBeam`; the `SignBoard` model (`Banner`, 4 Neon `SignTrim`, ~8 chain
+  `SignHanger` links, 8 Neon `SignDecor` drips); `OddsSign`; ~77 `LavaFlow` segments with their Neon `Core` and
+  `Crust`; ~30 `CrustPlate`s; 6-7 `LavaPool`s with `Core`, `Crust`, a `LavaPool` sound, an `Embers` emitter and a
+  PointLight each; the old `Particles` box (rate 30); ~50 Blender decorations (`Deco_LavaPool`, `Deco_Obsidian`,
+  `Deco_Vent`, each vent with its smoke); 3 `SkyCloud`s; 50 `Faller`s.
+- **`Map/Track/Obstacles`, zone 4:** the Blender looks `Rock`, `Rock_Meatball`, `Rock_CoffeeCup`, `Log`,
+  `Log_Baguette`, `Tree_Lava` (with its `Embers` sparks), `Giant_Volcano` (smoke and sparks), the 4 landmark props
+  `Deco_Obsidian`, `Deco_Vent` (smoke); the welded `Boulder`/`Boulder_Pizza` looks on the 3 boulders; every pebble
+  `Rock`; 2 `Footing` slabs per obstacle; 5-12 ash `Cover` chunks per obstacle (40% with a Neon ember) and 6 per log;
+  the 3 old `SweepTrack`s (rebuilt the same size).
+- **`Map/WallDesign`, area 4:** ~31 `WallVein` zigzags and their `WallVeinGlow` pockets (all Neon); ~15 `WallLedge`
+  shelves with `WallLedgeTop` and `WallLedgeTuft`; both old `Cascade`s; all 8 old `WallBuild`s with their
+  `BuildRock`s: 4 `LairGate` (`GateDoor`, Neon `GateSeam`, `GateBand`, `GatePillar`, `GateLintel`, `Spike`, Neon
+  `SpikeTip`, `BrazierStand`, `Brazier` with flames and a `Fire` sound, Neon `Flame`) and 4 **`DragonSkull`**
+  (`Skull`, `Brow`, `EyeSocket`, Neon `Eye`, `Snout`, smoking `Nostril`, `Jaw`, `Fang`, `Horn`, Neon `Drool`).
+- **Kept, not removed:** `Strata`, `Cliff`, `WallGrass`, `WallGrassEdge`, the path, both gates, the 15 colliders,
+  the eggs.
 
 ## 13. Part budget
 
-(pending)
+BaseParts per shared 6 group (counted from the part lists above):
+
+| Group | Pieces | Parts |
+|---|---|---|
+| dressing | LevelSign 11, OddsBoard 7, GatePillars 18, 8 nooks (2 x (8 + 7 + 9 + 9)) 66, 6 wall tops (2 x (6 + 10 + 10)) 52, Particles 1, 2 SkyClouds 8-12, 24 Fallers | **187-191** (cap 260) |
+| obstacles | Rock 3 + Footing 1 + Cover 2 = 6; Tree 6 + 1 + 2 = 9; Log 5; Giant 11 + 1 + 2 = 14; Obsidian 10 + 1 + 2 = 13 (x2); Vent 9 + 1 + 2 = 12 (x2); RollingBoulder 4 + SweepTrack 1 = 5 (x3). The 7 singles give 35 (all logs) to 63 (all trees) | **114-142, about 126** (cap = the per-kind sum: 198-233) |
+| walls | features 8-12 x 6-7 (about 59, at most 84), the lava fall 32, Forge 32, QuarryLedge 33 | **about 156, at most 181** (cap 240) |
+| kept (not capped) | about 72 `Strata` + 96 `WallGrassEdge` | about 168 |
+| **new in all** | dressing + obstacles + walls | **about 470, at most 514** (about 640 with the kept parts) |
+
+Today's world 4 for comparison (worked out from map.luau, as the recon did): about 570 dressing parts (280 of them
+lava on the path, ~50 Blender props), about 240 obstacle parts (looks, pebbles, 2 footings and 5-12 cover each) and
+about 670 wall-design parts (~340 Neon vein parts, ~60 ledge parts, 2 falls, 8 builds): about 1,480 look parts, ~650
+of them Neon. After: about 470, 22 of them Neon. Phone limits (`plaza phone limits`): Neon 22/24, PointLights 2/2,
+ParticleEmitters 4/4, Glass 0/40, `Lively` <= 52/60, no MeshPart, Texture or Decal, one Sound (the fall's).
 
 ## 14. mapcheck: the new lines
 
-(pending)
+In `build/mapcheck.luau`'s Plaza block (shared 7.3), next to the other worlds' entries, after the shared helpers (so
+`slope`, `up`, `areaOf` are in scope):
+
+```lua
+PLAZA_BUILDS[4] = { "Forge", "QuarryLedge" }
+PLAZA_FALLS[4] = "Lava"
+WORLD[4] = function(k, roots) -- world 4, Volcano Ridge (design/world4.md section 14)
+	local LAVA = Color3.fromRGB(190, 90, 60)
+	local NEON_OK = { GateLantern = true, LampGlass = true, CraterEmber = true, VentEmber = true, NookEmber = true,
+		HearthBed = true, ForgeLamp = true, HutWindow = true }
+	local function box(p) -- the part's x range and its lowest height square to the slope
+		local x0, x1, h0, s = math.huge, -math.huge, math.huge, p.Size / 2
+		for i = 0, 7 do
+			local c = p.CFrame * Vector3.new((i % 2 * 2 - 1) * s.X, (i // 2 % 2 * 2 - 1) * s.Y, (i // 4 * 2 - 1) * s.Z)
+			x0, x1, h0 = math.min(x0, c.X), math.max(x1, c.X), math.min(h0, (c - slope):Dot(up))
+		end
+		return x0, x1, h0
+	end
+	local neon, smokes, lights = 0, {}, {}
+	for _, group in ipairs({ "dressing", "obstacles", "walls" }) do
+		for _, r in ipairs(roots[group]) do
+			local list = r:GetDescendants(); table.insert(list, r)
+			for _, p in ipairs(list) do
+				if p:IsA("Attachment") and p.Name == "Smoke" and p:FindFirstChildOfClass("ParticleEmitter") then table.insert(smokes, p) end
+				if p:IsA("PointLight") then table.insert(lights, p) end
+				if not p:IsA("BasePart") then continue end
+				local inFall = p:FindFirstAncestor("Cascade") ~= nil
+				if inFall and (p.Name == "CascadeSheet" or p.Name == "CascadeSpout" or p.Name == "CascadePool") then
+					local c = p.Color
+					check("w4 lava fall muted", math.abs(c.R - LAVA.R) + math.abs(c.G - LAVA.G) + math.abs(c.B - LAVA.B) < 3 / 255, p:GetFullName())
+				end
+				if p.Material == Enum.Material.Neon and not inFall then
+					neon += 1
+					check("w4 neon places", NEON_OK[p.Name] == true, p:GetFullName())
+				end
+				if group ~= "obstacles" and not inFall and p.Transparency < 1 and p:GetAttribute("Motion") ~= "Fall" then
+					local x0, x1, h0 = box(p)
+					check("w4 open floor", not (x1 > -95.2 and x0 < 95.2 and h0 < 30), p:GetFullName())
+				end
+			end
+		end
+	end
+	check("w4 neon places", neon <= 11, neon .. " small Neon lights")
+	local look = #smokes == 1 and smokes[1]:FindFirstAncestor("Look")
+	check("w4 one smoke", look and look.Parent:GetAttribute("Kind") == "Giant", #smokes .. " smoke plumes")
+	local lit = {}
+	for _, l in ipairs(lights) do lit[l.Parent.Name] = (lit[l.Parent.Name] or 0) + 1 end
+	check("w4 lights", #lights == 2 and lit.HearthBed == 1 and lit.CraterEmber == 1, #lights .. " PointLights")
+	for _, o in ipairs(CS:GetTagged("Obstacle")) do
+		local l = areaOf(o) == k and o:FindFirstChild("Look")
+		if not l then continue end -- (`plaza look` reports a missing look)
+		local n, g = 0, 0
+		for _, d in ipairs(l:GetDescendants()) do
+			if d:IsA("BasePart") and d.Material == Enum.Material.Neon then n += 1; if CS:HasTag(d, "Glow") then g += 1 end end
+		end
+		local want = (o:GetAttribute("Kind") == "Giant" or o:GetAttribute("Look") == "Deco_Vent") and 1 or 0
+		check("w4 glowing vents", n == want and g == want, ("%s: %d Neon, %d glowing"):format(o:GetFullName(), n, g))
+	end
+	for _, m in ipairs(roots.walls) do
+		local style = m.Name == "WallBuild" and m:GetAttribute("Style")
+		if style then
+			check("w4 build sides", (style == "Forge") == (m:GetBoundingBox().X < 0), m:GetFullName() .. " " .. style)
+			for _, p in ipairs(style == "QuarryLedge" and m:GetDescendants() or {}) do
+				if p:IsA("BasePart") then
+					local _, _, h0 = box(p)
+					check("w4 quarry ledge high", h0 >= 30, p:GetFullName() .. (" %.1f over the slope"):format(h0))
+				end
+			end
+		end
+	end
+	for _, m in ipairs(roots.dressing) do
+		if m.Name == "Nook" or m.Name == "WallTop" then
+			local n = CS:HasTag(m, "Lively") and 1 or 0
+			for _, d in ipairs(m:GetDescendants()) do if CS:HasTag(d, "Lively") then n += 1 end end
+			check("w4 plants move", n >= 1 and (m.Name == "WallTop" or n == 1), m:GetFullName() .. ": " .. n .. " movers")
+		end
+	end
+end
+```
+
+What each line asserts:
+
+| Check | Asserts |
+|---|---|
+| `w4 lava fall muted` | the fall's sheet, spout and pool are (190, 90, 60), not today's (255, 110, 30) |
+| `w4 neon places` | every Neon part outside the fall is one of the 8 named small lights, and there are at most 11 |
+| `w4 open floor` | no dressing or wall part (the fall, the ash fallers and the invisible particle box aside) stands over the floor (\|x\| < 95.2) lower than 30 over the slope, flat or not: no lava streams, pools or plates come back |
+| `w4 one smoke` | exactly one smoke plume in the area, on the Giant's look |
+| `w4 lights` | exactly 2 PointLights, one in the hearth and one in the crater |
+| `w4 glowing vents` | the Giant and each vent mound carry exactly one glowing Neon ember; every other look (rocks, logs, trees, obsidian, boulders) has none |
+| `w4 build sides` | the Forge stands on the left wall and the QuarryLedge on the right, whichever wall the fall picked |
+| `w4 quarry ledge high` | every QuarryLedge part, its slab included, is at least 30 over the slope (the `up = 41` decision) |
+| `w4 plants move` | each nook has exactly one swaying plant group and each wall top at least one mover |
+
+The shared checks of 7.3 (`plaza cascade` with `PLAZA_FALLS[4]`, `plaza wall builds` with `PLAZA_BUILDS[4]`, `plaza
+cover`, `plaza look`, `plaza look covers its collider`, `plaza look planted`, `plaza slider look welded`, `plaza level
+sign`, `plaza odds board`, `plaza gate pillars`, `plaza nooks and wall tops`, `plaza falling` (24 >= 20), `plaza
+glows` (11), `plaza palette`, `plaza small lights`, `no creatures`, `plaza budget`, `plaza phone limits`, `plaza roll
+zone clear`, `plaza decor flags`) all bind as written; the numbers above meet each. Names were checked against
+`no creatures`' word list: no part is called "...Head", "...Horn", "...Mouth" or "...Face" (hence `HammerIron`,
+`AnvilTip`, `VentPit`).
 
 ## 15. Screenshots that prove it
 
-(pending)
+The protocol is shared 8 (edit mode right after a rebuild, FieldOfView 70, `CFrame.lookAt(eye, target)`, the
+2260 x 768 window, no white captures). World 4's views from `build/cameras.luau` `[4]` plus Task 0's `odds` view, each
+saved as `shots/world4-<view>.png` next to its `-before`, and world 3's `top` retaken (its eye (0, 205, -925) stands in
+area 4):
+
+| View | Eye -> target | What the after-shot must show (pass) |
+|---|---|---|
+| `foot` | (0, 196.6, -922) -> (0, 224.3, -1070) | Open dark floor with only the obstacles on it (basalt rocks, charred logs, stone pines, obsidian outcrops, vent mounds, the cinder cone smoking at row 27), no lava on the floor; dark walls with strata, basalt reliefs and rust seams, no Neon veins; the one muted lava fall (right wall at -1060 when picked there); nooks low at both cliff feet; pines and basalt columns on the skyline; the QuarryLedge high on the right wall; ash falling. Count of standing pieces (Nook, WallTop, WallBuild, Cascade, gate, OddsBoard) at most 7 per 100 studs |
+| `top` | (0, 265, -1205) -> (0, 201.4, -1010) | The same zone from its top: the QuarryLedge near the camera on the right, the Forge far on the left, the LEVEL board far down at -910.5, at most 7 standing pieces per 100 studs |
+| `above` | (0, 410, -770) -> (0, 210, -1070) | From the air: no lava curls on the floor (today's foot-to-top scatter of orange streams and pools is gone), 6 calm wall tops instead of ~45 props, one fall |
+| `sign` | (0, 226.9, -855.5) -> (0, 230.9, -910.5) | The cream LEVEL board ("LEVEL 4 / VOLCANO RIDGE / 500 SPEED", walnut letters, red dash) on dark timber, its beam on two stone pads, iron ropes; below it the two stone gate pillars with warm lanterns and brick-red banners with a cream flame. No Neon trim, no drips |
+| `wall` | (20, 228.6, -1020) -> (110, 251.4, -1080) | The right wall: the lava fall and its flat rimmed pool (when picked on the right), the QuarryLedge with its lit window and hoist, seams and basalt reliefs, nooks at the foot. No skull, no lair gate, no ledges |
+| `egg` | (-8.8, 215.4, -1053.2) -> (-14.8, 212.4, -1061.2) | The Large egg on open ash, nothing glowing on the floor round it; the vent mound of row 25 and the left wall's nooks behind |
+| `odds` | (-72, 191.9, -928) -> (-95.6, 191.0, -928) | The timber odds board on its posts with its lamp; cream panel "LAVA EGG", RARE 35%, EPIC 35%, LEGENDARY 22%, MYTHIC 8% with coloured dots, all readable |
+| `world3-top` (retake) | (0, 205, -925) -> (0, 141.4, -730) | World 3 unchanged; only world 4's new gate pillars stand in the foreground |
+
+Each pair is read side by side and gets one line in the task report (shared 8.4: identity "dark rock with a little
+lava light", calmer, nothing on the floor but obstacles and the fall's flat pool, no creature, no saturated colour,
+Neon only on small lights and the one fall, cream signs, hub finish, obstacles and eggs where they stood).
 
 ## 16. Why it is calmer than before
 
-(pending)
+Compared with the before-shots (`.superpowers/recon/shots/world4-before.png`, `shots/world4-*-before.png`):
+
+- **The floor is open.** Before, the `foot`, `top`, `egg` and `above` shots show orange-and-yellow Neon lava streams
+  curling across the path, glowing pools with red halos and dark crust plates: about 280 parts on the walking and
+  rolling ground. After: nothing on the floor but the obstacles (with one small cinder clump each) and the fall's pool
+  lying flat at the wall's foot. `w4 open floor` keeps it that way.
+- **One lava light instead of hundreds.** Before: ~650 Neon parts (two full-height falls, ~31 zigzag veins per area
+  with pockets, the streams, the sign's trim and drips, ember chips in the cover, the builds' eyes, drool, spike tips
+  and flames). After: 22, of which 11 are the one fall in a muted (190, 90, 60) and 11 are small glints and lamps no
+  bigger than 2.4 studs. Glows ~50-60 -> 11, smoke plumes ~22 -> 1, lights ~7 -> 2, looping sounds ~16 -> 1, embers
+  rate 30 -> 12, ash 50 -> 24, clouds 3 -> 2.
+- **No creatures, no lair.** Before, the `wall` and `foot` shots show bone-white dragon skulls with glowing eyes and
+  fangs on both walls and spiked lair gates with fire bowls. After: a forge and a quarry ledge, both people's
+  work places, hand-built from timber, stone and iron in the area's dark palette.
+- **Fewer, better pieces.** Before: ~50 purple Blender props, 15 floating ledges, 8 builds, 2 falls and ~31 veins per
+  area: about 108 standing pieces along the edges, about 38 per 100 studs of path. After: 8 nooks, 6 wall tops,
+  2 builds, 1 fall, the gate and the odds board: 19, 6.8 per 100 studs. Look parts ~1,480 -> about 470.
+- **Muted and of a piece with the hub.** Before: saturated orange (255, 110, 30) everywhere and loud purple obsidian
+  (sat 0.54). After: every non-Neon colour at saturation <= 0.63 (basalt, ash, cinder, rust seams, olive pines, dusty
+  rose fireweed), studded plastic, timber and stone, cream signs with walnut letters and a red dash, like the hub.
+- **Gentle motion.** Plants and pines sway 1-3 degrees over 5-7 s, the board swings 1 degree, one smoke plume rises
+  slowly, embers and ash drift. Nothing spins, bobs or flickers fast.
+- **Still Volcano Ridge.** Dark rock walls and strata, the ash-coloured ground, one glowing lava fall with its rumble,
+  smoking cinder cone, ember-lit vents, obsidian, rust seams in the rock, rising embers and falling ash: dark rock with
+  a little lava light.
