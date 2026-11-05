@@ -4,7 +4,29 @@ IN PROGRESS (not yet critiqued; do not build from this yet)
 
 ## 0. Summary
 
-(pending)
+The eggs task (after all five worlds) restyles the 30 eggs the Plaza way without moving one: the same erng spots,
+turns and sizes, the same prompts, tags, attributes and Hover, the same rolling physics.
+- **Models (section 5):** the five Blender templates give way to hand-built ones of the same names, written into
+  `ReplicatedStorage.Models.Eggs` by a new edit-mode script, `build/eggs.luau` (complete in 7.1). Each egg is an
+  ellipsoid body (a Block part 2 x 2.6 x 2 holding a Sphere SpecialMesh, no asset) plus 7-10 plain parts in its
+  world's muted colours: Grassy cream with a green band, blossoms and a sprout; Forest moss green under a timber acorn
+  cap; Ice pale blue with a snow cap and snowflakes; Lava basalt with orange cracks and one glowing ember on the tip;
+  Celestial white stone with a gold band, ring, sparkles and finial. No halo, no wings. 8-11 parts each, at most one
+  small Neon point, everything SmoothPlastic and `NoStuds`.
+- **Spots (section 3):** a low two-disc stone ring under every egg (world kerb and stone, top 0.16 over the slope,
+  no collide/touch/query), built in PLAZA AREAS from `Plaza.palette`, outside the egg Model so it stays still while
+  the egg hovers.
+- **Labels (section 4):** the same BillboardGui, restyled as a small Plaza sign: cream panel, walnut LuckiestGuy
+  name, red dash, then a size dot and "LARGE · +25% LUCK" in FredokaOne.
+- **Rolling look (section 6):** `EggLook.Dress` is unchanged in logic and now drops nothing (every piece stays within
+  its 1.2 reach); `EggLook.Crack` finds the shell exactly on the ellipsoid instead of raycasting a box.
+- **Checks (section 8):** a new fingerprint line `EggSpots` pins every egg's spot, world, size and prompt before
+  anything changes; the `Eggs` line is re-baselined under a strict rule; mapcheck gets one always-on egg block
+  (models, spots, labels, palette, no creatures, nothing Dress would drop); egglook.luau measures cracks on the
+  ellipsoid and checks that nothing is dropped.
+- **Shots (section 9):** the five `egg` views, the five `foot` views, and a new lineup rig (`build/eggshow.luau`,
+  far above the map) with two views of the five eggs standing and rolling.
+- **Parts (sections 7.4, 11):** 348 in `Map/Eggs` (288 egg + 60 spot), replacing 96 MeshParts and 96 stud Textures.
 
 ## 1. What exists today (code facts)
 
@@ -928,8 +950,11 @@ to any area's Plaza roots, so no world budget of shared.md section 6 changes.
 2. **The `Eggs` fingerprint line changes by design.** The new `EggSpots` line (pinned before anything changes) is the
    proof that no egg moved; `Eggs` is re-baselined only under 8.1's rule. A reviewer should not read a changed
    `Eggs` line as a moved egg.
-3. **The body is a true ellipsoid**, not the old tapered egg (the Blender egg was 1.4% wider below its middle). At
-   game size the difference is not visible; it buys an exact shell for cracks and checks.
+3. **The body is a true ellipsoid**, not the old tapered egg: the Blender egg's upper half was about 12% slimmer than
+   its lower half at the same distance from the middle (`kit.py` `Egg.k(t) = 1 - 0.12 t`). Plain parts cannot taper a
+   single body, and two overlapping bodies would break the exact shell that the cracks, Dress's width and mapcheck's
+   height rule rely on. Every new egg marks its top (sprout, acorn cap, snow cap, vent and ember, ring and finial), so
+   it still reads as an upright egg; the shots (9.3, rule 1) are where the owner judges it.
 4. **Label pixels.** 184 x 54 px, offset-sized like today's 210 x 44; LuckiestGuy is wide, so CELESTIAL EGG sets the
    title height (about 17 px). If the `egg` shots show it too small, widen the panel to 200 px (title 18 px); nothing
    else moves.

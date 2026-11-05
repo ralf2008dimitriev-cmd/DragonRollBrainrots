@@ -493,7 +493,315 @@ crystals, snow piles) and the big igloo.
 
 ## 8. Obstacle looks, footing and cover
 
-(pending)
+### 8.1 How the looks attach (shared, recalled)
+`Plaza.looks(3, kit, ro, rl)` visits the 14 colliders in zone 3 in `Row` then x order and calls `kit[Kind](c, ro, rl)`;
+the Model it returns becomes `Look` under the collider, every part `deco`. The collider turns invisible
+(Transparency 1), except the IceBlock, which stays visible (8.7). A slider's look is welded and unanchored by
+`Plaza.looks` (Anchored false, Massless true, a WeldConstraint with Part0 = the collider); the kit builds it anchored
+in place at the collider's build-time CFrame (its `BaseCF`). Upright looks (Tree, Giant, Landmark) are planted by the
+kit (section 2.3). Every kind present in zone 3 has a look: Rock, Log, Tree, Giant, Landmark (three boxes) and
+IceBlock. The old themed variants (`Rock_Meatball`, `Rock_CoffeeCup` every 4th rock, `Log_Baguette` every 4th log)
+get the same look as their kind: the food jokes go. (`themed` still counts, so no stream moves.)
+
+Footprint rule (shared 4.8; checked by `plaza look covers its collider` for Rock, Log, Giant, Landmark): the look's
+part corners, in the collider's frame, span 0.75-1.25 of the collider's X x Z, and nothing reaches more than 0.4 past
+the collider's X and Z extent. Each kind below gives its spans.
+
+### 8.2 Rock (Ball s = 4-9, centre 0.3 s up the slope's normal): a snow-capped stone (3 parts)
+Built in the collider's own frame at its ground point `g = c.CFrame * CFrame.new(0, -0.3 s, 0)` (tilted with the
+slope, no yaw; the rock sits into the ground like its collider, whose bottom is 0.2 s under). Offsets in shares of s;
+`fx`, `fz` (two draws from ro) mirror the shape, so rocks differ.
+
+| Part | Shape | Size | Offset (x, y, z) x s | Colour |
+|---|---|---|---|---|
+| `Stone` | Ball | 0.94 s | (-0.04 fx, 0.30, 0.02 fz) | `pal.rock` (150, 158, 170) |
+| `Stone` | Ball | 0.50 s | (0.28 fx, 0.16, 0.20 fz) | `pal.rockDk` (120, 128, 140) |
+| `Snow` | Ball | 0.68 s | (-0.08 fx, 0.52, -0.02 fz) | `pal.snow` (244, 247, 250) |
+
+The snow ball pokes out of the big stone's top as a white dome (stone top 0.77 s, snow top 0.86 s). Spans: x -0.51 to
+0.53 s, z -0.45 to 0.49 s: 1.04 s x 0.94 s = 0.98 of s x s; the farthest reach, 0.53 s, is at most 0.27 past the
+collider for s <= 9.
+
+```lua
+		Rock = function(c, ro, rl) -- a snow-capped stone with a smaller one beside it (section 8.2)
+			local s = c.Size.X
+			local g = c.CFrame * CFrame.new(0, -0.3 * s, 0)
+			local fx, fz = ro:NextNumber() < 0.5 and -1 or 1, ro:NextNumber() < 0.5 and -1 or 1
+			local m = Instance.new("Model")
+			local function ball(name, d, x, y, z, colour)
+				bit(m, g, { Name = name, Shape = BALL, Size = Vector3.one * d * s, Color = colour }, fx * x * s, y * s, fz * z * s)
+			end
+			ball("Stone", 0.94, -0.04, 0.3, 0.02, pal.rock)
+			ball("Stone", 0.5, 0.28, 0.16, 0.2, pal.rockDk)
+			ball("Snow", 0.68, -0.08, 0.52, -0.02, pal.snow)
+			m.WorldPivot = g
+			return m
+		end,
+```
+
+### 8.3 Log (Cylinder 36 x 3.4 x 3.4 along its X, lying on the slope at a yaw): a log with a line of snow (5 parts)
+Built in the collider's frame (`c.CFrame`: X along the log, Y the slope's normal turned by its yaw). One draw (`f`,
+which end the long snow line starts from).
+
+| Part | Shape, size | Offset in the collider's frame | Colour |
+|---|---|---|---|
+| `Trunk` | Cylinder 36 x 3.2 x 3.2 | (0, 0, 0) | `pal.bark` (110, 88, 70) |
+| `CutEnd` x2 | Cylinder 0.3 x 3 x 3 | (+-18, 0, 0): 0.15 past each end | `pal.cut` (205, 185, 150) |
+| `Snow` | Block 20 x 0.5 x 1.2 | (-6 f, 1.65, 0): on top, 0.3 over the bark | `pal.snow` |
+| `Snow` | Block 7 x 0.4 x 1.0 | (10.5 f, 1.6, 0): a shorter piece after a 3-stud gap | `pal.snow` |
+
+Spans: 36.3 x 3.2 = 0.95 of 36 x 3.4. No Footing, no Cover (shared 4.8).
+
+```lua
+		Log = function(c, ro, rl) -- a log with a broken line of snow along its top (section 8.3)
+			local m = Instance.new("Model")
+			bit(m, c.CFrame, { Name = "Trunk", Shape = CYL, Size = V(36, 3.2, 3.2), Color = pal.bark }, 0, 0, 0)
+			for _, e in ipairs({ -1, 1 }) do bit(m, c.CFrame, { Name = "CutEnd", Shape = CYL, Size = V(0.3, 3, 3), Color = pal.cut }, e * 18, 0, 0) end
+			local f = ro:NextNumber() < 0.5 and -1 or 1
+			bit(m, c.CFrame, { Name = "Snow", Size = V(20, 0.5, 1.2), Color = pal.snow }, -6 * f, 1.65, 0)
+			bit(m, c.CFrame, { Name = "Snow", Size = V(7, 0.4, 1), Color = pal.snow }, 10.5 * f, 1.6, 0)
+			m.WorldPivot = c.CFrame
+			return m
+		end,
+```
+
+### 8.4 Tree (an upright Cylinder 10 s tall, 3 s across, s = 0.85-1.3): a snowy fir (6 parts)
+The trunk at the collider's size, and a crown of 5 parts (three tiers, two lines of snow) 7 s across whose bottom is
+6 s up; below 6 s nothing reaches past the trunk (shared 4.8). Built upright at the collider's ground point, planted,
+then the whole look sways gently (it is not a slider). No draws from ro.
+
+| Part | Cylinder, axis upright: length x across | Centre height | Colour |
+|---|---|---|---|
+| `Trunk` | 10 s x 3 s | 5 s | `pal.bark` |
+| `Tier` | 1.5 s x 7 s | 6.75 s (6.0-7.5 s) | `pal.leaf3` (60, 96, 84) |
+| `TierSnow` | 0.4 s x 5.6 s | 7.7 s | `pal.snow` |
+| `Tier` | 1.4 s x 5.2 s | 8.5 s | `pal.leaf` (74, 110, 96) |
+| `TierSnow` | 0.35 s x 4.0 s | 9.375 s | `pal.snow` |
+| `Tier` | 1.5 s x 3.4 s | 10.25 s (to 11 s) | `pal.leaf2` (90, 126, 110) |
+
+```lua
+		Tree = function(c, ro, rl) -- a snowy fir round the trunk collider (section 8.4)
+			local s = c.Size.X / 10
+			local foot = CFrame.new(c.Position - V(0, 5 * s, 0)) -- the collider stands from its ground point up
+			local m = Instance.new("Model")
+			upright(m, foot, "Trunk", pal.bark, 10 * s, 3 * s, 5 * s)
+			upright(m, foot, "Tier", pal.leaf3, 1.5 * s, 7 * s, 6.75 * s)
+			upright(m, foot, "TierSnow", pal.snow, 0.4 * s, 5.6 * s, 7.7 * s)
+			upright(m, foot, "Tier", pal.leaf, 1.4 * s, 5.2 * s, 8.5 * s)
+			upright(m, foot, "TierSnow", pal.snow, 0.35 * s, 4 * s, 9.375 * s)
+			upright(m, foot, "Tier", pal.leaf2, 1.5 * s, 3.4 * s, 10.25 * s)
+			m.WorldPivot = foot
+			plant(m)
+			lively(m, "Sway", 0.02, 6, { Pivot = m:GetPivot() }, rl)
+			return m
+		end,
+```
+
+(Planting lowers the look about 0.47 s below the collider, as the old prop was: the trunk's downhill edge goes 0.15
+under the slope. The crown is decoration, so a sway of 0.02 rad moves nothing the egg hits.)
+
+### 8.5 Giant (Ball s = 14-18, centre 0.3 s up the normal): a frost boulder (7 parts, 3 Glass)
+Two stones under a snow mantle with three ice shards frozen against it; about s x 0.85 s x s. Upright at the
+collider's ground point (F = `CFrame.new((c.CFrame * CFrame.new(0, -0.3 s, 0)).Position)`), then planted. `fx`
+(one draw) mirrors it across. Offsets and sizes in shares of s:
+
+| Part | Shape, size | Offset (x fx, y, z) | Turn | Colour |
+|---|---|---|---|---|
+| `Stone` | Ball 0.90 | (0, 0.30, 0.02) | - | `pal.rock` |
+| `Stone` | Ball 0.56 | (0.24, 0.20, -0.22) | - | `pal.rockDk` |
+| `Snow` | Ball 0.70 | (-0.04, 0.50, 0.04) | - | `pal.snow` |
+| `Snow` | Ball 0.40 | (0.26, 0.34, -0.24) | - | `pal.snow` |
+| `Ice` | Block 0.16 x 0.50 x 0.22, Glass 0.15 | (-0.39, 0.25, 0.12) | leans out 10 deg: `A(0, 0, fx * rad(10))` | `pal.ice` |
+| `Ice` | Block 0.14 x 0.36 x 0.20, Glass 0.15 | (-0.34, 0.18, 0.33) | `A(0, 0, fx * rad(8))` | `pal.iceDk` |
+| `Ice` | Block 0.18 x 0.30 x 0.14, Glass 0.15 | (0.10, 0.15, 0.42) | leans downhill 8 deg: `A(rad(8), 0, 0)` | `pal.ice` |
+
+Spans in the upright frame: x -0.512 to 0.52 s, z -0.50 to 0.51 s; in the collider's frame (tilted 12.09 degrees
+with the slope; a corner's z' = 0.978 dz - 0.209 dy from the collider's centre) z' runs -0.59 to 0.50 s. Footprint
+1.03 s x 1.09 s = 1.12 of s x s (limit 1.25). The farthest reach is 0.52 s, 0.36 past the collider at s = 18.
+
+```lua
+		Giant = function(c, ro, rl) -- a frost boulder: two stones under snow, three ice shards against it (section 8.5)
+			local s = c.Size.X
+			local F = CFrame.new((c.CFrame * CFrame.new(0, -0.3 * s, 0)).Position)
+			local fx = ro:NextNumber() < 0.5 and -1 or 1
+			local m = Instance.new("Model")
+			local function ball(name, d, x, y, z, colour)
+				bit(m, F, { Name = name, Shape = BALL, Size = Vector3.one * d * s, Color = colour }, fx * x * s, y * s, z * s)
+			end
+			local function shard(sx, sy, sz, x, y, z, turn, colour)
+				bit(m, F, { Name = "Ice", Size = V(sx * s, sy * s, sz * s), Color = colour, Material = GLASS, Transparency = 0.15 }, fx * x * s, y * s, z * s, turn)
+			end
+			ball("Stone", 0.9, 0, 0.3, 0.02, pal.rock)
+			ball("Stone", 0.56, 0.24, 0.2, -0.22, pal.rockDk)
+			ball("Snow", 0.7, -0.04, 0.5, 0.04, pal.snow)
+			ball("Snow", 0.4, 0.26, 0.34, -0.24, pal.snow)
+			shard(0.16, 0.5, 0.22, -0.39, 0.25, 0.12, A(0, 0, fx * rad(10)), pal.ice)
+			shard(0.14, 0.36, 0.2, -0.34, 0.18, 0.33, A(0, 0, fx * rad(8)), pal.iceDk)
+			shard(0.18, 0.3, 0.14, 0.1, 0.15, 0.42, A(rad(8), 0, 0), pal.ice)
+			m.WorldPivot = F
+			plant(m)
+			return m
+		end,
+```
+
+### 8.6 Landmark (an upright block, 0.92 x the old prop's box, turned by its yaw): by its `Look` attribute
+Built in the collider's frame at its ground point, `F = CFrame.new(c.Position.X, Util.TrackY(c.Position.Z),
+c.Position.Z) * c.CFrame.Rotation` (upright, with its yaw), sizes and offsets in shares of `L = c.Size`, then planted
+(the prop it replaces was planted the same way, so the look's bottom meets the collider's). No draws.
+
+**`Deco_Snowman` boxes (two): a rock tower, never a figure (8 parts).** Three rock columns of different heights on a
+broad foot, each with snow on its flat top: a frost-split tor. No Ball in it (no stacked balls), no hat, nothing on top
+that reads as a head; the tallest column stands off-centre.
+
+| Part | Block size (x L.X, L.Y, L.Z) | Offset (x L.X, L.Y, L.Z) | Colour |
+|---|---|---|---|
+| `SpireFoot` | 0.98, 0.20, 0.96 | (0, 0.10, 0) | `pal.rockDk` |
+| `FootSnow` | 0.92, 0.025, 0.90 | (0, 0.2075, 0) | `pal.snow` |
+| `Spire` | 0.60, 0.78, 0.56 | (-0.17, 0.59, 0.17) | `pal.rock` |
+| `Spire` | 0.48, 0.56, 0.52 | (0.22, 0.48, -0.20) | `pal.rockDk` |
+| `Spire` | 0.42, 0.36, 0.40 | (0.25, 0.38, 0.26) | `pal.stoneDk` (150, 162, 178) |
+| `SpireSnow` x3 | column size + 0.02 in x and z, 0.025 tall | on each column's top (y = its centre + half its height + 0.0125) | `pal.snow` |
+
+Spans 0.98 x 0.96 of the box (0.94). For a 15 x 38 x 15 box the columns are about 9 x 30, 7 x 21 and 6 x 14 on a
+foot 15 x 7.6: the foot covers the whole footprint up to egg height, where eggs hit.
+
+**`Deco_IceCrystal` box (one): a cluster of five ice crystals (7 parts, 5 Glass).** Square prisms, the middle one
+upright and the others leaning outward, on a snowy rock foot.
+
+| Part | Size | Offset (x L.X, y L.Y, z L.Z) | Turn | Colour |
+|---|---|---|---|---|
+| `CrystalFoot` | 0.98 L.X x 0.14 L.Y x 0.96 L.Z | (0, 0.07, 0) | - | `pal.rock` |
+| `FootSnow` | 0.92 L.X x 0.025 L.Y x 0.90 L.Z | (0, 0.1475, 0) | - | `pal.snow` |
+| `Crystal` | 0.34 L.X x 0.84 L.Y x 0.34 L.X, Glass 0.2 | (0, 0.56, 0) | - | `pal.ice` |
+| `Crystal` | 0.26 L.X x 0.60 L.Y x 0.26 L.X, Glass 0.15 | (0.20, 0.44, -0.12) | `A(0, 0, rad(-14))` | `pal.iceDk` |
+| `Crystal` | 0.24 L.X x 0.50 L.Y x 0.24 L.X, Glass 0.2 | (-0.22, 0.38, 0.10) | `A(0, 0, rad(14))` | `pal.ice` |
+| `Crystal` | 0.22 L.X x 0.42 L.Y x 0.22 L.X, Glass 0.15 | (0.06, 0.34, 0.28) | `A(rad(12), 0, 0)` | `pal.iceDk` |
+| `Crystal` | 0.20 L.X x 0.36 L.Y x 0.20 L.X, Glass 0.2 | (-0.04, 0.31, -0.30) | `A(rad(-12), 0, 0)` | `pal.ice` |
+
+Every crystal's bottom is in the foot's top (0.13-0.14 L.Y). With this box's shape (L.Y = 1.86 L.X, L.Z = 1.14 L.X)
+the leaning crystals reach at most 0.46 L.X in x and 0.45 L.Z in z; the foot sets the spans, 0.98 x 0.96 (0.94).
+
+**`Deco_Igloo` box (one): an igloo of snow courses (8 parts).** Five rings of snow blocks getting smaller upward (flat
+Cylinders, alternating pure and shaded snow, so the courses show), a short tunnel with a round roof, a dark doorway.
+
+| Part | Size | Offset (x L.X, y L.Y, z L.Z) | Colour |
+|---|---|---|---|
+| `IglooCourse` | Cylinder upright, 0.24 L.Y tall, 0.98 L.X across | (0, 0.12, -0.09) | `pal.snow` |
+| `IglooCourse` | 0.22 L.Y tall, 0.90 L.X across | (0, 0.35, -0.09) | `X3.snowSh` |
+| `IglooCourse` | 0.20 L.Y tall, 0.76 L.X across | (0, 0.56, -0.09) | `pal.snow` |
+| `IglooCourse` | 0.17 L.Y tall, 0.56 L.X across | (0, 0.745, -0.09) | `X3.snowSh` |
+| `IglooCourse` | 0.12 L.Y tall, 0.30 L.X across | (0, 0.89, -0.09) | `pal.snow` |
+| `IglooTunnel` | Block 0.46 L.X x 0.40 L.Y x 0.32 L.Z | (0, 0.20, 0.33) | `X3.snowSh` |
+| `IglooTunnelTop` | Cylinder along z: 0.32 L.Z long, 0.46 L.X across (turn `A(0, rad(90), 0)`) | (0, 0.40, 0.33) | `X3.snowSh` |
+| `IglooDoor` | Block 0.26 L.X x 0.30 L.Y x 0.04 L.Z | (0, 0.15, 0.49) | `X3.cave` (52, 64, 82) |
+
+Spans: x 0.98 L.X; z from the dome's back (-0.09 L.Z - 0.49 L.X = -0.50 L.Z, as L.Z = 1.2 L.X) to the door (0.51
+L.Z): 0.99 of the box.
+
+```lua
+		Landmark = function(c, ro, rl) -- fills the old prop's box with a piece of the snow world, by its Look (section 8.6)
+			local L, look = c.Size, c:GetAttribute("Look")
+			local F = CFrame.new(c.Position.X, Util.TrackY(c.Position.Z), c.Position.Z) * c.CFrame.Rotation
+			local m = Instance.new("Model")
+			local function box(name, sx, sy, sz, x, y, z, colour)
+				return bit(m, F, { Name = name, Size = V(sx * L.X, sy * L.Y, sz * L.Z), Color = colour }, x * L.X, y * L.Y, z * L.Z)
+			end
+			if look == "Deco_IceCrystal" then
+				box("CrystalFoot", 0.98, 0.14, 0.96, 0, 0.07, 0, pal.rock)
+				box("FootSnow", 0.92, 0.025, 0.9, 0, 0.1475, 0, pal.snow)
+				for _, q in ipairs({ -- across (x L.X), tall (x L.Y), x, y, z, turn, colour
+					{ 0.34, 0.84, 0, 0.56, 0, CFrame.identity, pal.ice }, { 0.26, 0.6, 0.2, 0.44, -0.12, A(0, 0, rad(-14)), pal.iceDk },
+					{ 0.24, 0.5, -0.22, 0.38, 0.1, A(0, 0, rad(14)), pal.ice }, { 0.22, 0.42, 0.06, 0.34, 0.28, A(rad(12), 0, 0), pal.iceDk },
+					{ 0.2, 0.36, -0.04, 0.31, -0.3, A(rad(-12), 0, 0), pal.ice } }) do
+					bit(m, F, { Name = "Crystal", Size = V(q[1] * L.X, q[2] * L.Y, q[1] * L.X), Color = q[7], Material = GLASS,
+						Transparency = q[7] == pal.ice and 0.2 or 0.15 }, q[3] * L.X, q[4] * L.Y, q[5] * L.Z, q[6])
+				end
+			elseif look == "Deco_Igloo" then
+				for i, q in ipairs({ { 0.98, 0.24, 0.12 }, { 0.9, 0.22, 0.35 }, { 0.76, 0.2, 0.56 }, { 0.56, 0.17, 0.745 }, { 0.3, 0.12, 0.89 } }) do
+					bit(m, F, { Name = "IglooCourse", Shape = CYL, Size = V(q[2] * L.Y, q[1] * L.X, q[1] * L.X), Color = i % 2 == 1 and pal.snow or X3.snowSh },
+						0, q[3] * L.Y, -0.09 * L.Z, UP)
+				end
+				box("IglooTunnel", 0.46, 0.4, 0.32, 0, 0.2, 0.33, X3.snowSh)
+				bit(m, F, { Name = "IglooTunnelTop", Shape = CYL, Size = V(0.32 * L.Z, 0.46 * L.X, 0.46 * L.X), Color = X3.snowSh },
+					0, 0.4 * L.Y, 0.33 * L.Z, A(0, rad(90), 0))
+				box("IglooDoor", 0.26, 0.3, 0.04, 0, 0.15, 0.49, X3.cave)
+			else -- Deco_Snowman (and any other prop): a rock tower of three columns on a broad foot
+				box("SpireFoot", 0.98, 0.2, 0.96, 0, 0.1, 0, pal.rockDk)
+				box("FootSnow", 0.92, 0.025, 0.9, 0, 0.2075, 0, pal.snow)
+				for _, q in ipairs({ { 0.6, 0.78, 0.56, -0.17, 0.59, 0.17, pal.rock }, { 0.48, 0.56, 0.52, 0.22, 0.48, -0.2, pal.rockDk },
+					{ 0.42, 0.36, 0.4, 0.25, 0.38, 0.26, pal.stoneDk } }) do
+					box("Spire", q[1], q[2], q[3], q[4], q[5], q[6], q[7])
+					box("SpireSnow", q[1] + 0.02, 0.025, q[3] + 0.02, q[4], q[5] + q[2] / 2 + 0.0125, q[6], pal.snow)
+				end
+			end
+			m.WorldPivot = F
+			plant(m)
+			return m
+		end,
+```
+
+### 8.7 IceBlock (a visible Glass cube s = 9-12, sliding across the path): ice with a snow cap and icicles (5 parts)
+The collider keeps its Material (Glass) and Transparency (0.15) and stays visible; its Color changes from
+(165, 220, 255) to `pal.iceDk` (160, 196, 220): a calmer, greyer ice that still reads clearly on the white path (a
+collider's Color is a look property, shared 2.2 rule 5). The look rides on it (welded by `Plaza.looks`; nothing in it
+is `Lively`), in the collider's frame `f = c.CFrame` (= its `BaseCF` at build time; X across the path, Y the slope's
+normal, Z downhill). No draws.
+
+| Part | Block size | Offset in the collider's frame | Colour |
+|---|---|---|---|
+| `IceSnow` | (s + 0.4) x 1.0 x (s + 0.4) | (0, s/2 + 0.4, 0): the cap, 0.2 over each edge, 0.1 into the top | `pal.snow` |
+| `IceSnow` | (s - 1.6) x 0.6 x (s - 2.2) | (0.3, s/2 + 1.2, -0.2): a softer drift on the cap | `pal.snow` |
+| `IceDrip` x3 | 0.45 x h x 0.45, h = 1.4, 2.1, 1.1 | (-0.30 s, 0.05 s, 0.32 s) across; y = s/2 - h/2; z = s/2 + 0.05: hanging on the downhill face, seen by players walking up | `pal.ice` |
+
+```lua
+		IceBlock = function(c, ro, rl) -- muted ice with a snow cap and three icicles; welded on by Plaza.looks (section 8.7)
+			local s, f = c.Size.X, c.CFrame
+			c.Color = pal.iceDk
+			local m = Instance.new("Model")
+			bit(m, f, { Name = "IceSnow", Size = V(s + 0.4, 1, s + 0.4), Color = pal.snow }, 0, s / 2 + 0.4, 0)
+			bit(m, f, { Name = "IceSnow", Size = V(s - 1.6, 0.6, s - 2.2), Color = pal.snow }, 0.3, s / 2 + 1.2, -0.2)
+			for _, q in ipairs({ { -0.3, 1.4 }, { 0.05, 2.1 }, { 0.32, 1.1 } }) do
+				bit(m, f, { Name = "IceDrip", Size = V(0.45, q[2], 0.45), Color = pal.ice }, q[1] * s, s / 2 - q[2] / 2, s / 2 + 0.05)
+			end
+			m.WorldPivot = f
+			return m
+		end,
+```
+
+The look reaches x = +-(s/2 + 0.2) and rides with the block to |x| 93.2 at the ends of its sweep: an obstacle's own
+look (shared 4.0 exception (a)).
+
+### 8.8 Footing, cover and the ice tracks
+- Footing (shared `Plaza.footing`): one `Footing` slab, 0.3 thick, (w + 2.5) x (d + 2.5), `pal.patch` (206, 219, 234),
+  trodden snow a shade darker and bluer than the floor (235, 245, 255), under every standing obstacle: rocks (s x s),
+  trees (the trunk, 3 s x 3 s, from `plant`), the giant (s x s) and the landmarks (their foot, about 0.98 L.X x
+  0.96 L.Z, from `plant`). Logs get none.
+- Cover: `kit.coverCount = 2`, `kit.cover(at, ro)`: a low snow drift of 2 parts, both named `Cover`, direct children
+  of `Map/Track/Obstacles`. On the white path they are quiet; they bank snow against the stone, as snow does.
+
+| Part | Shape, size | Where (`at`, a frame on the slope) | Colour |
+|---|---|---|---|
+| `Cover` | Cylinder disc, 0.5 thick, 2.8 across, lying on the slope | `at * CFrame.new(0, 0.2, 0) * UP` (from 0.05 under to 0.45 over the slope) | `X3.snowSh` |
+| `Cover` | Ball 1.6 | `at * CFrame.new(ro(-0.3, 0.3), 0.35, ro(-0.3, 0.3))` (top 1.15 over the slope) | `pal.snow` |
+
+  Inside a 1.6-radius circle round `at` (the disc reaches 1.4, the lump 1.1), 1.15 tall (limits 1.6 and 2.2).
+
+```lua
+		cover = function(at, ro) -- a low snow drift: a disc and a soft lump on it (section 8.8)
+			bit(obstacles, at, { Name = "Cover", Shape = CYL, Size = V(0.5, 2.8, 2.8), Color = X3.snowSh }, 0, 0.2, 0, UP)
+			bit(obstacles, at, { Name = "Cover", Shape = BALL, Size = V(1.6, 1.6, 1.6), Color = pal.snow }, ro:NextNumber(-0.3, 0.3), 0.35, ro:NextNumber(-0.3, 0.3))
+		end,
+```
+
+- Ice tracks (shared): under each IceBlock one `SweepTrack` 188 x 0.3 x 14, Glass, `pal.ice` (200, 226, 240),
+  across the path at its row (z -831 and -735), its top 0.2 over the slope. World 3 asks for Transparency 0.25 on it
+  (as the old track), so the snow shows through the ice a little.
+- No pebbles.
+
+Obstacle parts in zone 3: Rock 8 (look 3, footing 1, 2 drifts of 2), Tree 11, Log 5, Giant 12, rock tower 13,
+crystal cluster 12, igloo 13, IceBlock 6 (look 5, track 1). With the 7 singles unknown (Rock, Log or Tree): 35 to 77
+for them; 51 for the four landmarks; 12 for the giant; 12 for the ice. In all 110-152, about 128 expected (cap 222
+for this collider mix at worst, shared 6).
 
 ## 9. The canyon walls: feature, strata, ledges, wall grass, the cascade, the two builds
 
