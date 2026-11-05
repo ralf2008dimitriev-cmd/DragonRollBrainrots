@@ -18,6 +18,10 @@ GIT_INDEX_FILE=$IDX git read-tree HEAD
 GIT_INDEX_FILE=$IDX git add -A
 GIT_INDEX_FILE=$IDX git add -f .superpowers
 GIT_INDEX_FILE=$IDX git rm --cached -q --ignore-unmatch agentdb.rvf agentdb.rvf.lock
+# files the cloud owns stay out of the Mac's snapshot, so the cloud's merges of wip-snapshot never conflict on them
+GIT_INDEX_FILE=$IDX git rm -r --cached -q --ignore-unmatch .superpowers/sdd/2026-10-30-worlds-plaza/design \
+  .superpowers/sdd/2026-10-30-worlds-plaza/progress.md docs/superpowers/plans/2026-10-30-worlds-plaza.md \
+  docs/superpowers/specs/2026-10-30-worlds-plaza-design.md .superpowers/cloud/shift-log.md .superpowers/cloud/LOCK
 tree=$(GIT_INDEX_FILE=$IDX git write-tree); rm -f "$IDX"
 prev=$(git rev-parse -q --verify refs/heads/wip-snapshot || true)
 if [ -z "$prev" ] || [ "$(git rev-parse "$prev^{tree}")" != "$tree" ]; then
