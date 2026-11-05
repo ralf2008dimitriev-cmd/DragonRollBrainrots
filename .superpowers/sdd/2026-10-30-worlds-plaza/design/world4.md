@@ -110,7 +110,7 @@ do -- world 4, Volcano Ridge (design/world4.md)
 	local function flat(props, x, up, z, turn) <below> end
 	local function smoke(p, at) <below> end
 	local NOOK = <section 6.1: the four part tables A, B, C, D, rows as written there>
-	local NOOK_ORDER = { [1] = { "A", "C", "D" }, [-1] = { "C", "B" } } -- section 6.1
+	local NOOK_ORDER = { [1] = { "C", "D" }, [-1] = { "A", "C", "B" } } -- section 6.1
 	local TOP_ORDER = { [-1] = { "Pine", "PinePair", "Columns" }, [1] = { "Columns", "PinePair", "Pine" } } -- section 6.2
 	<section 9.1's block as written: local FALLS = ..., local function pickFall() ... end>
 	local kit = { pal = pal, rate = 12, coverCount = 1, nNook = { [-1] = 0, [1] = 0 }, nTop = { [-1] = 0, [1] = 0 }, nFeature = 0 }
@@ -252,21 +252,29 @@ listed spot, so no other spot shifts. The list comes with the fall's place from 
 
 | Fall at | `kit.nookSkip` | Nooks built (spot: side, kind) |
 |---|---|---|
-| right wall, -1060 / -1056 (expected) | { 1, 3, 4 } | 0: R A, 2: R C, 5: L C, 6: R D, 7: L B (5 nooks) |
-| left wall, -1095 / -1090 / -1098 | { 1, 3, 4, 6 } | 0: R A, 2: R C, 5: L C, 7: L B (4) |
-| right wall, -982 (last resort) | { 1, 2, 3, 4 } | 0: R A, 6: R C, 5: L C, 7: L B (4) |
+| right wall, -1060 / -1056 (expected) | { 0, 3, 4 } | 1: L A, 2: R C, 5: L C, 6: R D, 7: L B (5 nooks) |
+| left wall, -1095 / -1090 / -1098 | { 0, 3, 4, 6 } | 1: L A, 2: R C, 5: L C, 7: L B (4) |
+| right wall, -982 (last resort) | { 0, 1, 3, 4 } | 2: R C, 5: L A, 6: R D, 7: L C (4) |
 
-Spots 1 and 4 are the plaza critic's (spot 1 crowds the downhill window with the odds board, the Forge and three wall
-tops; spot 4 stands at the expected fall). Spot 3 is skipped as well because the Forge's spot search can put it
-anywhere in -1003..-1027 (section 10.1). Ruling: the plaza critic's 1,500 trials kept every window at 7 with
-{ 1, 4 } only because they held the Forge at its requested z; with the search's five offsets drawn as well, { 1, 4 }
-gives 8 in about 28% of builds (window about -1020..-1120: the fall, the Forge, nooks 3, 5 and 6 and wall tops
--1026.4, -1073.1, -1119.8). With the lists above, 3,000 simulated builds per fall spot (every nook jitter, each
-build at any of its five search spots that `avoid` allows, pool radius 7-8.5) all peak at 7 (section 15). No spot is
-ever dropped by the move rule in those builds, so `plaza nooks and wall tops` (4-8 nooks) holds.
+Why these spots. Spot 0 (right, at the gate corner): across the 3/4 border (shared A11) the window -833 .. -933
+holds world 3's wall tops -839.8 and -886.5 and nooks 6 and 7 (world3.md 6.2) with world 4's gate, odds board and
+first wall top (-933): 7, and spot 0 (-939.5 or so) would make it 8. Skipping it, the uphill side's own fix (A11),
+keeps that window at 7. Spot 4 stands at the expected fall (the plaza critic's skip). Spot 3 is skipped because the
+Forge's spot search can put it anywhere in -1003..-1027 (section 10.1). Spot 6 (left fall) or spot 1 (fall at -982)
+thin the window the fall lands in.
+
+Ruling: the plaza critic proposed { 1, 4 } and found every window at 7 in 1,500 trials, but those trials held the
+Forge at its requested z and left out world 3's pieces. With the build search's five offsets drawn too, { 1, 4 } gives
+8 in about 28% of builds (window about -1020 .. -1120: the fall, the Forge, nooks 3, 5 and 6, wall tops -1026.4,
+-1073.1, -1119.8), and the border window gives 8 whenever spot 0 stands. Spot 1 (left, -962.5) is kept in the
+expected case: with spot 0 gone the downhill window -928 .. -1028 holds the odds board, wall tops -933, -979.7 and
+-1026.4, nooks 1 and 2 and the Forge: 7. With the lists above, 1,000-3,000 simulated builds per fall spot (every nook
+jitter, each build at any of its five search spots that `avoid` allows, pool radius 7-8.5, world 3's last pieces at
+their jitter and its niche at any of its search spots) all peak at 7, in the zone and across the border (section 15).
+No spot is ever dropped by the move rule in those builds, so `plaza nooks and wall tops` (4-8 nooks) holds.
 
 Kind by side and call (`kit.nNook[side]` counts calls; no draws): `NOOK_ORDER[side][kit.nNook[side]]`, right side
-A, C, D; left side C, B. Every case above builds exactly two kind C nooks (the two Neon `NookEmber`s of 11.3).
+C, D; left side A, C, B. Every case above builds exactly two kind C nooks (the two Neon `NookEmber`s of 11.3).
 `kit.nook(at, side, rd, rl)`: z = `at.Position.Z`; build Model `Nook` with
 `WorldPivot = CFrame.new(side * 99, Util.TrackY(z), z)` and return it (Plaza.nooks parents it, shared A4). Every part is placed
 with `stand` or `flat` (section 4) at x = `side * (99 - inn)` and z + dz: `inn` is how far the part's centre stands in
@@ -335,7 +343,7 @@ the plant Model is parented to the `Nook`, its `WorldPivot` set to `foot`, then 
 
 Every Ball is uniform (shared A9). Widest x reach: C's VentBase, 1.2 + 4.2 / 2 = 3.3 (<= 3.4).
 
-5 nooks (A, C, D, C, B) = 42 parts at most (4 nooks: 33), 2 Neon glints (both kind C), 4-5 movers.
+5 nooks (A, C, C, D, B) = 42 parts at most (4 nooks: 33 or 35), 2 Neon glints (both kind C), 4-5 movers.
 
 ### 6.2 Wall tops (`kit.wallTop`, 6 spots from `Plaza.wallTops`, 6-10 parts each)
 Spots (shared 4.5): z = -933, -979.7, -1026.4, -1073.1, -1119.8, -1166.5; side left, right, left, right, left, right;
@@ -644,9 +652,9 @@ Before area 4 is switched on, the builder records the six egg positions of `Map/
 
 ```lua
 local FALLS = { -- { side, z, nook spots to skip (section 6.1) }
-	{ 1, -1060, { 1, 3, 4 } }, { 1, -1056, { 1, 3, 4 } },
-	{ -1, -1095, { 1, 3, 4, 6 } }, { -1, -1090, { 1, 3, 4, 6 } }, { -1, -1098, { 1, 3, 4, 6 } },
-	{ 1, -982, { 1, 2, 3, 4 } },
+	{ 1, -1060, { 0, 3, 4 } }, { 1, -1056, { 0, 3, 4 } },
+	{ -1, -1095, { 0, 3, 4, 6 } }, { -1, -1090, { 0, 3, 4, 6 } }, { -1, -1098, { 0, 3, 4, 6 } },
+	{ 1, -982, { 0, 1, 3, 4 } },
 }
 local function pickFall()
 	for _, f in ipairs(FALLS) do

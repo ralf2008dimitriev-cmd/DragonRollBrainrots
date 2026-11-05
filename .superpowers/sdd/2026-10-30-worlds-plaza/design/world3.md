@@ -1,4 +1,4 @@
-IN PROGRESS (revised round 1; second review pending)
+FINAL (critiqued by gameplay, plaza and build critics; revised; round-2 review passed)
 
 # World 3, Frozen Cliffs, in the Plaza way
 
@@ -1017,11 +1017,11 @@ before-shot shows a fall: keeping the fall there lets that pair compare like wit
 
 Fallbacks, in order, if `plaza cascade` fails (an egg within r + 9 of the pool, which only the build can show): right
 at z -812, then left (side = -1) at z -710, then left at z -704. Each meets the rules above: right -812 is 19 from
-the slider row -831 and 48 from the cave's farthest spot, row -799's lane-4 single stays 28 away, and the spout
+the slider row -831 and 48 from the cave's nearest spot (-764), row -799's lane-4 single stays 28 away, and the spout
 (-812 +- 5.5) keeps 6.6 clear of wall top 3's firs (they end at -799.9); left -710 and -704 are 25 and 31 from the
 slider row -735, 63 and 69 from the niche's nearest search spot (-773), and in the middle half; the left colliders
 there are lane-2 singles (x -34.8 +- 4, a log reaching x -56.8 at most, 28 from x -85.5) and row -671's lane-1 single
-(39 or more in z). (Right -800 fails: its spout would run into wall top 3's firs at -793.1. Left -783 .. -800, the
+(33 or more in z; a lane-1 log can come about 15.4 from the spout, just under the 16-stud picking guide, so the hard check is `plaza cascade`'s r + 4 test). (Right -800 fails: its spout would run into wall top 3's firs at -793.1. Left -783 .. -800, the
 first draft's, now meet the niche.) If all three fail too, shared A6: before building, record the six egg positions
 of `Map/Eggs/World3` (print `e.Name, e:GetPivot().Position` for each); pick a new `c.z` in the middle half by 4.9's
 numbers from those positions (no egg within 21 XZ of (side x 85.5, c.z), no slider row within 19, no collider box
@@ -1564,3 +1564,5 @@ sliding blocks of ice, ice crystals, an igloo, an ice cave, snowy firs.
 - plaza 5: every tower column leans 2 degrees toward the middle; snow caps follow each column (8.6).
 - Counts updated everywhere: budget 476 at most / 435 expected (605 with kept), dressing 178/176, obstacles 160/136, Glass 29, Lively 23-30, Sway 18-25, nook plants 5; shots (`foot`, `sign`, `wall`, `top`) and section 15 updated for the moved builds and 16 pieces.
 - Unresolved: the uphill cross-zone window (-840 .. -940) holds 8 with world 4's gate, odds board, first wall top and first nook at their nominal places; world 4's doc must skip or move one of its own (flagged in 6.2).
+
+Round-2 review (all three lenses): ok. Coordinator fixed two wording slips (§9.3: "nearest spot (-764)"; "33 or more in z", hard check r + 4). Open minor: the igloo's round dome leaves its two back box corners empty, 2-3 studs deep; A5 still passes; left as is.
