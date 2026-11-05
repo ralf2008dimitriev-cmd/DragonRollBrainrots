@@ -811,7 +811,7 @@ wall top (it faced -1119.8 at -1128). Avoid check over its search range -1128..-
 |---|---|---|---|---|---|
 | `SignHang` (LEVEL board) | Swing | rad(1) | 6 | the beam's underside | 1 |
 | `GateBanner` (in World4's `GatePillars`; pivots fall in area 3, the tally skips them by name) | Swing | 0.12 | 4.5 | its bar | 2 |
-| Nook plants: `Shrub` (A), `Tuft` (B, C), `Fireweed` (D) | Sway | 0.05, 0.06, 0.05 | 6, 5, 5.5 | the plant's foot | 8 |
+| Nook plants: `Shrub` (A), `Tuft` (B, C), `Fireweed` (D) | Sway | 0.05, 0.06, 0.05 | 6, 5, 5.5 | the plant's foot | 4-5 |
 | Wall tops: `Pine` WallTop, the two `Pine`s of a PinePair, the Columns' `Tuft` | Sway | 0.03, 0.03, 0.06 | 7, 6.5, 5 | foot | 8 |
 | Tree looks (stone pines on the path) | Sway | 0.025 | 6 | the planted foot | 0-7 |
 | `SkyCloud` | Drift | 15-30 | 120 | (Reach 1500) | 2 |
@@ -819,8 +819,8 @@ wall top (it faced -1119.8 at -1128). Avoid check over its search range -1128..-
 | Eggs (untouched, eggs task) | Hover | 0.5 | 2.8 | - | 6 |
 
 Plus one smoke plume (an Attachment `Smoke`, rate 1.5) on the Giant's `CraterEmber`. mapcheck's "lively area" for
-area 4: sway/bob/spin/smoke = 8 + 8 + trees + 1 >= 17 (>= 13 even if 4 nooks drop; needs 8), 6 hovering eggs,
-exactly 1 swing (`SignHang`). Instances tagged `Lively` in the roots: at most 1 + 2 + 8 + 8 + 7 + 2 + 24 = 52 (cap 60).
+area 4: sway/bob/spin/smoke = 4-5 + 8 + trees + 1 >= 13 (needs 8), 6 hovering eggs,
+exactly 1 swing (`SignHang`). Instances tagged `Lively` in the roots: at most 1 + 2 + 5 + 8 + 7 + 2 + 24 = 49 (cap 60).
 Nothing on a boulder's look moves by Life (it rolls with its collider).
 
 ### 11.3 Every glow (`Glow`, all Neon, all <= 2.5 on the longest side)
