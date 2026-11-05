@@ -158,7 +158,7 @@ do -- world 3, Frozen Cliffs (.superpowers/sdd/2026-10-30-worlds-plaza/design/wo
 			{ side = -1, z = -846, style = "CrystalNiche", W = 20, H = 16, up = 41, out = 4, draw = function(b) <9.4.2> end },
 		},
 		rate = 36, -- Snow (shared default 40; section 10.1)
-		nookSkip = <section 6.2>,
+		nookSkip = { 0, 3, 4 }, -- section 6.2: the gate corner's spot and the spots facing the two builds (shared A1)
 	}) do kit[key] = v end
 	Plaza.build[3] = function(k)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
@@ -185,7 +185,8 @@ Locals in the block: `pal`, `X3`, `V`, `BALL`, `CYL`, `GLASS`, `NEON`, `UP`, `bi
 `kit.nookN` in a function written inside `local kit = { ... }` would read the nil global `kit` and the first nook,
 feature or cave lamp would error.
 
-How the kit functions use the streams: `nook`, `wallTop` draw from `rd`; `feature` from `rw`; `Rock`..`IceBlock` and
+How the kit functions use the streams: `wallTop` draws from `rd` (`nook` draws nothing from it, so a skipped or
+dropped nook moves no other draw); `feature` from `rw`; `Rock`..`IceBlock` and
 `cover` from `ro`; every `lively`/`glow` call ends with `rl`. Each draw is listed with its piece, so the order is
 fixed by the shared call order (shared 4.1).
 
@@ -378,20 +379,48 @@ Colours: `Trunk` `pal.bark` (110, 88, 70); tiers `pal.leaf3` (60, 96, 84), `pal.
 ### 6.2 The spots (shared) and the two kinds
 `Plaza.nooks` (shared 4.5) picks 8 spots, 4 a side, at z = -630 - 35 (i + 0.5) + rd(-6, 6), right side for even i,
 moves a spot 12 studs toward the zone's middle when it is near a gate (20), the hatch band, an egg (4), the pool,
-a build or the odds board, and calls `kit.nook(at, side, rd, rl)` with the ground point at |x| 99. In zone 3 the
-first right spot (-647.5 +- 6) lies between the gate band and the ice cave (z -668, kept 14 clear): by its jitter it
-stays at -650..-653.5, or moves past the cave to -682..-686, or is dropped; the last left spot (-892.5 +- 6) may move
-12 off the level-4 gate band; the others stay. (`plaza nooks and wall tops` allows 4-8 nooks.)
+a build or the odds board, and calls `kit.nook(at, side, rd, rl)` with the ground point at |x| 99.
+`kit.nookSkip = { 0, 3, 4 }` (shared A1; 0-based in 4.5's order) leaves three of them unbuilt, so **5 nooks** are built:
 
-Two kinds alternate, by a counter in the kit, so each wall reads fir, crystal, fir, crystal from the gate up when no
-spot is dropped: calls 1 and 2 (the first right and first left spot) are fir nooks, 3 and 4 crystal nooks, 5 and 6
-fir, 7 and 8 crystal.
+| Spot i | z (nominal, +-6) | Side | Built? | Kind |
+|---|---|---|---|---|
+| 0 | -647.5, moved 12 off the gate band to about -650..-662 | right | no: the gate corner already holds the gate, the odds board and wall top 0 | - |
+| 1 | -682.5 | left | yes | fir |
+| 2 | -717.5 | right | yes | fir |
+| 3 | -752.5 | left | no: it faces the ice cave (right wall, z -752) | - |
+| 4 | -787.5 | right | no: it faces the crystal niche (left wall, z -785) | - |
+| 5 | -822.5 | left | yes | crystal |
+| 6 | -857.5 | right | yes | crystal |
+| 7 | -892.5, moved 12 off the level-4 gate band when below -890 (so -878..-890) | left | yes | fir |
+
+The built spots stay where 4.5 puts them: none is within W/2 + 4 = 14 of a build on its own wall (spot 2 is 22.5 or
+more from the cave's farthest search spot -740; spot 5 is 31.5 or more from the niche's -797), within 10 of the odds
+board, or within the pool's r + 4 (spot 6 is 43.5 or more from the fall at -808). (`plaza nooks and wall tops` allows
+4-8 nooks.)
+
+Crowding (shared A2, counted by 8.4 rule 2 on both walls: nooks, wall tops, builds, the cascade, the gate, the odds
+board). Area 3 has 16 pieces: 5 nooks, 6 wall tops (-653, -699.7, -746.4, -793.1, -839.8, -886.5), 2 builds (-752,
+-785), the fall (-808), the gate (-630), the odds board (-648); 5.7 per 100. Worked out over every window start, with
+every nook anywhere in its +-6 jitter and the builds at their z: **the worst 100-stud window holds 7**, for example
+z -716.5 .. -816.5 (nook 2, wall tops 2 and 3, the cave, the niche, the fall, nook 5) or -630 .. -730 (gate, odds
+board, wall tops 0 and 1, nooks 1 and 2: 6). Without the skips the middle held 9 (the builds moved into the middle
+half to thin the ends, plaza #1). Two cases can reach 8, and the builder sees them once on the built map (A2): (a) the
+wall-build spot search moves the niche to -791 or -797 (then -793 .. -893 holds wall tops 3-5, the niche, the fall and
+nooks 5-7): add 7 to `kit.nookSkip`; (b) the cascade moves to a fallback (9.3): recount. Windows across the zone ends:
+-600 .. -700 holds world 2's last wall top (-606.5) and last nook (about -600) with the gate, the odds board, wall
+tops 0-1 and nook 1: 7 (spot 0's skip is what keeps it at 7). The uphill end's window (-840 .. -940) holds 4 of area
+3's pieces (wall tops 4-5, nooks 6-7) and world 4's gate, odds board, first wall top and first nook: 8 unless world 4
+skips or moves one of its own; that window belongs to world 4's count (its gate corner), and is flagged there.
+
+Two kinds alternate, by a counter in the kit (it counts calls, so the skipped spots take nothing): calls 1 and 2
+(spots 1 and 2) are fir nooks, 3 and 4 (spots 5 and 6) crystal nooks, 5 (spot 7) a fir nook. Each wall reads fir,
+crystal (and the left wall fir again) from the gate up.
 
 Local offsets from the ground point `P = at.Position`: u toward the path (world x = P.X - side u), v up, w along +z
 (downhill). Every part keeps its inner face at u + (half its x extent) <= 3.7 (|x| >= 95.3) and its centre at
 u >= -10 (|x| <= 109).
 
-**Fir nook** (11 parts; 1 draw from rd, 2 from rl):
+**Fir nook** (11 parts; no draw from rd, 2 from rl):
 
 | Part | Shape, size | (u, v, w), turn | Colour | inner face u |
 |---|---|---|---|---|
@@ -399,7 +428,7 @@ u >= -10 (|x| <= 109).
 | `SnowBank` | Block 3.6 x 1.6 x 5 | (-0.2, 0.8, -0.6) | `X3.snowSh` (222, 230, 240) | 1.6 |
 | `Stone` | Ball 2.2 | (1.5, 0.7, 2.6) | `pal.rock` (150, 158, 170) | 2.6 |
 | `StoneSnow` | Ball 1.4 | (1.45, 1.35, 2.5) | `pal.snow` | 2.15 |
-| `Fir` (full, 7 parts) | h = rd(6, 7.2) | foot (-0.4, 1.4, -1.4) | section 6.1 | 1.83 at most |
+| `Fir` (full, 7 parts) | h = 6 + 1.2 x ((-P.Z) % 7) / 7: 6-7.2, set by the spot, no draw | foot (-0.4, 1.4, -1.4) | section 6.1 | 1.83 at most |
 
 It is 8 long in z, at most 8.6 tall (limits 10 and 9). The fir sways: Sway, 0.04 rad, 6.5 s, pivot at its foot.
 
@@ -413,12 +442,14 @@ It is 8 long in z, at most 8.6 tall (limits 10 and 9). The fir sways: Sway, 0.04
 | `NookCrystal` | Block 0.9 x 2.8 x 0.9, Glass, Transparency 0.15 | (1.0, 1.7, 0.4), `A(rad(10), 0, side * rad(20))` | `pal.iceDk` (160, 196, 220) | 1.9 |
 | `Stone` | Ball 1.8 | (1.9, 0.6, 2.4) | `pal.rockDk` (120, 128, 140) | 2.8 |
 | `StoneSnow` | Ball 1.1 | (1.85, 1.15, 2.35) | `pal.snow` | 2.4 |
-| Model `Shrub`: `Leaves` | Ball 1.8 | (-0.6, 1.6, -2.6) | `pal.leaf3` | 0.3 |
-| `Shrub`: `Leaves` | Ball 1.3 | (-0.2, 2.3, -2.2) | `pal.leaf` | 0.45 |
-| `Shrub`: `LeafSnow` | Ball 0.9 | (-0.3, 2.85, -2.3) | `pal.snow` | 0.15 |
+| Model `Shrub`: `Leaves` | Ball 1.8 | (-0.6, 1.5, -2.6) | `pal.leaf3` | 0.3 |
+| `Shrub`: `Leaves` | Ball 1.4, beside the first (not on it) | (0.4, 1.3, -1.8) | `pal.leaf` | 1.1 |
+| `Shrub`: `LeafSnow` | Block 1.0 x 0.25 x 0.8, flat on the larger ball | (-0.6, 2.32, -2.6) | `pal.snow` | -0.1 |
 
 (A lean about the z axis by +angle moves a part's top toward -x, so `side * angle` leans it toward the path on both
-walls.) 7 long in z, 4.4 tall. The juniper sways: Sway, 0.05 rad, 5.5 s, pivot at its foot (-0.6, 0.7, -2.6).
+walls.) 7 long in z, 4.4 tall. The juniper is two leaf balls side by side, low and wide, with a flat pad of snow:
+never three shrinking balls stacked with a white one on top (that read as a snowman). `w3 no stacked balls` (13.3)
+checks every `Shrub`. The juniper sways: Sway, 0.05 rad, 5.5 s, pivot at its foot (-0.6, 0.7, -2.6).
 
 Exact code:
 
@@ -439,7 +470,7 @@ Exact code:
 				put({ Name = "Stone", Shape = BALL, Size = V(2.2, 2.2, 2.2), Color = pal.rock }, 1.5, 0.7, 2.6)
 				put({ Name = "StoneSnow", Shape = BALL, Size = V(1.4, 1.4, 1.4), Color = pal.snow }, 1.45, 1.35, 2.5)
 				foot = at3(P, side, -0.4, 1.4, -1.4)
-				live = fir(m, foot, rd:NextNumber(6, 7.2), true)
+				live = fir(m, foot, 6 + 1.2 * ((-P.Z) % 7) / 7, true) -- no draw: a skipped spot moves nothing
 			else
 				put({ Name = "SnowBank", Size = V(5, 0.8, 7), Color = pal.snow }, 1.1, 0.4, 0)
 				put({ Name = "SnowBank", Size = V(3.4, 1.4, 4.4), Color = X3.snowSh }, -0.2, 0.7, 0.8)
@@ -449,9 +480,9 @@ Exact code:
 				put({ Name = "StoneSnow", Shape = BALL, Size = V(1.1, 1.1, 1.1), Color = pal.snow }, 1.85, 1.15, 2.35)
 				foot = at3(P, side, -0.6, 0.7, -2.6)
 				live = Instance.new("Model"); live.Name = "Shrub"
-				bit(live, foot, { Name = "Leaves", Shape = BALL, Size = V(1.8, 1.8, 1.8), Color = pal.leaf3 }, 0, 0.9, 0)
-				bit(live, foot, { Name = "Leaves", Shape = BALL, Size = V(1.3, 1.3, 1.3), Color = pal.leaf }, -side * 0.4, 1.6, 0.4)
-				bit(live, foot, { Name = "LeafSnow", Shape = BALL, Size = V(0.9, 0.9, 0.9), Color = pal.snow }, -side * 0.3, 2.15, 0.3)
+				bit(live, foot, { Name = "Leaves", Shape = BALL, Size = V(1.8, 1.8, 1.8), Color = pal.leaf3 }, 0, 0.8, 0)
+				bit(live, foot, { Name = "Leaves", Shape = BALL, Size = V(1.4, 1.4, 1.4), Color = pal.leaf }, -side * 1.0, 0.6, 0.8) -- beside it
+				bit(live, foot, { Name = "LeafSnow", Size = V(1.0, 0.25, 0.8), Color = pal.snow }, 0, 1.62, 0) -- a flat pad, not a ball
 				live.WorldPivot = foot; live.Parent = m
 			end
 			m.WorldPivot = CFrame.new(P)
@@ -462,8 +493,7 @@ Exact code:
 		end,
 ```
 
-Nooks in all: 8 (some may be dropped by the shared rules), 4 fir and 4 crystal, at most 80 parts, 8 Glass, 8 swaying
-plants. In the cliffs' worst spots (rock jutting to |x| 94-95) a nook sinks partly into the rock; that is allowed
+Nooks in all: 5 (spots 0, 3, 4 skipped), 3 fir and 2 crystal, at most 51 parts, 4 Glass, 5 swaying plants. In the cliffs' worst spots (rock jutting to |x| 94-95) a nook sinks partly into the rock; that is allowed
 (shared 4.5) and only hides it.
 
 ## 7. Wall tops
