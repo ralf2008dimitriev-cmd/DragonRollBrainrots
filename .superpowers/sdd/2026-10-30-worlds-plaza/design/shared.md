@@ -1372,3 +1372,28 @@ Sources: G = gameplay critic, P = plaza critic, B = build critic, M = the Mac's 
 - B11 (minor): at most 40 locals per world or shared block in PLAZA AREAS (3.4).
 - Also fixed while revising: 4.1's sample uses a literal area number K (`Plaza.build[k] = ...` outside the builder would index nil); `on` in 1.2 renamed `built`, cascade's model local `fallModel`, the cover count key `coverCount`; `Brazier` added to the old names; mapcheck prints each Plaza area's part counts above its final PASS (for 9.2's report).
 - No reviewer point was overruled, so the doc has no Ruling lines. World 4 keeps one muted Neon lava sheet, as plaza #1's own fix says; 4.9 gives the reason.
+
+## Amendments after FINAL (2026-11-05, from the world critiques; additive, nothing above changes)
+These came out of the world-doc critiques. They add to the framework; no earlier rule, name or number above is changed.
+The shared helpers they touch are written in the world 1 task (section 4 builders) or later; Task 0 is not affected.
+- A1 `kit.nookSkip`: an optional list of nook spot indexes (0-based, in the order 4.5 walks them). `Plaza.nooks` still
+  makes every spot's draws (jitter, kind) in the same order, then skips building a listed spot. So skipping never shifts
+  another spot. Used by worlds 2 and 4 to stop a nook standing across from a wall build.
+- A2 Crowding is judged per window, not per zone: every 100-stud window of path (both walls, counted by 8.4 rule 2)
+  holds at most 7 pieces. Each world doc states its worst window. The builder counts windows on the built map from the
+  `foot` and `top` views.
+- A3 Restyling frozen effects without draws: after `Plaza.sky` / `Plaza.walls`, a world block may set properties
+  (Color, LightEmission, Size, Speed, Acceleration) of the area's kept `Particles` emitter and recolour its `Cascade`'s
+  `FallStreak` / `PoolRipple` parts. No random draws, no new parts. Used by world 2 (the kept Fireflies emitter becomes
+  pale "dust motes": the old look reads as insects) and world 4 (lava streaks muted).
+- A4 Pinned by world 1 (FINAL), for every world: `Plaza.looks` footing rule (Tree and upright Landmark take `plant`'s
+  w x d; Rock, Giant and Ball Landmarks use `c.Size.X` square; Log has no footing; Rock is never planted).
+  `kit.cover(at, ro)`: `at` is a CFrame, `Util.TrackFrame(px, pz)`. `Plaza.nooks` / `Plaza.wallTops` set
+  `m.Parent = sf` on what the kit returns. World 1's finish uses flat lamps at the kerb ends, not bollards (4.5's
+  bollards would stand in the lane where eggs hug the cliff).
+- A5 Looks fill their collider in height, not only in footprint: a Landmark or Giant look must reach at least
+  0.85 x the collider's height, and every quarter of the collider's box (split at its centre in X and Z) must hold a
+  part reaching 0.45 of its height. Otherwise a ball or a jumping egg hits an invisible wall. Worlds 2-4 add a
+  `wK look fills` line to their `WORLD[k]` block; worlds 1 and 5 were checked by hand in their critiques.
+- A6 A cascade's fallback list ends with a rule: record the six egg positions of `Map/Eggs/World<k>` before the area
+  is built; if every listed spot fails, pick a new spot by 4.9's numbers from those positions and say so in the ledger.

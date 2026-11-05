@@ -1,0 +1,7 @@
+# BUILD critic on world2.md: verdict ok (0 important, 4 minor)
+Checked: Luau valid, names in scope (Plaza.disc map.luau:180, on.stick 1940, plant returns w,d 572-594, Look attr 743, Kind 527; cascade rs + return m in the Mac's Task 0 work); 24 locals; consistent with world1 FINAL (posOf accepts CFrame or Vector3; footing rule); budget dressing 205-209/260, obstacles 120-144/194-234, walls 129-168/240, ~480; phone limits ok; nook faces >= 95.3; mine out 3.0, cabin out 6.0, slab 30.9; crown bottom ok; 10 w2 checks valid; cameras match build/cameras.luau:15-23.
+1. minor Giant footprint ratio stated 1.08 but in the tilted Ball collider frame (12.1 deg) the upright 0.9s stump widens Z to ~1.18s: ratio ~1.22 vs limit 1.25 (passes by ~2%); reaches ~0.67s vs shared 4.8's 0.5s+0.4. FIX: bark d 0.94s, flare 0.98s, height 0.8s (ratio ~1.08), or correct the numbers.
+2. minor Deco_Pine footing ~5 studs (plant sees only the trunk: lowest tier at 0.08H > 1 stud up) under a 13-18 crown; Cover lands ~2.5 from centre inside the invisible box. FIX: lowest tier <= 0.9 above the foot, or say in 8.5/8.7 the litter patch stays at the trunk.
+3. minor 8.3 "trunk is the collider exactly" not true after plant (trunk drops 0.32s+0.15). Reword.
+4. minor `each` helper loops pairs(roots) then ipairs: breaks if roots gains a non-list field. FIX: iterate { roots.dressing, roots.obstacles, roots.walls, roots.kept }.
+Notes: shared mapcheck changes (GateBanner skip, 7.2 guards, 7.3 block) are Task 0's work; fallSpot errors deliberately if no spot is clear.
