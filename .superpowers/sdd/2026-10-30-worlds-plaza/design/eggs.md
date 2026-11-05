@@ -1,4 +1,4 @@
-IN PROGRESS (not yet critiqued; do not build from this yet)
+FINAL (critiqued by gameplay, plaza and build critics; revised)
 
 # Eggs, the Plaza way (egg spots, labels, egg models, rolling look)
 
@@ -10,16 +10,19 @@ turns and sizes, the same prompts, tags, attributes and Hover, the same rolling 
   `ReplicatedStorage.Models.Eggs` by a new edit-mode script, `build/eggs.luau` (complete in 7.1). Each egg is an
   ellipsoid body (a Block part 2 x 2.6 x 2 holding a Sphere SpecialMesh, no asset) plus 7-10 plain parts in its
   world's muted colours: Grassy cream with a green band, blossoms and a sprout; Forest moss green under a timber acorn
-  cap; Ice pale blue with a snow cap and snowflakes; Lava basalt with orange cracks and one glowing ember on the tip;
-  Celestial white stone with a gold band, ring, sparkles and finial. No halo, no wings. 8-11 parts each, at most one
-  small Neon point, everything SmoothPlastic and `NoStuds`.
-- **Spots (section 3):** a low two-disc stone ring under every egg (world kerb and stone, top 0.16 over the slope,
+  cap; Ice deep ice blue with a snow cap and white snowflakes; Lava ash-grey stone with glowing-orange cracks and one
+  lit ember on the tip; Celestial white stone with a gold band, upper band, sparkles and finial. No halo, no wings.
+  8-11 parts each, at most one small Neon point, everything SmoothPlastic and `NoStuds`. The body is the one Sphere
+  SpecialMesh on a Block, the allowed exception to shared.md A9 (Balls uniform); every Ball part is uniform.
+- **Spots (section 3):** a low two-disc stone ring under every egg (world kerb and stone, world 4's centre its dark
+  `stoneDk`, top 0.16 over the slope,
   no collide/touch/query), built in PLAZA AREAS from `Plaza.palette`, outside the egg Model so it stays still while
   the egg hovers.
 - **Labels (section 4):** the same BillboardGui, restyled as a small Plaza sign: cream panel, walnut LuckiestGuy
   name, red dash, then a size dot and "LARGE  ·  +25% LUCK" in FredokaOne.
 - **Rolling look (section 6):** `EggLook.Dress` is unchanged in logic and now drops nothing (every piece stays within
-  its 1.2 reach); `EggLook.Crack` finds the shell exactly on the ellipsoid instead of raycasting a box.
+  its 1.2 reach); `EggLook.Crack` finds the shell exactly on the ellipsoid instead of raycasting a box, and never starts
+  a crack under a cap.
 - **Checks (section 8):** a new fingerprint line `EggSpots` pins every egg's spot, world, size and prompt before
   anything changes; the `Eggs` line is re-baselined under a strict rule; mapcheck gets one always-on egg block
   (models, spots, labels, palette, no creatures, nothing Dress would drop); egglook.luau measures cracks on the
@@ -30,9 +33,11 @@ turns and sizes, the same prompts, tags, attributes and Hover, the same rolling 
 
 ## 1. What exists today (code facts)
 
-Line numbers are today's files (`build/map.luau` 2,407 lines, `build/mapcheck.luau` 1,213). After Task 0 and the world
-tasks the EGGS section has moved down but its text is unchanged (shared.md 1.2: nothing in EGGS is edited before this
-task). Find it by its first comment line, `-- Six eggs per zone`.
+Line numbers are hints only: they were read from `build/map.luau` at 2,407 lines and `build/mapcheck.luau` at 1,213
+(map.luau is already 2,519, EGGS at about 833-915, and every world task moves it again). Every edit in sections 4 and
+7 names a text anchor; search for that, not for the number. After Task 0 and the world tasks the EGGS section has
+moved down but its text is unchanged (shared.md 1.2: nothing in EGGS is edited before this task). Find it by its first
+comment line, `-- Six eggs per zone`.
 
 **Placing (map.luau 773-855, section EGGS).** `erng = Random.new(13)`, `EGG_H = 2.6`. For each world k, sizes in the
 order Small, Small, Medium, Medium, Large, Large: up to 400 draws of `x` and `z` until `clearSpot` passes, then one yaw
@@ -98,7 +103,9 @@ with `MeshType = Sphere`, `Scale = (1, 1, 1)`, no MeshId or TextureId. A Sphere 
 body renders as an ellipsoid exactly 2 x 2.6 x 2. This is not a MeshPart and loads no asset; today's fallback egg
 already uses it, and mapcheck's `eggHeight` (line 95) already reads it. A Block (not a Ball) because a Ball part is
 always round (its Size is forced equal), and because a Block's box is the visible egg: the model's bounding box, the
-label height `top`, and the pivot at the bottom all come out right. No other part carries a mesh.
+label height `top`, and the pivot at the bottom all come out right. No other part carries a mesh. This is the allowed
+exception to shared.md A9 (Ball parts always uniform; for an oval use a Block, a Cylinder or a scaled Model): the body
+is a Block, not a Ball, and every Ball part in the eggs (caps, beads, the ember, the finial) is `Vector3.one * d`.
 
 **Everything else is plain Parts** (Block, Ball, Cylinder), `Material = SmoothPlastic`, tagged `NoStuds`, plus a few
 tiny Neon points (Lava, Celestial). `NoStuds` keeps the STUDS pass off the eggs (map.luau 2365; mapcheck 342 skips
@@ -135,11 +142,13 @@ not in the egg's bounding box (the label height and the fingerprint box are the 
 do
 	for _, body in ipairs(CS:GetTagged("EggPedestal")) do
 		local m = body.Parent
-		local pal = Plaza.palette[body:GetAttribute("World")]
+		local k = body:GetAttribute("World")
+		local pal = Plaza.palette[k]
 		local s = Config.EggSizes[body:GetAttribute("Size")].Scale
 		local cf = m:GetPivot() -- the egg's spot and turn (EGGS: Util.TrackFrame(x, z) * A(0, yaw, 0)), at rest
+		local centre = k == 4 and pal.stoneDk or pal.stone -- world 4: a dark centre, so the ash-grey Lava egg stands clear
 		local spot = Instance.new("Model"); spot.Name = "EggSpot"
-		for _, d in ipairs({ { "SpotRim", 4.6, 0.02, pal.kerb }, { "SpotStone", 3.8, 0.06, pal.stone } }) do
+		for _, d in ipairs({ { "SpotRim", 4.6, 0.02, pal.kerb }, { "SpotStone", 3.8, 0.06, centre } }) do
 			deco({ Name = d[1], Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, d[2] * s, d[2] * s),
 				CFrame = cf * CFrame.new(0, d[3], 0) * A(0, 0, rad(90)), Color = d[4], CastShadow = false, Parent = spot })
 		end
@@ -154,7 +163,7 @@ end
 | Part | Shape | Diameter Small / Medium / Large | Centre above the slope (along its normal) | Spans | Colour |
 |---|---|---|---|---|---|
 | `SpotRim` | Cylinder, axis on the slope normal | 3.68 / 4.60 / 6.21 | 0.02 | -0.08 to 0.12 | `pal.kerb` |
-| `SpotStone` | Cylinder, axis on the slope normal | 3.04 / 3.80 / 5.13 | 0.06 | -0.04 to 0.16 | `pal.stone` |
+| `SpotStone` | Cylinder, axis on the slope normal | 3.04 / 3.80 / 5.13 | 0.06 | -0.04 to 0.16 | `pal.stone` (world 4: `pal.stoneDk`) |
 
 So a 0.4-stud kerb ring shows round a stone that stands 0.04 proud of it. The Large spot's radius (3.1) stays inside
 the 4-stud egg ring of shared.md 4.0, where no other Plaza piece may come. Material SmoothPlastic, which the STUDS pass
@@ -164,16 +173,22 @@ turns to Plastic with stud surfaces like every map stone (studs do not draw on a
 **Colours per world** (`Plaza.palette[k]`, shared.md 5.2; HSV saturation at most 0.30, world 1's kerb, far under the
 Plaza limit of 0.75):
 
-| World | `pal.kerb` (rim) | `pal.stone` (centre) | Floor under it (`Config.Themes[k].Grass`) |
+| World | `pal.kerb` (rim) | centre (`pal.stone`; world 4 `pal.stoneDk`) | Floor under it (`Config.Themes[k].Grass`) |
 |---|---|---|---|
 | 1 Grassy Base | (177, 157, 124) | (221, 209, 187) | (110, 210, 80) |
 | 2 Pine Forest | (150, 140, 118) | (176, 170, 152) | (50, 135, 65) |
 | 3 Frozen Cliffs | (170, 180, 194) | (196, 204, 214) | (235, 245, 255) |
-| 4 Volcano Ridge | (92, 84, 80) | (110, 100, 96) | (72, 58, 54) |
+| 4 Volcano Ridge | (92, 84, 80) | (78, 70, 68) `stoneDk` | (72, 58, 54) |
 | 5 Sky Peak | (226, 218, 200) | (242, 238, 228) | (175, 240, 170) |
 
 Every spot reads against its floor, and none shouts: on snow (world 3) the blue-grey ring is the quietest, as it should
-be.
+be. World 4 takes its dark `stoneDk` centre, not `pal.stone` (110, 100, 96), because the Lava egg's ash-grey body
+(110, 104, 100, section 5.5) would melt into a `pal.stone` centre; with it, the egg is the lightest thing on its spot
+and the lighter kerb ring still outlines the spot on the dark floor. Egg body against spot centre: cream (246, 238,
+214) on (221, 209, 187), moss (96, 140, 80) on (176, 170, 152), ice blue (160, 196, 220) on (196, 204, 214), ash
+(110, 104, 100) on (78, 70, 68). The Celestial egg's white stone (244, 240, 230) matches its spot's (242, 238, 228)
+on purpose, an egg cut from the summit's own stone; its gold band and finial, and the green floor (175, 240, 170) round
+the spot, pick it out.
 
 **Why it is safe.** `deco` makes CanCollide, CanTouch and CanQuery false, so the egg jump's ray (Rolling.lua:286),
 `clearSpot` and mapcheck's `GetPartBoundsInRadius` never see it, and it carries no tag. Its top (0.16) is far under
@@ -181,7 +196,11 @@ the roll zone's 0.6 (shared.md 4.0 rule (b): flat ground pieces up to 0.5 over t
 random stream has run and after EGGS, so nothing it does can move an egg, a collider or a cliff. A spot reaches at
 most 3.1 studs past its egg's centre, so near the lowest world-1 eggs (z -115) it can lie a little inside the hatch
 band; that is allowed for flat ground (shared.md 4.0 rule (b)), and `hatch.luau` and `gate.luau` test rolling and
-collisions, which a spot never takes part in. 30 spots, 60 parts.
+collisions, which a spot never takes part in. The same holds at the gates: EGGS keeps every egg at least 14 studs from
+each gate (its `z` draw runs from `zoneStart(k + 1) + 14` to `zoneStart(k) - 14`), so a Large spot can reach to about
+10.9 studs from a gate, inside the 15-stud gate band. That is allowed for the same reason: the spot is flat (top 0.16),
+never collides, is never touched and never answers a query, so a ball crossing the gate cannot feel it, and
+`gate.luau` (the gate stops a too-slow ball) does not see it. 30 spots, 60 parts.
 
 ## 4. The label (cream panel, walnut letters)
 
@@ -196,14 +215,15 @@ physical sign on a post cannot be used: the eggs stand on the path, inside the r
   "SMALL  ·  +0% LUCK", "MEDIUM  ·  +10% LUCK", "LARGE  ·  +25% LUCK".
 
 Rarity-style colours on cream are unreadable as text, so the size's colour moves to a 9-px dot before the sub-line
-(as the odds board does, shared.md 4.4). `SIZE_COLOR` (map.luau 802) keeps its name and becomes the dot colours,
-muted: `local SIZE_COLOR = { Small = C(190, 186, 178), Medium = C(110, 164, 200), Large = C(222, 178, 74) }`
-(saturation 0.06, 0.45, 0.67). The comment above it becomes `-- the size dot on each egg's label (section 4 of
-design/eggs.md)`.
+(as the odds board does, shared.md 4.4). `SIZE_COLOR` (the line `local SIZE_COLOR = {` in EGGS) keeps its name and
+becomes the dot colours, muted: `local SIZE_COLOR = { Small = C(190, 186, 178), Medium = C(110, 164, 200), Large =
+C(222, 178, 74) }` (saturation 0.06, 0.45, 0.67). It gets a comment line above it (it has none today): `-- the size
+dot on each egg's label (section 4 of design/eggs.md)`.
 
-**Exact code.** It replaces map.luau 842-853 (from `local b = Instance.new("BillboardGui")` to the `end` of the
-TextLabel loop); the prompt lines 839-841 above it stay byte for byte. `Plaza.INK`, `Plaza.SUB`, `Plaza.PZ` exist
-here (Task 0 defines `Plaza` right after `glow`, long before EGGS). Every local is inside the loop body (no new
+**Exact code.** It replaces, in EGGS, everything from `local b = Instance.new("BillboardGui")` to the `end` of the
+`for i, l in ipairs(...)` TextLabel loop (that loop's `end`, not the size loop's); the three prompt lines above it
+(`local prompt = Instance.new("ProximityPrompt")` and the two after it) stay byte for byte. `Plaza.INK`, `Plaza.SUB`,
+`Plaza.PZ` exist here (Task 0 defines `Plaza` right after `glow`, long before EGGS). Every local is inside the loop body (no new
 top-level local).
 
 ```lua
@@ -223,13 +243,14 @@ top-level local).
 		title.Name = "Title"; title.AnchorPoint = Vector2.new(0.5, 0); title.Position = UDim2.new(0.5, 0, 0, 6)
 		title.Size = UDim2.new(1, -16, 0, 20); title.BackgroundTransparency = 1; title.Font = Enum.Font.LuckiestGuy
 		title.TextScaled = true; title.TextColor3 = Plaza.INK; title.Text = world.Egg:upper(); title.Parent = panel
+		local cap = Instance.new("UITextSizeConstraint"); cap.MaxTextSize = 17; cap.Parent = title -- every title the same size
 		local dash = Instance.new("Frame")
 		dash.Name = "Dash"; dash.AnchorPoint = Vector2.new(0.5, 0); dash.Position = UDim2.new(0.5, 0, 0, 29)
 		dash.Size = UDim2.fromOffset(22, 3); dash.BackgroundColor3 = Plaza.PZ.red; dash.BorderSizePixel = 0; dash.Parent = panel
 		Instance.new("UICorner", dash).CornerRadius = UDim.new(1, 0)
 		local row = Instance.new("Frame")
 		row.Name = "Line"; row.AnchorPoint = Vector2.new(0.5, 0); row.Position = UDim2.new(0.5, 0, 0, 36)
-		row.Size = UDim2.new(1, -16, 0, 13); row.BackgroundTransparency = 1; row.Parent = panel
+		row.Size = UDim2.new(1, -16, 0, 14); row.BackgroundTransparency = 1; row.Parent = panel
 		local list = Instance.new("UIListLayout"); list.FillDirection = Enum.FillDirection.Horizontal
 		list.HorizontalAlignment = Enum.HorizontalAlignment.Center; list.VerticalAlignment = Enum.VerticalAlignment.Center
 		list.SortOrder = Enum.SortOrder.LayoutOrder; list.Padding = UDim.new(0, 5); list.Parent = row
@@ -239,13 +260,16 @@ top-level local).
 		Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
 		local ring = Instance.new("UIStroke"); ring.Color = Plaza.INK; ring.Thickness = 1.5; ring.Parent = dot
 		local t = Instance.new("TextLabel")
-		t.Name = "Luck"; t.LayoutOrder = 2; t.AutomaticSize = Enum.AutomaticSize.X; t.Size = UDim2.fromOffset(0, 13)
-		t.BackgroundTransparency = 1; t.Font = Enum.Font.FredokaOne; t.TextSize = 13; t.TextColor3 = Plaza.SUB
+		t.Name = "Luck"; t.LayoutOrder = 2; t.AutomaticSize = Enum.AutomaticSize.X; t.Size = UDim2.fromOffset(0, 14)
+		t.BackgroundTransparency = 1; t.Font = Enum.Font.FredokaOne; t.TextSize = 14; t.TextColor3 = Plaza.INK
 		t.Text = size:upper() .. "  ·  " .. luck .. " LUCK"; t.Parent = row
 ```
 
-Layout in pixels (184 x 54): title 20 tall at 6 (the longest, CELESTIAL EGG, fits 168 px at about 17 px tall), dash 22
-x 3 at 29, line 13 tall at 36, 5 px clear at the bottom. No black strokes, no world colours, no gradients. Unchanged:
+Layout in pixels (184 x 54): title box 20 tall at 6, its text capped at 17 px by the `UITextSizeConstraint` so all
+five titles are the same size (TextScaled alone would draw BASIC EGG at 20 px and CELESTIAL EGG at about 17; the
+longest, CELESTIAL EGG, fits the 168-px box at 17 px, and if it ever did not, TextScaled would shrink only it); dash
+22 x 3 at 29; line 14 tall at 36, 14-px FredokaOne in `Plaza.INK` (walnut, the darkest sign colour: `Plaza.SUB` at
+13 px is too faint on a phone), 4 px clear at the bottom. No black strokes, no world colours, no gradients. Unchanged:
 `MaxDistance` 60, `LightInfluence` 0, `SizeOffset` (0, 0.5), `StudsOffsetWorldSpace` (0, top + 0.3, 0), `Adornee`,
 `AlwaysOnTop` false, and the ProximityPrompt.
 
@@ -280,21 +304,24 @@ the same egg as on the path.
 
 ### 5.2 Egg_Grassy: the Basic Egg (world 1), "the meadow egg"
 A cream egg with a leaf-green band round its middle, four small blossoms (two above the band, two below) and a
-two-leaf sprout on the tip. The hub's own greens and flower colours.
+two-leaf sprout on the tip. The hub's own greens and world 1's `bloom` colours (world1.md, palette 1).
 
 | Part | Piece | Numbers | Colour |
 |---|---|---|---|
 | `Body` | body | as 5.1 | (246, 238, 214) cream |
 | `Band` | ring | t 0, len 0.30: Size (0.30, 2.07, 2.07) at (0, 1.30, 0) | (114, 185, 96) leaf (hub `PZ.leaf2`) |
-| `Blossom` | dot d 0.36 | phi 0, t 0.42 | (250, 247, 238) white |
-| `Blossom` | dot d 0.36 | phi 90, t -0.42 | (240, 190, 200) pink |
-| `Blossom` | dot d 0.36 | phi 180, t 0.42 | (240, 214, 130) butter |
-| `Blossom` | dot d 0.36 | phi 270, t -0.42 | (240, 190, 200) pink |
+| `Blossom` | dot d 0.36 | phi 0, t 0.42 | (255, 199, 214) pink (`bloom[2]`) |
+| `Blossom` | dot d 0.36 | phi 90, t -0.42 | (255, 224, 138) butter (`bloom[3]`) |
+| `Blossom` | dot d 0.36 | phi 180, t 0.42 | (255, 199, 214) pink |
+| `Blossom` | dot d 0.36 | phi 270, t -0.42 | (255, 224, 138) butter |
 | `Stem` | Cylinder | Size (0.42, 0.10, 0.10), CFrame (0, 2.73, 0) * Angles(0, 0, rad 90) (upright, 2.52 to 2.94) | (74, 146, 70) (`PZ.leaf3`) |
-| `Leaf` | Cylinder (a round leaf) | Size (0.06, 0.34, 0.34), CFrame (0.16, 2.92, 0) * Angles(0, 0, rad 55) | (90, 165, 79) (`PZ.leaf`) |
-| `Leaf` | Cylinder | Size (0.06, 0.34, 0.34), CFrame (-0.16, 2.92, 0) * Angles(0, 0, rad 125) | (90, 165, 79) |
+| `Leaf` | Block (a narrow leaf) | Size (0.06, 0.34, 0.16), CFrame (0.16, 2.92, 0) * Angles(0, 0, rad 125) | (90, 165, 79) (`PZ.leaf`) |
+| `Leaf` | Block | Size (0.06, 0.34, 0.16), CFrame (-0.16, 2.92, 0) * Angles(0, 0, rad 55) | (90, 165, 79) |
 
-9 parts, no Neon. Box about 2.07 x 3.04 x 2.07. Each leaf faces up and 35 degrees outward, its inner edge on the stem.
+9 parts, no Neon. Box about 2.07 x 3.04 x 2.07. Each leaf is a narrow plate 0.34 long and 0.16 wide rising 35 degrees
+outward from the stem: inner ends at (+-0.02, 2.82), on the stem (its top is 2.94), outer ends at (+-0.30, 3.02), so the
+two make a V (a sprout), not a roof, and as narrow plates they cannot read as ears or a propeller. No white blossom:
+white on the cream shell would not show; pink and butter alternate round the axis.
 
 ### 5.3 Egg_Forest: the Forest Egg (world 2), "the acorn egg"
 A moss-green egg under a timber acorn cap with a dark rim and a short stalk, and four small seed marks round its
@@ -302,7 +329,7 @@ lower half. Pines and timber, as the world.
 
 | Part | Piece | Numbers | Colour |
 |---|---|---|---|
-| `Body` | body | as 5.1 | (126, 158, 98) moss |
+| `Body` | body | as 5.1 | (96, 140, 80) moss (world 2 `moss`) |
 | `Cap` | Ball | diameter 1.80, centre (0, 1.85, 0): it covers the shell above y 1.87 and stands up to 0.15 proud (top 2.75) | (150, 100, 62) timber (world 2 `wood`) |
 | `CapRim` | Cylinder | Size (0.14, 1.88, 1.88), CFrame (0, 1.90, 0) * Angles(0, 0, rad 90): the cap's lower edge, 0.03-0.05 proud | (96, 64, 40) (world 2 `woodDk`) |
 | `Stalk` | Cylinder | Size (0.30, 0.14, 0.14), CFrame (0, 2.85, 0) * Angles(0, 0, rad 90) (2.70 to 3.00) | (96, 64, 40) |
@@ -311,44 +338,50 @@ lower half. Pines and timber, as the world.
 8 parts, no Neon. Box about 2.00 x 3.00 x 2.00.
 
 ### 5.4 Egg_Ice: the Ice Egg (world 3), "the frost egg"
-A pale ice-blue egg with a snow cap, three snow drops at the cap's edge and two six-armed snowflakes on its lower half.
+A deep ice-blue egg with a white snow cap, three snow drops at the cap's edge and two white six-armed snowflakes on its
+lower half. The body is world 3's darker `iceDk`, so the egg stands clear of the pale snow floor (235, 245, 255) and
+of its spot (196, 204, 214), and every white piece shows on it.
 
 | Part | Piece | Numbers | Colour |
 |---|---|---|---|
-| `Body` | body | as 5.1 | (200, 222, 236) ice (between world 3 `ice` and `stone`) |
+| `Body` | body | as 5.1 | (160, 196, 220) deep ice (world 3 `iceDk`) |
 | `SnowCap` | Ball | diameter 1.70, centre (0, 1.93, 0): covers the shell above y 1.99, top 2.78 | (244, 247, 250) (world 3 `snow`) |
 | `SnowDrop` x 3 | bead d 0.26, out 0.06 | t 0.48, phi 30, 150, 270 (just under the cap's edge) | (244, 247, 250) |
-| `Flake` x 6 | Block Size (0.05, 0.44, 0.06) on `onShell(phi, -0.30, 0, spin)` (X on the normal, Y up the shell, turned `spin` about the normal) | two flakes at phi 0 and 180, each three arms with spin 0, 60, 120 | (140, 182, 214) deep ice |
+| `Flake` x 6 | Block Size (0.05, 0.44, 0.06) on `onShell(phi, -0.30, 0, spin)` (X on the normal, Y up the shell, turned `spin` about the normal) | two flakes at phi 0 and 180, each three arms with spin 0, 60, 120 | (244, 247, 250) (world 3 `snow`) |
 
 11 parts, no Neon, no Glass (the shell itself is the ice; Glass on a small part reads as a hole). Box about 2.06 x
 2.78 x 2.06.
 
 ### 5.5 Egg_Lava: the Lava Egg (world 4), "the ember egg"
-A basalt egg with three short zigzag ember cracks rising from its base, a dark ring round its tip and one small
-glowing ember on the tip: dark rock with a little lava light.
+An ash-grey stone egg with three short zigzag glowing-orange cracks rising from its base, a dark ring round its tip
+and one small lit ember on the tip: cooled rock with a little lava light. Ash-grey, not basalt: a basalt (88, 78, 74)
+egg vanishes on the near-black floor (72, 58, 54) in the `foot` view; ash (110, 104, 100) on its dark `stoneDk` spot
+(section 3) is the lightest thing round it, and the cracks are the palette's warm `glow` (255, 170, 90), bright on grey.
 
 | Part | Piece | Numbers | Colour |
 |---|---|---|---|
-| `Body` | body | as 5.1 | (88, 78, 74) basalt (world 4 `basalt`) |
-| `Crack` x 6 | seam w 0.07 | for phi0 = 20, 140, 260: a = (phi0, -0.72), b = (phi0 + 10, -0.44), c = (phi0 - 2, -0.16); seams a-b and b-c (each about 0.50 long with its ends) | (214, 104, 60) ember, SmoothPlastic (saturation 0.72) |
+| `Body` | body | as 5.1 | (110, 104, 100) ash (world 4 `ash`) |
+| `Crack` x 6 | seam w 0.10 | for phi0 = 20, 140, 260: a = (phi0, -0.72), b = (phi0 + 10, -0.44), c = (phi0 - 2, -0.16); seams a-b and b-c (each about 0.53 long with its ends) | (255, 170, 90) (world 4 `glow`), SmoothPlastic, not Neon (saturation 0.65) |
 | `Vent` | ring | t 0.85, len 0.10: Size (0.10, 1.24, 1.24) at (0, 2.405, 0) | (48, 42, 42) (world 4 `rockDk`) |
-| `Ember` | Ball, **Neon** | diameter 0.36, centre (0, 2.56, 0) (its top 0.14 over the tip) | (220, 110, 56) |
+| `Ember` | Ball, **Neon** | diameter 0.36, centre (0, 2.56, 0) (its top 0.14 over the tip) | (255, 120, 50) (world 4 `ember`, for Neon only) |
 
-9 parts, 1 Neon (0.36; 0.49 on a Large egg, 1.8 on a rolling Large egg: under 2.5). The cracks are plain orange, not
-Neon: one glowing point per egg is the Plaza rule for embers.
+9 parts, 1 Neon (0.36; 0.49 on a Large egg in the map, 1.8 on a rolling Medium egg (x5), 2.34 on a rolling Large egg
+(x6.5): under the 2.5 limit; the ember stays at most 0.36). Box about 2.06 x 2.74 x 2.04. The cracks are plain
+SmoothPlastic, not Neon: one glowing point per egg is the Plaza rule for embers.
 
 ### 5.6 Egg_Celestial: the Celestial Egg (world 5), "the star egg"
-A white-stone egg with a gold band round its middle and a thin gold ring above it, three small gold four-point
-sparkles on its lower half, and a gold finial on the tip with a tiny light. No halo and no wings.
+A white-stone egg with a gold band round its middle and a thin gold upper band above it, three small gold four-point
+sparkles on its lower half, and a gold finial on the tip with a tiny light. No halo and no wings. It is the busiest
+egg (11 parts): if the `egg` or `eggs.lineup` shot reads busy, drop `UpperBand` (10 parts) and say so in the report.
 
 | Part | Piece | Numbers | Colour |
 |---|---|---|---|
 | `Body` | body | as 5.1 | (244, 240, 230) white stone |
 | `Band` | ring | t 0, len 0.26: Size (0.26, 2.07, 2.07) at (0, 1.30, 0) | (214, 178, 98) gold (world 5 `gold`) |
-| `Ring` | ring | t 0.55, len 0.10: Size (0.10, 1.79, 1.79) at (0, 2.015, 0) | (214, 178, 98) |
+| `UpperBand` | ring | t 0.55, len 0.10: Size (0.10, 1.79, 1.79) at (0, 2.015, 0), flush on the shell (0.035 proud) | (214, 178, 98) |
 | `Sparkle` x 6 | seam w 0.06 | for phi = 0, 120, 240: (phi, -0.56) to (phi, -0.28), and (phi - 10, -0.42) to (phi + 10, -0.42): a "+" about 0.45 x 0.38 | (214, 178, 98) |
 | `Finial` | Ball | diameter 0.34, centre (0, 2.60, 0) | (176, 142, 74) (world 5 `goldDk`) |
-| `Glint` | Ball, **Neon** | diameter 0.16, centre (0, 2.80, 0) (sits on the finial) | (255, 236, 170) |
+| `Glint` | Ball, **Neon** | diameter 0.16, centre (0, 2.80, 0) (sits on the finial) | (255, 236, 170) (world 5 `bloom[2]`) |
 
 11 parts, 1 Neon. Box about 2.07 x 2.88 x 2.07.
 
@@ -357,14 +390,17 @@ sparkles on its lower half, and a gold finial on the tip with a tiny light. No h
 |---|---|---|---|---|---|
 | Egg_Grassy | 9 | 0 | 2.07 x 3.04 x 2.07 | 1.74 | cream, green band, blossoms, sprout |
 | Egg_Forest | 8 | 0 | 2.00 x 3.00 x 2.00 | 1.70 | moss green, timber acorn cap |
-| Egg_Ice | 11 | 0 | 2.06 x 2.78 x 2.06 | 1.48 | ice blue, snow cap, snowflakes |
-| Egg_Lava | 9 | 1 | 2.03 x 2.74 x 2.01 | 1.44 | basalt, ember cracks, glowing tip |
+| Egg_Ice | 11 | 0 | 2.06 x 2.78 x 2.06 | 1.48 | deep ice blue, white snow cap, white snowflakes |
+| Egg_Lava | 9 | 1 | 2.06 x 2.74 x 2.04 | 1.44 | ash grey, glowing-orange cracks, lit tip |
 | Egg_Celestial | 11 | 1 | 2.07 x 2.88 x 2.07 | 1.58 | white stone and gold, sparkles, finial |
 | all five templates | 48 | 2 | | | |
 
-Every non-Neon colour has HSV saturation at most 0.72 (the cracks; the next is the timber cap, 0.59), under the
-Plaza limit of 0.75. Every egg keeps its world's identity from 20 studs by one silhouette feature (band and sprout,
-acorn cap, snow cap, dark body with a lit tip, gold band and finial), and every egg has 3-6 small marks spaced round
+Every non-Neon colour has HSV saturation at most 0.65 (the Lava cracks, `glow`; the next is the timber cap, 0.59),
+under the Plaza limit of 0.75. Colours come from the area palettes: world 1 and world 5 as their FINAL docs give them
+(world1.md, world5.md), worlds 2-4 from shared.md 5.2; the only colours not in a palette are the Grassy and Celestial
+shells, cream (246, 238, 214) and white stone (244, 240, 230). The Celestial glint (255, 236, 170) is world 5's
+`bloom[2]`. Every egg keeps its world's identity from 20 studs by one silhouette feature (band and sprout,
+acorn cap, snow cap, glowing cracks and a lit tip, gold band and finial), and every egg has 3-6 small marks spaced round
 its axis, so a rolling egg visibly turns. The boxes are close to today's (2.0-2.2 x 2.6-3.2), so the labels sit about
 where they sat; only the Celestial egg gets much narrower (its wings, 3.65 wide, are gone).
 
@@ -406,9 +442,18 @@ size, its collision group, the rider, the camera and `Rolling.lua` do not change
    	return body.CFrame:PointToWorldSpace(d / math.sqrt((d.X / e.X) ^ 2 + (d.Y / e.Y) ^ 2 + (d.Z / e.Z) ^ 2))
    end
    ```
+5. In `EggLook.Crack`, the line `local dir = rng:NextUnitVector()` gets one line after it, so no crack starts under a
+   cap (the Forest `Cap` covers the shell above t 0.44, the Ice `SnowCap` above t 0.53, and a crack drawn there would
+   be hidden inside the cap; today about a quarter would be):
+   ```lua
+   		while math.abs(body.CFrame:VectorToObjectSpace(dir).Y) > 0.5 do dir = rng:NextUnitVector() end -- not under a cap
+   ```
+   A direction with at most 0.5 along the long axis meets the shell at |t| <= 0.41 (both ends: the bottom stays clear
+   too, for symmetry). Half the draws pass, so the loop runs twice on average. `rng` is EggLook's own stream, which no
+   map stream, check or fingerprint reads. On the bare-ball fallback the band is the ball's middle, which is fine.
 Nothing else in the file changes: `MAX_REACH`, `LAY`, the welds, the Massless/no-collide/no-touch/no-query flags, the
-hidden ball, the fallback spots and `Crack`'s own body all stay. Cracks keep their colour (40, 25, 15); on the basalt
-Lava egg they are quiet, as they are today.
+hidden ball, the fallback spots and the rest of `Crack` all stay. Cracks keep their colour (40, 25, 15); on the
+ash-grey Lava egg they read as dark lines, as they do on the others.
 
 **Edits to `build/egglook.luau`** (the edit-mode check of the rolling look):
 1. Lines 18-27 (the comment and `offShell`) measure against the same ellipsoid (the raycast would measure against the box):
@@ -545,52 +590,54 @@ end
 do -- 1 Grassy Base, the Basic Egg: cream, a leaf-green band, four blossoms and a sprout (the hub's own colours)
 	local m = egg("Egg_Grassy", C(246, 238, 214))
 	ring(m, "Band", 0, 0.3, C(114, 185, 96))
-	dot(m, "Blossom", 0, 0.42, 0.36, C(250, 247, 238))
-	dot(m, "Blossom", 90, -0.42, 0.36, C(240, 190, 200))
-	dot(m, "Blossom", 180, 0.42, 0.36, C(240, 214, 130))
-	dot(m, "Blossom", 270, -0.42, 0.36, C(240, 190, 200))
+	dot(m, "Blossom", 0, 0.42, 0.36, C(255, 199, 214))
+	dot(m, "Blossom", 90, -0.42, 0.36, C(255, 224, 138))
+	dot(m, "Blossom", 180, 0.42, 0.36, C(255, 199, 214))
+	dot(m, "Blossom", 270, -0.42, 0.36, C(255, 224, 138))
 	piece(m, "Stem", CYL, Vector3.new(0.42, 0.1, 0.1), CFrame.new(0, 2.73, 0) * UP, C(74, 146, 70))
-	piece(m, "Leaf", CYL, Vector3.new(0.06, 0.34, 0.34), CFrame.new(0.16, 2.92, 0) * A(0, 0, rad(55)), C(90, 165, 79))
-	piece(m, "Leaf", CYL, Vector3.new(0.06, 0.34, 0.34), CFrame.new(-0.16, 2.92, 0) * A(0, 0, rad(125)), C(90, 165, 79))
+	-- two narrow leaves rising 35 degrees outward from the stem top: a V
+	piece(m, "Leaf", nil, Vector3.new(0.06, 0.34, 0.16), CFrame.new(0.16, 2.92, 0) * A(0, 0, rad(125)), C(90, 165, 79))
+	piece(m, "Leaf", nil, Vector3.new(0.06, 0.34, 0.16), CFrame.new(-0.16, 2.92, 0) * A(0, 0, rad(55)), C(90, 165, 79))
 	done(m)
 end
 do -- 2 Pine Forest, the Forest Egg: moss green under a timber acorn cap, four seed marks
-	local m = egg("Egg_Forest", C(126, 158, 98))
+	local m = egg("Egg_Forest", C(96, 140, 80))
 	piece(m, "Cap", BALL, Vector3.one * 1.8, CFrame.new(0, 1.85, 0), C(150, 100, 62))
 	piece(m, "CapRim", CYL, Vector3.new(0.14, 1.88, 1.88), CFrame.new(0, 1.9, 0) * UP, C(96, 64, 40))
 	piece(m, "Stalk", CYL, Vector3.new(0.3, 0.14, 0.14), CFrame.new(0, 2.85, 0) * UP, C(96, 64, 40))
 	for i = 0, 3 do dot(m, "Seed", 45 + 90 * i, -0.35, 0.3, C(236, 220, 170)) end
 	done(m)
 end
-do -- 3 Frozen Cliffs, the Ice Egg: pale ice blue, a snow cap, three snow drops, two six-armed snowflakes
-	local m = egg("Egg_Ice", C(200, 222, 236))
+do -- 3 Frozen Cliffs, the Ice Egg: deep ice blue, a snow cap, three snow drops, two white six-armed snowflakes
+	local m = egg("Egg_Ice", C(160, 196, 220))
 	piece(m, "SnowCap", BALL, Vector3.one * 1.7, CFrame.new(0, 1.93, 0), C(244, 247, 250))
 	for _, phi in ipairs({ 30, 150, 270 }) do bead(m, "SnowDrop", phi, 0.48, 0.26, 0.06, C(244, 247, 250)) end
 	for _, phi in ipairs({ 0, 180 }) do
 		for _, spin in ipairs({ 0, 60, 120 }) do
-			piece(m, "Flake", nil, Vector3.new(0.05, 0.44, 0.06), onShell(phi, -0.3, 0, spin), C(140, 182, 214))
+			piece(m, "Flake", nil, Vector3.new(0.05, 0.44, 0.06), onShell(phi, -0.3, 0, spin), C(244, 247, 250))
 		end
 	end
 	done(m)
 end
-do -- 4 Volcano Ridge, the Lava Egg: basalt, three small ember cracks, a dark ring round the tip, one glowing ember
-	local m = egg("Egg_Lava", C(88, 78, 74))
+do -- 4 Volcano Ridge, the Lava Egg: ash grey, three small glowing-orange cracks, a dark ring round the tip, one lit
+	-- ember (ash, not basalt: a basalt egg vanishes on the dark floor)
+	local m = egg("Egg_Lava", C(110, 104, 100))
 	for i = 0, 2 do
 		local phi = 20 + 120 * i
 		local a, b, c = { phi, -0.72 }, { phi + 10, -0.44 }, { phi - 2, -0.16 }
-		seam(m, "Crack", a, b, 0.07, C(214, 104, 60))
-		seam(m, "Crack", b, c, 0.07, C(214, 104, 60))
+		seam(m, "Crack", a, b, 0.1, C(255, 170, 90))
+		seam(m, "Crack", b, c, 0.1, C(255, 170, 90))
 	end
 	ring(m, "Vent", 0.85, 0.1, C(48, 42, 42))
-	piece(m, "Ember", BALL, Vector3.one * 0.36, CFrame.new(0, 2.56, 0), C(220, 110, 56), true)
+	piece(m, "Ember", BALL, Vector3.one * 0.36, CFrame.new(0, 2.56, 0), C(255, 120, 50), true)
 	done(m)
 end
-do -- 5 Sky Peak, the Celestial Egg: white stone, a gold band and ring, three gold sparkles, a gold finial with a
+do -- 5 Sky Peak, the Celestial Egg: white stone, a gold band and upper band, three gold sparkles, a gold finial with a
 	-- small light (no halo, no wings: no creatures, the owner's rule)
 	local m = egg("Egg_Celestial", C(244, 240, 230))
 	local gold = C(214, 178, 98)
 	ring(m, "Band", 0, 0.26, gold)
-	ring(m, "Ring", 0.55, 0.1, gold)
+	ring(m, "UpperBand", 0.55, 0.1, gold)
 	for _, phi in ipairs({ 0, 120, 240 }) do
 		seam(m, "Sparkle", { phi, -0.56 }, { phi, -0.28 }, 0.06, gold)
 		seam(m, "Sparkle", { phi - 10, -0.42 }, { phi + 10, -0.42 }, 0.06, gold)
@@ -602,11 +649,13 @@ end
 return "PASS eggs built: " .. table.concat(report, "; ")
 ```
 Expected result: `PASS eggs built: Egg_Grassy 9 parts 2.07x3.04x2.07; Egg_Forest 8 parts 2.00x3.00x2.00; Egg_Ice 11
-parts 2.06x2.78x2.06; Egg_Lava 9 parts 2.03x2.74x2.01; Egg_Celestial 11 parts 2.07x2.88x2.07` (boxes within 0.02;
-computed offline from the same formulas). The file has 18 top-level locals, far from Luau's 200.
+parts 2.06x2.78x2.06; Egg_Lava 9 parts 2.06x2.74x2.04; Egg_Celestial 11 parts 2.07x2.88x2.07` (boxes within 0.02;
+computed offline from the same formulas, as the corners of every part's box). The file has 22 top-level local names
+(RS, CS, C, A, rad, models, eggs, W, H, CYL, BALL, UP, piece, shell, onShell, dot, bead, seam, ring, egg, report,
+done), far from Luau's 200.
 
 ### 7.2 `build/map.luau`, section EGGS (look only; every erng draw, `clearSpot`, the sizes and the prompt stay)
-1. The section comment (lines 774-777) becomes:
+1. The section comment (the four lines from `-- Six eggs per zone` to `... rolling eggs pass through.`) becomes:
    ```lua
    -- Six eggs per zone (2 Small, 2 Medium, 2 Large) scattered over its stretch, clear of obstacles, gates and each other.
    -- Grabbing one starts the roll right there (Rolling). The world's egg is hand-built by build/eggs.luau
@@ -614,9 +663,9 @@ computed offline from the same formulas). The file has 18 top-level locals, far 
    -- PLAZA AREAS (design/eggs.md). A Medium egg is half an avatar tall; eggs never collide, so nobody trips over one
    -- and rolling eggs pass through.
    ```
-2. `SIZE_COLOR` (line 802) and its comment: section 4.
-3. Lines 818-835 (`local top = ...` through the `end` of the fallback branch) become (the fallback ball goes: a
-   missing egg must stop the build, not quietly show a plain ball):
+2. `local SIZE_COLOR = {` and a comment above it: section 4.
+3. The lines from `local top = h / 2` through the `end` of the fallback branch (the `else` with the plain ball)
+   become (the fallback ball goes: a missing egg must stop the build, not quietly show a plain ball):
    ```lua
    		local top = h / 2 -- the egg's highest point (sprout, cap, finial) above its body's centre
    		local template = eggModels and eggModels:FindFirstChild(world.EggModel)
@@ -627,17 +676,19 @@ computed offline from the same formulas). The file has 18 top-level locals, far 
    			if q:IsA("SpecialMesh") then q.Scale = Vector3.one end
    		end
    		m:PivotTo(cf)
-   		for _, p in ipairs(m:GetDescendants()) do
-   			if p:IsA("BasePart") then p.Anchored = true; p.CanCollide = false; p.CanTouch = false end
+   		for _, p in ipairs(m:GetDescendants()) do -- (CanQuery false is new: the jump's ray must never see an egg part)
+   			if p:IsA("BasePart") then p.Anchored = true; p.CanCollide = false; p.CanTouch = false; p.CanQuery = false end
    		end
    		m.Name = size .. "Egg"; m.Parent = ef
    		body = m.PrimaryPart
    		local mcf, msize = m:GetBoundingBox()
    		top = mcf.Position.Y + msize.Y / 2 - body.Position.Y
    ```
-   (`local body` on line 817 stays. `cf`, and so the egg's spot and turn, is drawn on line 816 exactly as before.)
-4. The label (lines 842-853): section 4.
-5. Nothing else in EGGS changes. LIFE's Hover line (2270) does not change.
+   (`local body`, the line above `local top`, stays. `cf`, and so the egg's spot and turn, is drawn on the line above
+   it, `local cf = Util.TrackFrame(x, z) * A(0, erng:NextNumber(0, math.pi * 2), 0)`, exactly as before.)
+4. The label (from `local b = Instance.new("BillboardGui")` to the end of the TextLabel loop): section 4.
+5. Nothing else in EGGS changes. LIFE's Hover line (`lively(e.Parent:IsA("Model") and e.Parent or e, "Hover", 0.5,
+   2.8)`) does not change.
 
 ### 7.3 `build/map.luau`, PLAZA AREAS
 The `EggSpot` block of section 3, in its own `do ... end` right after the build loop. It declares no top-level local.
@@ -660,13 +711,17 @@ moves (shared.md 6: up to 60 Lively movers per area, many of them whole trees).
 
 ### 7.5 Order of work (the eggs task, on the Mac, after all five worlds; every tool rule of shared.md 1.1 applies)
 1. Read shared.md and this doc. The place must be green before starting: fingerprint equal (all baseline lines), the
-   full suite green (shared.md 1.1).
+   full suite green (shared.md 1.1). Preconditions, checked by reading the files: `build/mapcheck.luau` holds Task 0's
+   Plaza `do` block (shared.md 7.3) with `plazaReport`, `creature` and `inRollZone` (8.2's egg block goes inside it),
+   and `build/map.luau` defines `Plaza.palette` in PLAZA AREAS and `Plaza.INK`, `Plaza.SUB`, `Plaza.PZ` before EGGS.
+   If any is missing, stop and report: the eggs task runs after Task 0 and the five worlds.
 2. Pin the spots before touching anything: add the `EggSpots` category (section 8.1) to `build/fingerprint.luau`, run
    `python3 tools/check.py build/fingerprint.luau` (exit 1 is normal; strip the prefix), check that every other line
    still equals the baseline, and append the `EggSpots=` line at the end of
-   `.superpowers/sdd/2026-10-30-worlds-plaza/fingerprint-baseline.txt` (line 11). Then set `DETAIL = "Eggs"`, run it
-   again, save the output as `.superpowers/sdd/2026-10-30-worlds-plaza/eggs-detail-before.txt`, and set `DETAIL`
-   back to `nil`.
+   `.superpowers/sdd/2026-10-30-worlds-plaza/fingerprint-baseline.txt` (file line 11; line 1 is the shell command).
+   Then set `DETAIL = "Eggs"`, run it again, save the output as
+   `.superpowers/sdd/2026-10-30-worlds-plaza/eggs-detail-before.txt`; set `DETAIL = "EggSpots"`, run it again, save
+   the output as `.superpowers/sdd/2026-10-30-worlds-plaza/eggspots-detail-before.txt`; set `DETAIL` back to `nil`.
 3. Before-shots of the lineup (section 9): add `cameras.eggs` to `build/cameras.luau` and `cameras.md`, write
    `build/eggshow.luau`, run it with the old Blender eggs, shoot `shots/eggs-lineup-before.png` and
    `shots/eggs-rolling-before.png`, run it again to remove the rig. (The five `world<k>-egg-before.png` exist.)
@@ -676,8 +731,11 @@ moves (shared.md 6: up to 60 Lively movers per area, many of them whole trees).
 7. mapcheck.luau and egglook.luau (section 8).
 8. Rebuild: `python3 tools/push.py build/map.luau` (on a timeout: `wait_studio.sh`, never a second push).
 9. Fingerprint: every line equals the baseline except `Eggs`, which must differ only as 8.1 allows (check it against
-   `eggs-detail-before.txt` with `DETAIL = "Eggs"`). Then replace baseline line 5 (`Eggs=...`) with the new line and
-   delete `eggs-detail-before.txt`. `EggSpots`, `Solids` and `Tags` (EggPedestal=30) must be equal.
+   `eggs-detail-before.txt` with `DETAIL = "Eggs"`, and report the largest body X/Z shift). `Solids` and `Tags`
+   (EggPedestal=30) must be equal. `EggSpots` must be equal, or differ only by 8.1's one-rounding-unit rule (check it
+   against `eggspots-detail-before.txt` with `DETAIL = "EggSpots"`); anything more stops the task. Then replace
+   baseline line 5 (`Eggs=...`), and line 11 if `EggSpots` differed by rounding, with the new lines, and delete both
+   detail files.
 10. The full suite (shared.md 1.1): green, with `serversize` the known FAIL.
 11. After-shots and review (section 9); fix and retake until every view passes.
 12. Remove the Blender egg sources (section 10, last group), push `src/ReplicatedStorage/ModelPalette.lua`, and run
@@ -687,8 +745,10 @@ moves (shared.md 6: up to 60 Lively movers per area, many of them whole trees).
 ## 8. Checks to change or add
 
 ### 8.1 `build/fingerprint.luau`: pin the spots, then let the egg box change
-The `Eggs` line hashes the body's position and the model's box, so new egg models must change it (new boxes; and the
-old Blender boxes were off-centre by up to about 0.02 studs, which moved the body a hair from the pivot). What gameplay
+The `Eggs` line hashes the body's position and the model's box, so new egg models must change it (new boxes; and
+models.luau put the old pivot at the bottom centre of the Blender model's box, which was not centred on the body, so
+the old body stood a little off the pivot in X and Z: Forest's 2.106 x 2.127 box round a 2.0 body allows up to about
+0.06 on a Medium egg and 0.09 on a Large one). What gameplay
 reads must not change: where each egg was put (the erng spot and turn), its world, size and prompt. A new category pins
 exactly that, keyed on the model's pivot, which `m:PivotTo(cf)` sets to the drawn `cf` whatever the model looks like.
 Add it right after Task 0's `emit("Tags", tagCounts)` and before `if DETAIL then` (no new top-level local):
@@ -705,18 +765,35 @@ emit("EggSpots", map(tagged("EggPedestal"), function(p)
 end))
 ```
 
-Baseline: appended as line 11 before anything else changes (7.5 step 2). After the new eggs: `EggSpots` and every other
-line equal; `Eggs` differs, and is accepted only when, egg by egg (`DETAIL = "Eggs"` against
-`eggs-detail-before.txt`): World, Size and the prompt's hold and range are equal, the body position differs by at most
-0.05 in X and in Z (Y is free: nothing reads it), and the box is the new egg's (section 5.7 times the size's Scale).
-Then baseline line 5 is replaced by the new `Eggs=` line (7.5 step 9). From then on "fingerprint equal" means all
-eleven lines.
+Baseline: appended as file line 11 before anything else changes (7.5 step 2). After the new eggs every other line is
+equal, and:
+- **`EggSpots`** is equal, or differs only by rounding. `cf()` rounds to 0.01 stud and 0.01 degree, and `GetPivot()`
+  is recomputed as `body.CFrame * PivotOffset`; the new `PivotOffset` (the body's bottom, 1.3 under its centre, times
+  the Scale) differs from the old Blender one, and at |z| 900-1470 a float32 step is about 1.2e-4, so with 30 eggs x 6
+  numbers one may cross a rounding edge with no egg moved. So if the line differs, diff it with `DETAIL = "EggSpots"`
+  against `eggspots-detail-before.txt`, item by item (sorted, so the same egg sits on the same row): accept only when
+  every item's World, Size and prompt text are equal and each of its six numbers differs by at most 1 unit (0.01 stud,
+  0.01 degree; angles compared round the circle, so -18000 and 17999 are 1 apart). Anything more means an egg moved:
+  stop. An accepted line replaces baseline line 11.
+- **`Eggs`** differs, and is accepted only when, egg by egg (`DETAIL = "Eggs"` against `eggs-detail-before.txt`):
+  World, Size and the prompt's hold and range are equal, the box is the new egg's (section 5.7 times the size's
+  Scale), and the body position differs by at most 0.15 in X and in Z (Y is free: nothing reads it) while that egg's
+  `EggSpots` item is equal (or within rounding). The new body stands exactly on the pivot, so a shift is the old
+  model's box offset (above), not a moved egg: report the largest shift measured; anything over 0.15 stops. A shift of
+  that size moves the ball a grab starts by the same hair, and mapcheck's ball checks re-measure it (8.2).
+Then baseline line 5 is replaced by the new `Eggs=` line (7.5 step 9). From then on "fingerprint equal" means all ten
+fingerprint lines (file lines 2-11).
+
+Ruling (gameplay #3, narrow the `Solids` exclusion to the egg Models): not done. `Solids` keeps the meaning Task 0
+pinned (it skips all of `Map/Eggs`); the spots' and eggs' flags are checked on every mapcheck run instead, by 8.2's
+`egg decor flags` and `egg spot flat`, and 7.2's clone loop now also sets `CanQuery = false`.
 
 ### 8.2 `build/mapcheck.luau`
 **Kept as they are, and why they still pass** (lines 93-151): count and sizes, zone, on the path, clear of the gates
 (the spots are the same erng draws); never blocks (CanCollide false); has a prompt (unchanged); label above the egg
 (`SizeOffset (0, 0.5)`, `StudsOffsetWorldSpace.Y = top + 0.3`, `top` from the new box); clear of obstacles, ball clear
-of obstacles and of the boulders' sweeps (same spot; the body moves at most about 0.02, and these checks re-measure it);
+of obstacles and of the boulders' sweeps (same spot; the body moves at most about 0.1, the old box offset of 8.1, and
+these checks re-measure it);
 Medium half an avatar (`Size.Y * SpecialMesh.Scale.Y` = 2.6 x 1). Also unchanged and still passing: `material`
 (SmoothPlastic, Neon), `studs` (it skips `NoStuds`; the spots get their studs from the STUDS pass), `inside wall`,
 `lively motion` / `lively models stream whole` / `lively area` (6 Hover per area: the same 30 `lively` calls), `glows`
@@ -899,14 +976,15 @@ step 3); after-shots the new ones.
 ### 9.3 Review (one line per pair in the task report; a view that fails is fixed and retaken)
 A pair passes when:
 1. each egg reads as its world's egg at a glance: cream with a green band and sprout; moss green with a timber cap;
-   ice blue with a snow cap; basalt with ember cracks and a lit tip; white stone and gold;
+   deep ice blue with a white snow cap; ash grey with glowing-orange cracks and a lit tip; white stone and gold; and
+   in every `foot` view each of the six eggs can be picked out from its floor (the Ice and Lava eggs especially);
 2. calm: no saturated colour, at most one small light on an egg, nothing glossy or glowing in large areas;
 3. no creature or creature part anywhere (no halo, no wings, nothing face-like);
 4. the label is a cream panel with walnut letters and a short red dash, readable in the `egg` view, clear of the egg;
 5. the spot lies flat and low, centred under its egg, in its world's stone, and is the only new thing on the path
    (`foot`: the floor is as open as in the world task's shot, eggs and spots aside);
 6. the egg stands where it stood (the `egg` view frames it the same way as its before-shot; the fingerprint's
-   `EggSpots` line is the proof);
+   `EggSpots` line, equal or within 8.1's one-unit rounding rule, is the proof);
 7. `eggs.rolling`: every egg lies across its ball, as wide as the ball, all its pieces there, nothing sticking out of
    the ball's sides beyond the egg's own tips;
 8. the eggs match the hub's finish (smooth painted pieces, the Plaza palette) and look like one family.
@@ -957,17 +1035,50 @@ to any area's Plaza roots, so no world budget of shared.md section 6 changes.
 3. **The body is a true ellipsoid**, not the old tapered egg: the Blender egg's upper half was about 12% slimmer than
    its lower half at the same distance from the middle (`kit.py` `Egg.k(t) = 1 - 0.12 t`). Plain parts cannot taper a
    single body, and two overlapping bodies would break the exact shell that the cracks, Dress's width and mapcheck's
-   height rule rely on. Every new egg marks its top (sprout, acorn cap, snow cap, vent and ember, ring and finial), so
+   height rule rely on. Every new egg marks its top (sprout, acorn cap, snow cap, vent and ember, upper band and finial), so
    it still reads as an upright egg; the shots (9.3, rule 1) are where the owner judges it.
 4. **Label pixels.** 184 x 54 px, offset-sized like today's 210 x 44; LuckiestGuy is wide, so CELESTIAL EGG sets the
-   title height (about 17 px). If the `egg` shots show it too small, widen the panel to 200 px (title 18 px); nothing
-   else moves.
-5. **Lava egg contrast.** Its cracks are plain orange (not Neon) on basalt, with one Neon ember on the tip. If the
-   owner wants more glow, the cracks can turn Neon (6 more small lights per egg; the `egg parts` limit of one light
-   would rise to 7 for Egg_Lava only). Not proposed: one light per egg is the Plaza rule.
+   title size, 17 px, which the `UITextSizeConstraint` gives every title. If the `egg` shots show it too small, widen
+   the panel to 200 px and raise `MaxTextSize` to 18; nothing else moves.
+5. **Ice and Lava egg contrast.** The Ice egg is deep `iceDk` blue with white snow pieces on a pale floor; the Lava
+   egg is ash grey with warm `glow` cracks (0.10 wide, SmoothPlastic) on a dark `stoneDk` spot on a near-black floor,
+   with one Neon ember on the tip. Rule 9.3 #1 checks in every `foot` view that each egg can be picked out. If one
+   still sinks, show the owner the shot before changing colours. Turning the Lava cracks Neon (6 more small lights per
+   egg; the `egg parts` limit of one light would rise to 7 for Egg_Lava only) is not proposed: one light per egg is the
+   Plaza rule.
 6. **The hover cost** rises from about 3.4 to about 10 moved parts per egg (7.4); still small next to the area movers.
 7. **Order with the cleanup** (shared.md 1.5): independent. Before the cleanup the egg block sits in the Plaza block
    but runs regardless of the switches; after it, the same. The `EggSpot` block reads `Plaza.palette`, which both
    states keep.
 8. **No Studio here.** Every number was computed offline from the formulas in 7.1 (boxes, reach, saturations); the
    eggs.luau result line (7.1) is the first live confirmation.
+
+## Revision log
+- gameplay #1 (EggSpots rounding): 8.1 and 7.5 steps 2 and 9: an `EggSpots` before-detail is saved; a differing line
+  is accepted only when every item differs by at most one rounding unit (0.01 stud / 0.01 degree) with World, Size
+  and prompt equal; otherwise stop.
+- gameplay #2 (gate band): section 3 "Why it is safe" now covers the 15-stud gate band (Large spot ~10.9 from a gate).
+- gameplay #3 (spot flags in the fingerprint): 7.2's clone loop sets `CanQuery = false`; Ruling in 8.1: `Solids` not
+  narrowed, mapcheck's egg block checks the flags.
+- gameplay #4 (cracks under caps): section 6 edit 5, `EggLook.Crack` redraws a direction with more than 0.5 along the
+  long axis.
+- gameplay #5 (body offset unverified): 8.1 explains the old box-centre pivot (up to ~0.09 on Large) and step 9 reports
+  the largest body X/Z shift.
+- plaza #1 (Ice/Lava contrast): Ice body `iceDk` (160, 196, 220) with white `snow` flakes; Lava body `ash`
+  (110, 104, 100), cracks `glow` (255, 170, 90) 0.10 wide (not Neon), Neon ember `pal.ember`; world 4 spot centre
+  `stoneDk`; rule 9.3 #1 checks every egg can be picked out in the `foot` views; Lava box now 2.06 x 2.74 x 2.04.
+- plaza #2 (title size): `UITextSizeConstraint` MaxTextSize 17 on the title, so every title is 17 px.
+- plaza #3 (sub-line legibility): `Plaza.INK`, TextSize 14, row 14 tall (4 px clear at the bottom).
+- plaza #4 (palette values): Grassy blossoms world 1 `bloom[2]`/`bloom[3]` (white dropped: invisible on cream);
+  Forest body `moss` (96, 140, 80); colour sources stated in 5.7.
+- plaza #5 (ember size): corrected to 2.34 on a rolling Large egg (1.8 is Medium).
+- plaza #6 (round leaves): leaves are narrow Blocks 0.06 x 0.34 x 0.16.
+- plaza #7 (Celestial busy): `Ring` renamed `UpperBand`; drop it if the shot reads busy.
+- build #1 (leaf tilt): angles swapped (+x rad 125, -x rad 55): inner ends on the stem, a V.
+- build #2 (ember size): as plaza #5.
+- build #3 (stale line numbers): section 1 says numbers are hints; sections 4 and 7.2 name text anchors.
+- build #4 (mapcheck Plaza block precondition): 7.5 step 1 checks Task 0's mapcheck Plaza block and `Plaza` names.
+- build #5 (counts): 22 top-level local names; "all ten fingerprint lines (file lines 2-11)".
+- build #6 (0.05 X/Z limit): limit 0.15 while the egg's `EggSpots` item holds; the measured shift is reported.
+- shared A9: section 2 and the summary state the body (a Sphere SpecialMesh on a Block) is the allowed exception; every
+  Ball part is uniform.

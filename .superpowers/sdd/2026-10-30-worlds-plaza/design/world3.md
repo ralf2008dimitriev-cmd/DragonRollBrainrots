@@ -3,7 +3,7 @@ IN PROGRESS (not yet critiqued; do not build from this yet)
 # World 3, Frozen Cliffs, in the Plaza way
 
 Status: all sections written (2026-11-05); awaiting the critics. Builds on `design/shared.md` (FINAL); every rule there holds
-here, and this doc only adds what world 3 decides. Line numbers are today's `build/map.luau` (2,407 lines) and
+here, and this doc only adds what world 3 decides. Line numbers are today's `build/map.luau` (2,519 lines) and
 `build/mapcheck.luau` (1,213 lines).
 
 ## 0. What this doc is, and the one-paragraph picture
@@ -42,7 +42,7 @@ brainrot, the Blender props, the floating ledges and the icicle fringe of the ol
 - `signZ(3)` = -634. LEVEL sign: `zs` = -630.5, board centre `yb` = TrackY(-634) + 50 = 170.857. Odds board:
   `zo` = -648, x = -95.6. Gate pillars: z = -630 exactly, x = +-97.8.
 
-### 1.2 The obstacles (worked out from the layout loop, map.luau 738-771)
+### 1.2 The obstacles (worked out from the layout loop, map.luau about 798-832)
 Rows run from -895 up to -671, one every `Spacing` = 32. The global row counter is 13 at the first row of zone 3
 (world 1 has 5 rows, world 2 has 7). Every third zone row is a sweeper, and world 3's sweeper is the `IceBlock`. Lane
 centres are x = -69.6, -34.8, 0, 34.8, 69.6 (lanes 1-5), each with +-4 of rng jitter. "Single" means a Rock, Log or
@@ -140,7 +140,9 @@ do -- world 3, Frozen Cliffs (.superpowers/sdd/2026-10-30-worlds-plaza/design/wo
 	local function fir(parent, foot, h, full) <section 6.1> end
 	-- a nook or wall-top piece's part, placed by offsets from the ground point P: u toward the path, v up, w along +z
 	local function at3(P, side, u, v, w, turn) return CFrame.new(P + V(-side * u, v, w)) * (turn or CFrame.identity) end
-	local kit = {
+	local kit = {} -- declared first (shared A8): nook, feature and the builds' draws read kit.nookN, kit.featureN, kit.rl
+	kit.nookN, kit.featureN = 0, 0 -- counters that alternate the two nook kinds and the two feature kinds
+	for key, v in pairs({ -- the fields; the functions in them now see the local kit
 		pal = pal,
 		emblem = function(gui) <section 4.2> end,
 		nook = function(at, side, rd, rl) <section 6.2> end,
@@ -156,8 +158,8 @@ do -- world 3, Frozen Cliffs (.superpowers/sdd/2026-10-30-worlds-plaza/design/wo
 			{ side = -1, z = -846, style = "CrystalNiche", W = 20, H = 16, up = 41, out = 4, draw = function(b) <9.4.2> end },
 		},
 		rate = 36, -- Snow (shared default 40; section 10.1)
-	}
-	kit.nookN, kit.featureN = 0, 0 -- counters that alternate the two nook kinds and the two feature kinds
+		nookSkip = <section 6.2>,
+	}) do kit[key] = v end
 	Plaza.build[3] = function(k)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
 		kit.rl = rl -- (the wall builds' draw(b) functions tag their lamp and fir on the area's life stream, section 9.4)
@@ -170,22 +172,35 @@ do -- world 3, Frozen Cliffs (.superpowers/sdd/2026-10-30-worlds-plaza/design/wo
 		Plaza.nooks(sf, k, kit, rd, rl)
 		Plaza.wallTops(sf, k, kit, rd, rl)
 		Plaza.sky(sf, k, kit, rd)
-		-- world-only extras (sections 3.2, 4.3, 5.2): snow on the sign, the gate capitals and the odds board; no draws
-		<section 3.2, 4.3, 5.2 code, in that order>
+		-- world-only extras (sections 3.2, 4.3, 5.2, 8.8): snow on the sign, the gate capitals and the odds board, then
+		-- the ice tracks' transparency; no draws
+		<section 3.2, 4.3, 5.2, 8.8 code, in that order>
 	end
 end
 ```
 
 Locals in the block: `pal`, `X3`, `V`, `BALL`, `CYL`, `GLASS`, `NEON`, `UP`, `bit`, `upright`, `fir`, `at3`, `kit`
-= 13 (+ none at top level). Inside the kit functions the count starts over.
+= 13 (+ none at top level; the `for key, v` loop's two are its own). Inside the kit functions the count starts over.
+`kit` is declared empty first and filled after (shared A8): a Luau local is not in scope inside its own initializer, so
+`kit.nookN` in a function written inside `local kit = { ... }` would read the nil global `kit` and the first nook,
+feature or cave lamp would error.
 
 How the kit functions use the streams: `nook`, `wallTop` draw from `rd`; `feature` from `rw`; `Rock`..`IceBlock` and
 `cover` from `ro`; every `lively`/`glow` call ends with `rl`. Each draw is listed with its piece, so the order is
 fixed by the shared call order (shared 4.1).
 
-Planting: the kit plants its upright looks itself (`plant(m)`, the old function, no draws) before returning them.
-`plant` is idempotent (a second call finds the bottom already 0.15 under and moves nothing), so it does not matter
-whether the shared `Plaza.looks` plants again to get the footing's w x d.
+Planting: the kit plants its upright looks (Tree, Giant, Landmark) itself (`plant(m)`, the old function, no draws)
+before returning them. `plant` is idempotent (a second call finds the bottom already 0.15 under and moves nothing), so
+for these three it does not matter whether the shared `Plaza.looks` plants again to get the footing's w x d. The Rock
+is never planted (world 1's rule, A4) and the IceBlock is a slider (next paragraph).
+
+The footing rule (shared A4, A7). World 3 is the first world with sliders, so this task changes the one line of
+`Plaza.looks` that world 1 wrote (world1.md section 2) to this, exactly:
+`local w, d; if kind == "Log" then w = nil elseif CS:HasTag(c, "Slider") then w = nil elseif kind == "Rock" or kind == "Giant" or c.Shape == Enum.PartType.Ball then w, d = c.Size.X, c.Size.X else w, d = plant(m) end`
+Without the `Slider` test the IceBlock (a Block, so the `else`) would be planted, which drops its snow cap and
+icicles 7-10 studs into the cube, and would get a Footing. With it a slider gets no plant, no Footing and no Cover; its
+look is welded as shared 4.8 says and the `SweepTrack` is its ground piece. (World 1 has no sliders, so its own
+version stays complete for world 1; this one also covers every later world's sliders.)
 
 ## 3. The LEVEL sign and its support
 
@@ -218,16 +233,21 @@ top and a cap of snow on each pad. None of it swings (it is on the beam, not in 
 
 ```lua
 		local sign = sf:FindFirstChild("LevelSign")
-		local beam = sign and sign:FindFirstChild("SignBeam")
+		local beam = sign and sign:FindFirstChild("SignBeam", true)
 		if beam then
 			bit(sign, beam.CFrame, { Name = "BeamSnow", Size = V(beam.Size.X - 2, 0.5, 2), Color = pal.snow }, 0, beam.Size.Y / 2 + 0.2, 0)
-			for _, pad in ipairs(sign:GetChildren()) do
+			for _, pad in ipairs(sign:GetDescendants()) do
 				if pad.Name == "SignPad" then
 					bit(sign, pad.CFrame, { Name = "PadSnow", Size = V(5.4, 0.5, 5.4), Color = pal.snow }, 0, pad.Size.Y / 2 + 0.2, 0)
 				end
 			end
 		end
 ```
+
+Shared 4.2-4.4 do not say whether `SignBeam`, `SignPad`, `Capital` and `OddsCap` are direct children of their Models
+(a pillar or the odds lamp may be a Model of its own), so the extras and `w3 snow on the signs` search descendants
+(`GetDescendants`, `FindFirstChild(name, true)`), and the snow parts go straight into `LevelSign`, `GatePillars` and
+`OddsBoard`.
 
 `LevelSign` = 14 parts (11 shared + 3). The `sign` view (eye (0, 166.9, -575.5), target (0, 170.9, -630.5)) frames
 the board, the beam with its snow line and both pads.
@@ -287,8 +307,8 @@ to `GatePillars`.
 
 ```lua
 		local gp = sf:FindFirstChild("GatePillars")
-		for _, cap in ipairs(gp and gp:GetChildren() or {}) do
-			if cap.Name == "Capital" then
+		for _, cap in ipairs(gp and gp:GetDescendants() or {}) do
+			if cap.Name == "Capital" and cap:IsA("BasePart") then
 				bit(gp, cap.CFrame, { Name = "CapSnow", Size = V(4.8, 0.4, 4.8), Color = pal.snow }, 0, cap.Size.Y / 2 + 0.15, 0)
 			end
 		end
@@ -317,7 +337,7 @@ within 30 studs of the slope, where everything keeps |x| >= 95.3). Parented to `
 
 ```lua
 		local ob = sf:FindFirstChild("OddsBoard")
-		local oc = ob and ob:FindFirstChild("OddsCap")
+		local oc = ob and ob:FindFirstChild("OddsCap", true)
 		if oc then bit(ob, oc.CFrame, { Name = "OddsSnow", Size = V(1.3, 0.3, 14.6), Color = pal.snow }, 0, oc.Size.Y / 2 + 0.1, 0) end
 ```
 
@@ -651,39 +671,62 @@ Built in the collider's frame at its ground point, `F = CFrame.new(c.Position.X,
 c.Position.Z) * c.CFrame.Rotation` (upright, with its yaw), sizes and offsets in shares of `L = c.Size`, then planted
 (the prop it replaces was planted the same way, so the look's bottom meets the collider's). No draws.
 
-**`Deco_Snowman` boxes (two): a rock tower, never a figure (8 parts).** Three rock columns of different heights on a
-broad foot, each with snow on its flat top: a frost-split tor. No Ball in it (no stacked balls), no hat, nothing on top
-that reads as a head; the tallest column stands off-centre.
+How a look fills its box (shared A5). A Landmark collider is an invisible block as tall as the old prop, so a look
+must fill it in height as well as in footprint, or a ball or a jumping egg hits an invisible wall: each look below
+reaches at least 0.85 of `L.Y`, and every quarter of the box (split at its centre in X and Z) holds a part reaching at
+least 0.45 `L.Y`. `w3 look fills` (13.3) proves it on the built map. After planting, a look's top may sit up to about
+1 stud under the box's top (the look's downhill bottom edge and the collider's are both 0.15 under the slope, but
+their lowest corners differ a little with the yaw): harmless, since nothing rolls or jumps that high over a
+33-47-stud tower, and the A5 margin (0.85) covers it.
+
+**`Deco_Snowman` boxes (two): a rock tower, never a figure (10 parts).** Four rock columns of different heights on a
+broad foot, each with snow on its flat top, each leaning 2 degrees toward the box's middle (no two the same): a
+frost-split tor, not a machined block. No Ball in it (no stacked balls), no hat, nothing on top that reads as a head;
+the tallest column stands off-centre. With `L.Y` = 2.54 `L.X` a 2-degree lean moves a column's corners at most
+0.035 `L.X` sideways.
 
 | Part | Block size (x L.X, L.Y, L.Z) | Offset (x L.X, L.Y, L.Z) | Colour |
 |---|---|---|---|
-| `SpireFoot` | 0.98, 0.20, 0.96 | (0, 0.10, 0) | `pal.rockDk` |
-| `FootSnow` | 0.92, 0.025, 0.90 | (0, 0.2075, 0) | `pal.snow` |
-| `Spire` | 0.60, 0.78, 0.56 | (-0.17, 0.59, 0.17) | `pal.rock` |
-| `Spire` | 0.48, 0.56, 0.52 | (0.22, 0.48, -0.20) | `pal.rockDk` |
-| `Spire` | 0.42, 0.36, 0.40 | (0.25, 0.38, 0.26) | `pal.stoneDk` (150, 162, 178) |
-| `SpireSnow` x3 | column size + 0.02 in x and z, 0.025 tall | on each column's top (y = its centre + half its height + 0.0125) | `pal.snow` |
+| Part | Block size (x L.X, L.Y, L.Z) | Offset (x L.X, L.Y, L.Z) | Lean | Colour |
+|---|---|---|---|---|
+| `SpireFoot` | 0.98, 0.26, 0.96 | (0, 0.13, 0) | - | `pal.rockDk` |
+| `FootSnow` | 0.92, 0.025, 0.90 | (0, 0.2675, 0) | - | `pal.snow` |
+| `Spire` | 0.60, 0.78, 0.56 | (-0.17, 0.59, 0.17) | `A(0, 0, rad(-2))` (top toward +x) | `pal.rock` |
+| `Spire` | 0.48, 0.56, 0.52 | (0.22, 0.48, -0.20) | `A(rad(2), 0, 0)` (top toward +z) | `pal.rockDk` |
+| `Spire` | 0.42, 0.36, 0.40 | (0.25, 0.38, 0.26) | `A(rad(-2), 0, 0)` (top toward -z) | `pal.stoneDk` (150, 162, 178) |
+| `Spire` | 0.44, 0.40, 0.34 | (-0.26, 0.40, -0.29) | `A(0, 0, rad(-2))` (top toward +x) | `pal.rock` |
+| `SpireSnow` x4 | column size + 0.02 in x and z, 0.025 tall | on each column's top, in the column's own frame (0.0125 over its top face) | the column's | `pal.snow` |
 
-Spans 0.98 x 0.96 of the box (0.94). For a 15 x 38 x 15 box the columns are about 9 x 30, 7 x 21 and 6 x 14 on a
-foot 15 x 7.6: the foot covers the whole footprint up to egg height, where eggs hit.
+Every column's bottom is at 0.20 `L.Y`, inside the foot (top 0.26). Spans 0.98 x 0.96 of the box (0.94): the foot
+sets them; the leaning columns reach at most x -0.505 and z -0.485 (`L.X` 18.4: 0.09 stud past the box, limit 0.4).
+Quarters of the box and the part that fills each: (-x, +z) the tall column to 0.98 `L.Y`; (+x, -z) the second to
+0.76; (+x, +z) the third to 0.56; (-x, -z) the fourth to 0.60 (this corner was empty from the foot to the top in the
+first draft). For a 15 x 38 x 15 box the columns are about 9 x 30, 7 x 21, 6 x 14 and 6.6 x 15 on a foot 15 x 9.9.
+Uphill ground under the box is up to about 3.9 studs higher than at its downhill edge, so the foot shows 6-8 studs
+there; above it the columns fill every quarter to at least 0.56 `L.Y` (18-26 studs), well over a Large ball (13).
 
-**`Deco_IceCrystal` box (one): a cluster of five ice crystals (7 parts, 5 Glass).** Square prisms, the middle one
-upright and the others leaning outward, on a snowy rock foot.
+**`Deco_IceCrystal` box (one): a cluster of five ice crystals on a two-course rock (9 parts, 5 Glass).** Square
+prisms, the middle one upright and the others leaning outward, seated in a snowy rock that fills the box to half its
+height (the first draft's thin foot left most of the box as invisible air).
 
 | Part | Size | Offset (x L.X, y L.Y, z L.Z) | Turn | Colour |
 |---|---|---|---|---|
-| `CrystalFoot` | 0.98 L.X x 0.14 L.Y x 0.96 L.Z | (0, 0.07, 0) | - | `pal.rock` |
-| `FootSnow` | 0.92 L.X x 0.025 L.Y x 0.90 L.Z | (0, 0.1475, 0) | - | `pal.snow` |
-| `Crystal` | 0.34 L.X x 0.84 L.Y x 0.34 L.X, Glass 0.2 | (0, 0.56, 0) | - | `pal.ice` |
-| `Crystal` | 0.26 L.X x 0.60 L.Y x 0.26 L.X, Glass 0.15 | (0.20, 0.44, -0.12) | `A(0, 0, rad(-14))` | `pal.iceDk` |
-| `Crystal` | 0.24 L.X x 0.50 L.Y x 0.24 L.X, Glass 0.2 | (-0.22, 0.38, 0.10) | `A(0, 0, rad(14))` | `pal.ice` |
-| `Crystal` | 0.22 L.X x 0.42 L.Y x 0.22 L.X, Glass 0.15 | (0.06, 0.34, 0.28) | `A(rad(12), 0, 0)` | `pal.iceDk` |
-| `Crystal` | 0.20 L.X x 0.36 L.Y x 0.20 L.X, Glass 0.2 | (-0.04, 0.31, -0.30) | `A(rad(-12), 0, 0)` | `pal.ice` |
+| `CrystalFoot` | 0.98 L.X x 0.24 L.Y x 0.96 L.Z | (0, 0.12, 0) | - | `pal.rock` |
+| `FootSnow` | 0.92 L.X x 0.025 L.Y x 0.90 L.Z | (0, 0.2475, 0) | - | `pal.snow` |
+| `CrystalRock` | 0.86 L.X x 0.24 L.Y x 0.84 L.Z | (0, 0.36, 0) | - | `pal.rockDk` |
+| `RockSnow` | 0.80 L.X x 0.025 L.Y x 0.78 L.Z | (0, 0.4925, 0) | - | `pal.snow` |
+| `Crystal` | 0.34 L.X x 0.62 L.Y x 0.34 L.X, Glass 0.2 | (0, 0.67, 0) | - | `pal.ice` |
+| `Crystal` | 0.26 L.X x 0.50 L.Y x 0.26 L.X, Glass 0.15 | (0.20, 0.60, -0.12) | `A(0, 0, rad(-14))` | `pal.iceDk` |
+| `Crystal` | 0.24 L.X x 0.44 L.Y x 0.24 L.X, Glass 0.2 | (-0.22, 0.56, 0.10) | `A(0, 0, rad(14))` | `pal.ice` |
+| `Crystal` | 0.22 L.X x 0.36 L.Y x 0.22 L.X, Glass 0.15 | (0.06, 0.52, 0.28) | `A(rad(12), 0, 0)` | `pal.iceDk` |
+| `Crystal` | 0.20 L.X x 0.32 L.Y x 0.20 L.X, Glass 0.2 | (-0.04, 0.50, -0.30) | `A(rad(-12), 0, 0)` | `pal.ice` |
 
-Every crystal's bottom is in the foot's top (0.13-0.14 L.Y). With this box's shape (L.Y = 1.86 L.X, L.Z = 1.14 L.X)
-the leaning crystals reach at most 0.46 L.X in x and 0.45 L.Z in z; the foot sets the spans, 0.98 x 0.96 (0.94).
+The rock fills the box from 0 to 0.48 `L.Y` (its snow to 0.505) across 0.86 x 0.84 of it, so all four quarters hold a
+part reaching 0.48 (A5 wants 0.45). Every crystal's bottom is at 0.33-0.36 `L.Y`, seated in the upper course
+(0.24-0.48); the tallest reaches 0.98 `L.Y`. With this box's shape (L.Y = 1.86 L.X, L.Z = 1.14 L.X) the leaning
+crystals reach at most 0.44 L.X in x and 0.44 L.Z in z; the foot sets the spans, 0.98 x 0.96 (0.94).
 
-**`Deco_Igloo` box (one): an igloo of snow courses (8 parts).** Five rings of snow blocks getting smaller upward (flat
+**`Deco_Igloo` box (one): an igloo of snow courses (10 parts).** Five rings of snow blocks getting smaller upward (flat
 Cylinders, alternating pure and shaded snow, so the courses show), a short tunnel with a round roof, a dark doorway.
 
 | Part | Size | Offset (x L.X, y L.Y, z L.Z) | Colour |
@@ -696,9 +739,12 @@ Cylinders, alternating pure and shaded snow, so the courses show), a short tunne
 | `IglooTunnel` | Block 0.46 L.X x 0.40 L.Y x 0.32 L.Z | (0, 0.20, 0.33) | `X3.snowSh` |
 | `IglooTunnelTop` | Cylinder along z: 0.32 L.Z long, 0.46 L.X across (turn `A(0, rad(90), 0)`) | (0, 0.40, 0.33) | `X3.snowSh` |
 | `IglooDoor` | Block 0.26 L.X x 0.30 L.Y x 0.04 L.Z | (0, 0.15, 0.49) | `X3.cave` (52, 64, 82) |
+| `IglooDrift` x2 | Block 0.26 L.X x 0.36 L.Y x 0.18 L.Z | (+-0.36, 0.18, 0.40) | `pal.snow` |
 
 Spans: x 0.98 L.X; z from the dome's back (-0.09 L.Z - 0.49 L.X = -0.50 L.Z, as L.Z = 1.2 L.X) to the door (0.51
-L.Z): 0.99 of the box.
+L.Z): 0.99 of the box. The two drifts fill the front corners beside the tunnel (x 0.23-0.49, z 0.31-0.49), which the
+courses (they end at z 0.318) left open from the ground up. A5: the top course reaches 0.95 `L.Y`; the third course
+(0.46-0.66 `L.Y`, 0.76 `L.X` across) reaches into all four quarters.
 
 ```lua
 		Landmark = function(c, ro, rl) -- fills the old prop's box with a piece of the snow world, by its Look (section 8.6)
@@ -709,12 +755,14 @@ L.Z): 0.99 of the box.
 				return bit(m, F, { Name = name, Size = V(sx * L.X, sy * L.Y, sz * L.Z), Color = colour }, x * L.X, y * L.Y, z * L.Z)
 			end
 			if look == "Deco_IceCrystal" then
-				box("CrystalFoot", 0.98, 0.14, 0.96, 0, 0.07, 0, pal.rock)
-				box("FootSnow", 0.92, 0.025, 0.9, 0, 0.1475, 0, pal.snow)
+				box("CrystalFoot", 0.98, 0.24, 0.96, 0, 0.12, 0, pal.rock)
+				box("FootSnow", 0.92, 0.025, 0.9, 0, 0.2475, 0, pal.snow)
+				box("CrystalRock", 0.86, 0.24, 0.84, 0, 0.36, 0, pal.rockDk)
+				box("RockSnow", 0.8, 0.025, 0.78, 0, 0.4925, 0, pal.snow)
 				for _, q in ipairs({ -- across (x L.X), tall (x L.Y), x, y, z, turn, colour
-					{ 0.34, 0.84, 0, 0.56, 0, CFrame.identity, pal.ice }, { 0.26, 0.6, 0.2, 0.44, -0.12, A(0, 0, rad(-14)), pal.iceDk },
-					{ 0.24, 0.5, -0.22, 0.38, 0.1, A(0, 0, rad(14)), pal.ice }, { 0.22, 0.42, 0.06, 0.34, 0.28, A(rad(12), 0, 0), pal.iceDk },
-					{ 0.2, 0.36, -0.04, 0.31, -0.3, A(rad(-12), 0, 0), pal.ice } }) do
+					{ 0.34, 0.62, 0, 0.67, 0, CFrame.identity, pal.ice }, { 0.26, 0.5, 0.2, 0.6, -0.12, A(0, 0, rad(-14)), pal.iceDk },
+					{ 0.24, 0.44, -0.22, 0.56, 0.1, A(0, 0, rad(14)), pal.ice }, { 0.22, 0.36, 0.06, 0.52, 0.28, A(rad(12), 0, 0), pal.iceDk },
+					{ 0.2, 0.32, -0.04, 0.5, -0.3, A(rad(-12), 0, 0), pal.ice } }) do
 					bit(m, F, { Name = "Crystal", Size = V(q[1] * L.X, q[2] * L.Y, q[1] * L.X), Color = q[7], Material = GLASS,
 						Transparency = q[7] == pal.ice and 0.2 or 0.15 }, q[3] * L.X, q[4] * L.Y, q[5] * L.Z, q[6])
 				end
@@ -727,13 +775,15 @@ L.Z): 0.99 of the box.
 				bit(m, F, { Name = "IglooTunnelTop", Shape = CYL, Size = V(0.32 * L.Z, 0.46 * L.X, 0.46 * L.X), Color = X3.snowSh },
 					0, 0.4 * L.Y, 0.33 * L.Z, A(0, rad(90), 0))
 				box("IglooDoor", 0.26, 0.3, 0.04, 0, 0.15, 0.49, X3.cave)
-			else -- Deco_Snowman (and any other prop): a rock tower of three columns on a broad foot
-				box("SpireFoot", 0.98, 0.2, 0.96, 0, 0.1, 0, pal.rockDk)
-				box("FootSnow", 0.92, 0.025, 0.9, 0, 0.2075, 0, pal.snow)
-				for _, q in ipairs({ { 0.6, 0.78, 0.56, -0.17, 0.59, 0.17, pal.rock }, { 0.48, 0.56, 0.52, 0.22, 0.48, -0.2, pal.rockDk },
-					{ 0.42, 0.36, 0.4, 0.25, 0.38, 0.26, pal.stoneDk } }) do
-					box("Spire", q[1], q[2], q[3], q[4], q[5], q[6], q[7])
-					box("SpireSnow", q[1] + 0.02, 0.025, q[3] + 0.02, q[4], q[5] + q[2] / 2 + 0.0125, q[6], pal.snow)
+				for _, e in ipairs({ -1, 1 }) do box("IglooDrift", 0.26, 0.36, 0.18, e * 0.36, 0.18, 0.4, pal.snow) end
+			else -- Deco_Snowman (and any other prop): a rock tower of four leaning columns on a broad foot
+				box("SpireFoot", 0.98, 0.26, 0.96, 0, 0.13, 0, pal.rockDk)
+				box("FootSnow", 0.92, 0.025, 0.9, 0, 0.2675, 0, pal.snow)
+				local L2 = rad(2)
+				for _, q in ipairs({ { 0.6, 0.78, 0.56, -0.17, 0.59, 0.17, pal.rock, A(0, 0, -L2) }, { 0.48, 0.56, 0.52, 0.22, 0.48, -0.2, pal.rockDk, A(L2, 0, 0) },
+					{ 0.42, 0.36, 0.4, 0.25, 0.38, 0.26, pal.stoneDk, A(-L2, 0, 0) }, { 0.44, 0.4, 0.34, -0.26, 0.4, -0.29, pal.rock, A(0, 0, -L2) } }) do
+					local col = bit(m, F, { Name = "Spire", Size = V(q[1] * L.X, q[2] * L.Y, q[3] * L.Z), Color = q[7] }, q[4] * L.X, q[5] * L.Y, q[6] * L.Z, q[8])
+					bit(m, col.CFrame, { Name = "SpireSnow", Size = V((q[1] + 0.02) * L.X, 0.025 * L.Y, (q[3] + 0.02) * L.Z), Color = pal.snow }, 0, (q[2] / 2 + 0.0125) * L.Y, 0)
 				end
 			end
 			m.WorldPivot = F
@@ -741,6 +791,12 @@ L.Z): 0.99 of the box.
 			return m
 		end,
 ```
+
+(`bit` returns the part `deco` made, so each column's snow is placed in the column's own leaned frame.) A Ball
+`Landmark` collider appears only when a prop was not imported (map.luau `builders.Landmark`, its `else`: a plain
+`stone` of size s); the whole build then differs from today's anyway. It takes the tower in its s x s x s box (which
+fills it: tallest column 0.98, every quarter >= 0.56), the footing rule gives it `c.Size.X` square (A4), and
+`w3 landmark look` skips Ball colliders as world 1's check does.
 
 ### 8.7 IceBlock (a visible Glass cube s = 9-12, sliding across the path): ice with a snow cap and icicles (5 parts)
 The collider keeps its Material (Glass) and Transparency (0.15) and stays visible; its Color changes from
@@ -1251,7 +1307,7 @@ rows, sliding ice in the snow area, the cascade's shape, strata, wall build on i
 		end
 		local sign, gp, ob = sf and sf:FindFirstChild("LevelSign"), sf and sf:FindFirstChild("GatePillars"), sf and sf:FindFirstChild("OddsBoard")
 		local caps = 0
-		for _, p in ipairs(gp and gp:GetChildren() or {}) do if p.Name == "CapSnow" then caps += 1 end end
+		for _, p in ipairs(gp and gp:GetDescendants() or {}) do if p.Name == "CapSnow" then caps += 1 end end
 		check("w3 snow on the signs", sign ~= nil and sign:FindFirstChild("BeamSnow") ~= nil and caps == 2 and ob ~= nil and ob:FindFirstChild("OddsSnow") ~= nil,
 			("World%d: BeamSnow %s, %d CapSnow, OddsSnow %s"):format(k, tostring(sign and sign:FindFirstChild("BeamSnow") ~= nil), caps,
 			tostring(ob and ob:FindFirstChild("OddsSnow") ~= nil)))
