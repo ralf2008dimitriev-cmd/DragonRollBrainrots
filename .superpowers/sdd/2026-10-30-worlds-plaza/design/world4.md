@@ -842,7 +842,8 @@ Neon on the walls' features, the path or the signs.
 ### 11.4 Lights, emitters, sounds
 - PointLights: 2 (limit 2): `HearthBed` (Range 12, Brightness 0.8, `pal.glow`) and `CraterEmber` (Range 16, Brightness
   0.7, `pal.ember`). Today: 6-7 lava-pool lights (Range up to 16.5, Brightness 1.5).
-- ParticleEmitters: 4 (limit 4): the `Particles` box, the fall's `Flow` and `Embers`, the Giant's `Smoke`.
+- ParticleEmitters: 4 (limit 4): the `Particles` box, the fall's `Flow` (muted to C(200, 110, 70), LightEmission 0.5,
+  section 4) and `Embers`, the Giant's `Smoke`.
 - Glass: none.
 - Sounds kept: the lava fall's `LavaFall` loop only (made inside `cascade()`, volume 0.7, heard 140 studs). Gone: 6-7
   `LavaPool` loops, the 8 `Fire` loops of the old fire bowls (2 per `LairGate`), the second `LavaFall`. Music and
@@ -876,17 +877,17 @@ BaseParts per shared 6 group (counted from the part lists above):
 
 | Group | Pieces | Parts |
 |---|---|---|
-| dressing | LevelSign 11, OddsBoard 7, GatePillars 18, 8 nooks (2 x (8 + 7 + 9 + 9)) 66, 6 wall tops (2 x (6 + 10 + 10)) 52, Particles 1, 2 SkyClouds 8-12, 24 Fallers | **187-191** (cap 260) |
-| obstacles | Rock 3 + Footing 1 + Cover 2 = 6; Tree 6 + 1 + 2 = 9; Log 5; Giant 11 + 1 + 2 = 14; Obsidian 10 + 1 + 2 = 13 (x2); Vent 9 + 1 + 2 = 12 (x2); RollingBoulder 4 + SweepTrack 1 = 5 (x3). The 7 singles give 35 (all logs) to 63 (all trees) | **114-142, about 126** (cap = the per-kind sum: 198-233) |
+| dressing | LevelSign 11, OddsBoard 7, GatePillars 18, 4-5 nooks (A + C + C + D + B = 8 + 9 + 9 + 9 + 7) at most 42, 6 wall tops (2 x (6 + 10 + 10)) 52, Particles 1, 2 SkyClouds 8-12, 24 Fallers | **at most 163-167** (cap 260) |
+| obstacles | Rock 3 + Footing 1 + Cover 2 = 6; Tree 6 + 1 + 2 = 9; Log 5; Giant 9 + 1 + 2 = 12; Obsidian 9 + 1 + 2 = 12 (x2); Vent 7 + 1 + 2 = 10 (x2); RollingBoulder 4 + SweepTrack 1 = 5 (x3). The 7 singles give 35 (all logs) to 63 (all trees) | **106-134, about 120** (cap = the per-kind sum: 198-233) |
 | walls | features 8-12 x 6-7 (about 59, at most 84), the lava fall 32, Forge 32, QuarryLedge 33 | **about 156, at most 181** (cap 240) |
 | kept (not capped) | about 72 `Strata` + 96 `WallGrassEdge` | about 168 |
-| **new in all** | dressing + obstacles + walls | **about 470, at most 514** (about 640 with the kept parts) |
+| **new in all** | dressing + obstacles + walls | **about 440, at most 482** (about 610 with the kept parts) |
 
 Today's world 4 for comparison (worked out from map.luau, as the recon did): about 570 dressing parts (280 of them
 lava on the path, ~50 Blender props), about 240 obstacle parts (looks, pebbles, 2 footings and 5-12 cover each) and
 about 670 wall-design parts (~340 Neon vein parts, ~60 ledge parts, 2 falls, 8 builds): about 1,480 look parts, ~650
-of them Neon. After: about 470, 22 of them Neon. Phone limits (`plaza phone limits`): Neon 22/24, PointLights 2/2,
-ParticleEmitters 4/4, Glass 0/40, `Lively` <= 52/60, no MeshPart, Texture or Decal, one Sound (the fall's).
+of them Neon. After: about 440, 22 of them Neon. Phone limits (`plaza phone limits`): Neon 22/24, PointLights 2/2,
+ParticleEmitters 4/4, Glass 0/40, `Lively` <= 49/60, no MeshPart, Texture or Decal, one Sound (the fall's).
 
 ## 14. mapcheck: the new lines
 
@@ -897,7 +898,8 @@ In `build/mapcheck.luau`'s Plaza block (shared 7.3), next to the other worlds' e
 PLAZA_BUILDS[4] = { "Forge", "QuarryLedge" }
 PLAZA_FALLS[4] = "Lava"
 WORLD[4] = function(k, roots) -- world 4, Volcano Ridge (design/world4.md section 14)
-	local LAVA = Color3.fromRGB(190, 90, 60)
+	local LAVA, EMBER, SPARK = Color3.fromRGB(190, 90, 60), Color3.fromRGB(215, 130, 80), Color3.fromRGB(200, 110, 70)
+	local function near(c, want) return math.abs(c.R - want.R) + math.abs(c.G - want.G) + math.abs(c.B - want.B) < 3 / 255 end
 	local NEON_OK = { GateLantern = true, LampGlass = true, CraterEmber = true, VentEmber = true, NookEmber = true,
 		HearthBed = true, ForgeLamp = true, HutWindow = true }
 	local function box(p) -- the part's x range and its lowest height square to the slope
@@ -915,11 +917,15 @@ WORLD[4] = function(k, roots) -- world 4, Volcano Ridge (design/world4.md sectio
 			for _, p in ipairs(list) do
 				if p:IsA("Attachment") and p.Name == "Smoke" and p:FindFirstChildOfClass("ParticleEmitter") then table.insert(smokes, p) end
 				if p:IsA("PointLight") then table.insert(lights, p) end
-				if not p:IsA("BasePart") then continue end
 				local inFall = p:FindFirstAncestor("Cascade") ~= nil
+				if inFall and p:IsA("ParticleEmitter") and p.Name == "Flow" then
+					check("w4 lava fall muted", near(p.Color.Keypoints[1].Value, SPARK) and p.LightEmission <= 0.5, p:GetFullName())
+				end
+				if not p:IsA("BasePart") then continue end
 				if inFall and (p.Name == "CascadeSheet" or p.Name == "CascadeSpout" or p.Name == "CascadePool") then
-					local c = p.Color
-					check("w4 lava fall muted", math.abs(c.R - LAVA.R) + math.abs(c.G - LAVA.G) + math.abs(c.B - LAVA.B) < 3 / 255, p:GetFullName())
+					check("w4 lava fall muted", near(p.Color, LAVA), p:GetFullName())
+				elseif inFall and (p.Name == "FallStreak" or p.Name == "PoolRipple") then
+					check("w4 lava fall muted", near(p.Color, EMBER) and select(2, p.Color:ToHSV()) <= 0.65, p:GetFullName())
 				end
 				if p.Material == Enum.Material.Neon and not inFall then
 					neon += 1
@@ -948,6 +954,27 @@ WORLD[4] = function(k, roots) -- world 4, Volcano Ridge (design/world4.md sectio
 		local want = (o:GetAttribute("Kind") == "Giant" or o:GetAttribute("Look") == "Deco_Vent") and 1 or 0
 		check("w4 glowing vents", n == want and g == want, ("%s: %d Neon, %d glowing"):format(o:GetFullName(), n, g))
 	end
+	for _, o in ipairs(CS:GetTagged("Obstacle")) do -- shared A5: Giant and Landmark looks fill their collider
+		local kind = o:GetAttribute("Kind")
+		local l = areaOf(o) == k and (kind == "Giant" or kind == "Landmark") and o:FindFirstChild("Look")
+		if not l then continue end
+		local half, top, held = o.Size / 2, -math.huge, { false, false, false, false }
+		for _, p in ipairs(l:GetDescendants()) do
+			if not p:IsA("BasePart") then continue end
+			local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+			for i = 0, 7 do -- the part's corners in the collider's frame
+				local c = o.CFrame:PointToObjectSpace(p.CFrame * (p.Size / 2 * Vector3.new(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1)))
+				lo, hi = lo:Min(c), hi:Max(c)
+			end
+			top = math.max(top, hi.Y)
+			for q = 0, 3 do -- the centre of each quarter, at (+-X/4, +-Z/4)
+				local qx, qz = (q % 2 * 2 - 1) * half.X / 2, (q // 2 * 2 - 1) * half.Z / 2
+				if lo.X <= qx and qx <= hi.X and lo.Z <= qz and qz <= hi.Z and hi.Y >= -half.Y + 0.45 * o.Size.Y then held[q + 1] = true end
+			end
+		end
+		check("w4 look fills", top >= -half.Y + 0.85 * o.Size.Y and held[1] and held[2] and held[3] and held[4],
+			("%s: top %.2f of its height, quarters %s %s %s %s"):format(o:GetFullName(), (top + half.Y) / o.Size.Y, tostring(held[1]), tostring(held[2]), tostring(held[3]), tostring(held[4])))
+	end
 	for _, m in ipairs(roots.walls) do
 		local style = m.Name == "WallBuild" and m:GetAttribute("Style")
 		if style then
@@ -974,7 +1001,8 @@ What each line asserts:
 
 | Check | Asserts |
 |---|---|
-| `w4 lava fall muted` | the fall's sheet, spout and pool are (190, 90, 60), not today's (255, 110, 30) |
+| `w4 lava fall muted` | the fall's sheet, spout and pool are (190, 90, 60), not today's (255, 110, 30); its streaks and ripples are the muted ember (215, 130, 80) (saturation <= 0.65), not (255, 220, 90); its `Flow` sparks are (200, 110, 70) at LightEmission <= 0.5 (shared A3) |
+| `w4 look fills` | each Giant and Landmark look reaches 0.85 of its collider's height, and each quarter of the collider's box (split at its centre in X and Z, in the collider's own frame) holds a part covering the quarter's centre and reaching 0.45 of the height (shared A5): the cone (7.4), the outcrop (7.6) and the mound (7.7) all pass |
 | `w4 neon places` | every Neon part outside the fall is one of the 8 named small lights, and there are at most 11 |
 | `w4 open floor` | no dressing or wall part (the fall, the ash fallers and the invisible particle box aside) stands over the floor (\|x\| < 95.2) lower than 30 over the slope, flat or not: no lava streams, pools or plates come back |
 | `w4 one smoke` | exactly one smoke plume in the area, on the Giant's look |

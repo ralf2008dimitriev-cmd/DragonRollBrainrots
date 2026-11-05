@@ -75,7 +75,7 @@ motes (rate 5); 24 falling needles in muted browns. Removed: 14 Neon lantern pos
 Budget: about 465 new parts (dressing about 187, obstacles about 138, walls about 138); 7 Neon, 1 PointLight.
 
 ## World 3: Frozen Cliffs (snow and ice)
-Written from world3.md's revision in progress (round 1, second review pending); the FINAL doc wins where it differs.
+From world3.md FINAL (round-2 review passed).
 Built: the shared sign ("150 SPEED") with a line of snow on its beam and pads; gate pillars with snow on the capitals
 and pale-blue banners with a cream snowflake; the odds board (ICE EGG) with snow along its cap; 5 nooks (three spots
 skipped: the gate corner and the two facing the builds): a snow bank with a dwarf fir and a stone, or with two ice
