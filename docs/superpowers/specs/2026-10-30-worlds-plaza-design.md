@@ -2,7 +2,7 @@
 
 Date: 2026-11-05. Plan: `docs/superpowers/plans/2026-10-30-worlds-plaza.md`. Ledger: `.superpowers/sdd/2026-10-30-worlds-plaza/progress.md`.
 This is the short version. The full designs, with every size, colour and line of code, are in
-`.superpowers/sdd/2026-10-30-worlds-plaza/design/`: `shared.md` (the framework, FINAL, amendments A1-A10), `world1.md` ...
+`.superpowers/sdd/2026-10-30-worlds-plaza/design/`: `shared.md` (the framework, FINAL, amendments A1-A11), `world1.md` ...
 `world5.md`, `eggs.md` (FINAL); the reasoning is in `design/critiques/`. Where this summary and a design doc differ,
 the design doc wins. The parent spec, with the owner's rules and anti-goals, is
 `docs/superpowers/specs/2026-10-29-map-plaza-design.md`.
@@ -75,10 +75,38 @@ motes (rate 5); 24 falling needles in muted browns. Removed: 14 Neon lantern pos
 Budget: about 465 new parts (dressing about 187, obstacles about 138, walls about 138); 7 Neon, 1 PointLight.
 
 ## World 3: Frozen Cliffs (snow and ice)
-<!-- SPEC-W3 -->
+Written from world3.md's revision in progress (round 1, second review pending); the FINAL doc wins where it differs.
+Built: the shared sign ("150 SPEED") with a line of snow on its beam and pads; gate pillars with snow on the capitals
+and pale-blue banners with a cream snowflake; the odds board (ICE EGG) with snow along its cap; 5 nooks (three spots
+skipped: the gate corner and the two facing the builds): a snow bank with a dwarf fir and a stone, or with two ice
+crystals and a low juniper; 6 wall-top pairs of snowy firs; looks: snow-capped stones, logs with a line of snow, snowy
+firs, a frost boulder with ice shards (giant), a four-column rock tower where each snowman stood, a cluster of ice
+crystals seated in rock and an igloo of snow courses (landmarks), the sliding ice blocks kept visible in a calmer grey
+ice with a snow cap and three icicles; two cover pieces per standing obstacle; about ten small frost pieces high on the
+walls; one Frozen fall on the right wall (z -808; fallbacks -812, then left -710, -704) with its pool paled to ice-water;
+an `IceCave` low on the right wall (z -752, one small lantern, no cyan glow) and a `CrystalNiche` high on the left wall
+(z -785, five crystals and a fir); snow at rate 36. Removed: every snowman (about 16 on the edges and wall tops, and the
+two landmark props), the four frozen brainrots (a cloned brainrot character in ice), about 50 Blender props, the old
+sign's 29 icicles, about 28 crystal features (about 110 Glass prisms), 15 ledges, one fall, 8 builds, pebbles, the old
+drifts. Palette: shared palette 3 (cool stone, snow (244, 247, 250), ice (200, 226, 240) / (160, 196, 220), dark firs)
+plus six world-only shades. Budget: about 435 new parts (dressing about 176, obstacles about 136, walls about 123);
+12 Neon, 29 Glass, no PointLights, no sound.
 
 ## World 4: Volcano Ridge (dark rock and a little lava light)
-<!-- SPEC-W4 -->
+Written from world4.md's revision in progress (round 1, second review pending); the FINAL doc wins where it differs.
+Built: the shared sign ("500 SPEED") on dark timber; gate pillars with rust-red banners and a cream flame; the odds
+board (LAVA EGG); 4-5 nooks (obsidian shards, fireweed on cinders; 3-4 spots skipped by where the fall lands) and 6 wall
+tops (stone pines, pine pairs, basalt columns); looks: basalt boulders dusted with ash, charred logs, stone pines, a
+cinder cone with the area's one smoke plume (giant), obsidian outcrops and vent mounds with an ember glint (landmarks),
+basalt rolling boulders; one cover piece per standing obstacle; cooled lava seams and basalt reliefs on the walls (no
+Neon); one muted Lava fall (picked at build time, right wall z -1060 expected), its streaks and sparks muted, the one
+Neon slab of the map; a stone-and-timber `Forge` on the ground (left wall, z -1015, replaces the dragon-lair gate) and
+a timber `QuarryLedge` up the face (right wall, z -1140, replaces the dragon skull); embers at rate 12; 24 falling ash.
+Removed: every lava stream, pool and crust plate on the path (about 280 parts), about 31 Neon wall veins, 15 ledges, one
+of two falls, all 8 old builds (4 `LairGate` with spikes and fire bowls, 4 `DragonSkull` with Neon eyes and drool),
+about 50 purple Blender props, the Neon sign trim and drips. Palette: shared palette 4 (dark stone and timber, olive
+leaves, ember (255, 120, 50) on Neon only) plus obsidian, seam, cinder and fireweed rose. Budget: about 470 new parts
+(dressing about 189, obstacles about 128, walls about 156); 22 Neon (from about 650), 2 PointLights.
 
 ## World 5: Sky Peak (white stone and gold)
 Built: the shared sign ("1.50K SPEED") in pale oak; gate pillars with cream star banners; urn and column nooks; three
@@ -133,4 +161,11 @@ Decided by the design work and its critics, not asked of the owner; each can be 
 12. The eggs' fingerprint line `Eggs` is re-baselined once (new model boxes); the new `EggSpots` line proves the spots,
     turns, sizes and prompts did not move.
 13. `serversize.luau` stays a known FAIL in Studio (it reads the published place's Max Players, the owner's setting).
-<!-- SPEC-CALLS-34 -->
+14. World 3's snowman landmarks keep their hitboxes but are filled with a four-column rock tower; its ice blocks stay
+    visible and are recoloured a calmer grey ice (a collider's colour is a look property).
+15. World 4's dragon-lair gate becomes a `Forge` and its dragon skull a `QuarryLedge`; the lava on the path is not
+    brought back in any form.
+16. Planning rulings (this plan, not the owner): each nook spot's jitter is drawn before any nook is built, so skipping
+    a spot never moves another; world 4's builds use the kit code's positions (z -1015, -1140); a `w4 look fills` check
+    is added to world 4 (the amendment A5 asks for it); the cleanup removes no `Config.Themes` key; the cleanup adds an
+    `old looks gone` check.

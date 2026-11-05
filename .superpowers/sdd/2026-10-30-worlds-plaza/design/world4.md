@@ -242,8 +242,9 @@ are what they produce here (the beam's height comes from the raycasts at build t
 ### 6.1 Nooks (`kit.nook`, 8 shared spots, 3-4 skipped: 4-5 nooks, 7-9 parts each)
 Spots (shared 4.5, i = 0..7 in the order `Plaza.nooks` walks them): z = -910 - 35(i + 0.5) +- 6 (rd): -927.5,
 -962.5, -997.5, -1032.5, -1067.5, -1102.5, -1137.5, -1172.5; side = right for even i, left for odd i. Spot 0 comes
-within 20 of the gate line when its jitter is above -2.5 (z > -930) and then moves 12 to -942..-945.5; spot 7 does so
-when its jitter is below +2.5 (z < -1170) and moves to -1158..-1160.5. Other moves (shared 4.5): spot 6 (right) is
+within 20 of the gate line when its jitter is above -2.5 (z > -930) and then moves 12 to -933.5..-942 (it is skipped
+in every case below, its draws kept); spot 7 does so when its jitter is below +2.5 (z < -1170) and moves to
+-1158..-1166.5. Other moves (shared 4.5): spot 6 (right) is
 pushed by the QuarryLedge (within W/2 + 4 = 14 of it) toward the middle, to about -1125.5 or -1113.5; spot 5 (left)
 by a left fall's pool. The egg rule never fires (eggs stand at |x| <= 90, nooks at 99).
 
@@ -691,11 +692,15 @@ z + 0, -6, +6, -12, +12, and Plaza's `avoid`). Coordinates are the build's own: 
 **Nothing in either build is a creature, a skull, a lair or a fire bowl; neither has a sound or a smoke.**
 `PLAZA_BUILDS[4] = { "Forge", "QuarryLedge" }`.
 
-### 10.1 Ground build `Forge` (replaces `LairGate`): left wall, z -975, W 22, H 16, up 0, out 2.2, 32 parts
+### 10.1 Ground build `Forge` (replaces `LairGate`): left wall, z -1015, W 22, H 16, up 0, out 2.2, 32 parts
 A smithy cut into the volcano: a stone doorway with a banded timber door and a small cream FORGE sign, a hearth whose
 ember bed glows under an iron hood and a stone chimney, a hammer on a tool bar, an anvil on a stump, a quench barrel
 and a stack of cut obsidian. Shallow (nothing more than 2.2 off the rock), so with Plaza's reach line (95.3) every
-piece stays at |x| >= 95.6. Avoid check at -975: the odds board (-928) is 47 away (needs 20), the gate 65 (needs 17).
+piece stays at |x| >= 95.6. Why -1015 (plaza critic #1, coordinator's ruling): in the zone's downhill half, away from
+the crowded gate corner and across from no wall top (it was across from -979.7 at -975). The spot search can put it
+anywhere in -1003..-1027 (still the downhill half, -910..-1050). Avoid check over that range: the odds board (-928) is
+75+ away (needs 20), the gate 93+ (needs 17), a left fall (<= -1090) 63+ (needs 25). Its slab and pieces stay at
+|x| >= 95.6, outside the -1035 boulder's reach (|x| <= 94.5) and its 188-wide track.
 
 ```lua
 draw = function(b)
@@ -743,7 +748,7 @@ end
 (Range 12, Brightness 0.8). Width 21.2 (x -11.0 to +10.4), top about 16 (the chimney cap). The sign uses the shared
 `plazaFaces` (cream panel, walnut "FORGE", red dash), like every Plaza sign.
 
-### 10.2 Face build `QuarryLedge` (replaces `DragonSkull`): right wall, z -1128, W 20, H 10, up 41, out 7.6, 33 parts
+### 10.2 Face build `QuarryLedge` (replaces `DragonSkull`): right wall, z -1140, W 20, H 10, up 41, out 7.6, 33 parts
 Obsidian is cut up on the face and worked in the forge below: a timber deck bolted to the cliff on three struts, a
 railing, a small hut with a warmly lit window under a slate roof, a hoist arm with a rope and a bucket of obsidian,
 crates and cut blocks on the deck. **Why `up = 41`:** shared's face-build slab reaches 7 below the foot (`foot = -7`);
@@ -785,8 +790,9 @@ end
 32 drawn parts + `BuildRock` = 33. 1 Neon (the window, 1.8 on its longest side), 1 glow, no light. Outermost face
 7.6 off the rock (the hoist arm's end), so with Plaza's high reach line (83) every piece's centre stays at
 |x| >= 83.3 (mapcheck "wall design hugs the cliffs" wants >= 83 for build parts 14+ up). Nothing swings: the bucket
-hangs still (shared 4.0 allows one swing per area, the LEVEL board). Avoid check at -1128: the fall (-1056 or -1060
-on this wall) is at least 68 away (needs 24).
+hangs still (shared 4.0 allows one swing per area, the LEVEL board). At -1140 (plaza critic #1) it is across from no
+wall top (it faced -1119.8 at -1128). Avoid check over its search range -1128..-1152: a right fall (-1056, -1060 or
+-982) is at least 68 away (needs 24), world 5's gate (-1190) 38+ (needs 16); it stays in the uphill half.
 
 ## 11. Sky, particles, fallers, motion, glow, sounds
 
