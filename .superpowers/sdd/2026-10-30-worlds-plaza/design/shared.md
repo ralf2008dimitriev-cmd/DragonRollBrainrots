@@ -1403,3 +1403,6 @@ The shared helpers they touch are written in the world 1 task (section 4 builder
   Rock/Giant test. World 1 has no sliders, so its version of the rule is complete for world 1.
 - A8 A kit table whose functions read the kit itself must be declared first (`local kit = {}`, then fields), because a
   Luau local is not in scope inside its own initializer.
+- A9 Ball parts are always uniform (`Vector3.one * d`): Roblox draws a Ball as a sphere of its smallest side, so a
+  Ball given three different sizes shows smaller than written. For an oval, use a Block or a Cylinder, or a Ball inside
+  a Model scaled as a whole. Worlds 1 and 5 already follow this.
