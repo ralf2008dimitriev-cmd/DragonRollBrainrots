@@ -613,19 +613,41 @@ Model lies in area 4 (shared `areaOf`: its box centre).
 
 `kit.cascade = { side = <picked>, z = <picked>, style = "Lava", water = pal.water, rim = pal.rim }`, built by the old
 `cascade()` on world 4's wall stream (shared 4.9): a Neon sheet 8-11 wide from the ground to the wall top in muted lava
-(190, 90, 60), its spout, 2 dark `CascadeEdge` crusts (60, 30, 25), 6 Neon `FallStreak`s (255, 220, 90) that slide
-down (Falls.client), the round Neon `CascadePool` (r 7-8.5) in (190, 90, 60), 14 `PoolRim` stones in `pal.rim`
+(190, 90, 60), its spout, 2 dark `CascadeEdge` crusts (60, 30, 25), 6 Neon `FallStreak`s that slide down (Falls.client), the round Neon `CascadePool` (r 7-8.5) in (190, 90, 60), 14 `PoolRim` stones in `pal.rim`
 (48, 42, 42) lowered flat by `Plaza.walls`, 2 Neon `PoolRipple`s, 5 dark `PoolSplash` plates, the `Flow` and
 `Embers` emitters, and its `LavaFall` sound (0.7, heard 140 studs). 32 parts, 11 Neon: the one Neon slab of the map.
+The streaks and ripples (today (255, 220, 90), saturation 0.65) are recoloured to a muted ember C(215, 130, 80) and the
+`Flow` sparks to C(200, 110, 70) at LightEmission 0.5 right after `Plaza.walls` (section 4, shared A3); the `Embers`
+emitter already takes the sheet's (190, 90, 60).
 
 ### 9.1 Where: picked at build time by shared 4.9's test (draws nothing)
-The colliders were worked out in section 2; the eggs are not known here. The candidates sit where no collider can be
-(right wall between the boulder row at -1035 and row 24's lane-5 obstacle at -1091, which a 36-stud log can reach to
-about (88.9, -1081.5); left wall between the boulder row at -1035 and row 28's vent at -979, whose turned box can reach
-about (-73.6, -992)). `pickFall` takes the first candidate that passes all three tests:
+The colliders were worked out in section 2; the eggs are not known here. The candidates sit in three places where no
+collider box can come within 16 (each collider taken at its worst lane jitter, size and yaw, its box's corner circle):
+- **Right wall, -1056 to -1060** (expected): between the boulder row at -1035 and row 24's lane-5 obstacle at -1091,
+  which a 36-stud log can reach to about (88.9, -1081.5).
+- **Left wall, -1090 to -1098**: between row 25's lane-1 vent (centre at most -73.6, -1063; box corner circle 13) and
+  the boulder row at -1119 (19 needed: -1098 is 21 away). At -1090 the vent's box is at least 16.5 away, at -1095 21;
+  row 24's lane-2 single (-34.8 +- 4, -1091) stays 27+ away even as a 36-stud log. These replace the old left spots
+  -1006..-1014, which would sit on the Forge at -1015.
+- **Right wall, -982** (last resort): between the boulder row at -951 (31 away) and row 27's lane-5 obsidian
+  (centre at most 73.6, -1007; corner circle 11.5): at least 16.2 away; row 28's lane-4 single (+34.8 +- 4, -979)
+  stays 27+ away as a log.
+
+Every candidate is in the zone's middle half (-980 to -1120) and 30+ from every spot the build on its wall can take
+(shared 4.9): a left fall (<= -1090) is 63+ from the Forge's whole search range -1003..-1027 (and the Forge's `avoid`,
+W/2 + 14 = 25 from the fall, never bites); a right fall is 68+ from the QuarryLedge's range -1128..-1152 (`avoid` 24).
+The margins (16, 19, 21) are shared 4.9's, which make `plaza cascade`'s r + 4, r + 10.5 and r + 9 hold for the built
+pool (its centre lands within 2.5 of x = +-85.5 at z exactly). Each place carries its `kit.nookSkip` (section 6.1).
+
+Before area 4 is switched on, the builder records the six egg positions of `Map/Eggs/World4` in the task ledger
+(shared A6). `pickFall` takes the first candidate that passes all three tests:
 
 ```lua
-local FALLS = { { 1, -1060 }, { 1, -1056 }, { -1, -1010 }, { -1, -1006 }, { -1, -1014 } }
+local FALLS = { -- { side, z, nook spots to skip (section 6.1) }
+	{ 1, -1060, { 1, 3, 4 } }, { 1, -1056, { 1, 3, 4 } },
+	{ -1, -1095, { 1, 3, 4, 6 } }, { -1, -1090, { 1, 3, 4, 6 } }, { -1, -1098, { 1, 3, 4, 6 } },
+	{ 1, -982, { 1, 2, 3, 4 } },
+}
 local function pickFall()
 	for _, f in ipairs(FALLS) do
 		local side, z = f[1], f[2]
@@ -640,17 +662,16 @@ local function pickFall()
 		for _, e in ipairs(CS:GetTagged("EggPedestal")) do -- no egg within 21 studs (XZ)
 			if Vector2.new(e.Position.X - at.X, e.Position.Z - z).Magnitude < 21 then ok = false end
 		end
-		if ok then return { side = side, z = z, style = "Lava", water = pal.water, rim = pal.rim } end
+		if ok then return { side = side, z = z, style = "Lava", water = pal.water, rim = pal.rim }, f[3] end
 	end
-	error("world 4: no clear spot for the lava fall; add a candidate to FALLS (design/world4.md 9.1)")
+	error("world 4: no clear spot for the lava fall. Pick a new one by shared 4.9's numbers (16 from collider boxes, 19 from "
+		.. "slider rows, 21 from the eggs recorded before the build, middle half, 30+ from the builds' search ranges), add it "
+		.. "to FALLS with a nookSkip that keeps every window <= 7 (design/world4.md 6.1, 9.1, 15) and say so in the ledger (shared A6)")
 end
 ```
 
-Every candidate is in the zone's middle half (-980 to -1120), at least 31 from the builds' requested z on its wall
-(Forge -975 left, QuarryLedge -1128 right), and the margins (16, 19, 21) are shared 4.9's, which make `plaza cascade`'s
-r + 4, r + 10.5 and r + 9 hold for the built pool (its centre lands within 2.5 of x = +-85.5 at z exactly). The first
-Large egg (-14.8, -1061.2) is 100 studs from the first candidate. Expected pick: the right wall at -1060, where the
-`wall` camera looks.
+The first Large egg (-14.8, -1061.2) is 100 studs from the first candidate. Expected pick: the right wall at -1060,
+where the `wall` camera looks. Whichever place is picked, the `foot` view shows the fall (section 15).
 
 ## 10. The two wall builds
 
