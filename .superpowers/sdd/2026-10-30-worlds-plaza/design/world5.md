@@ -375,8 +375,11 @@ Collider: upright cylinder `TreeTrunk`, Size (10s, 3s, 3s), s = 0.85-1.3, its bo
 | `Blossom` | Ball 0.8s | (-1.6s, 10.8s, 1.8s) | `bloom[2]` |
 | `Blossom` | Ball 0.8s | (2.6s, 9.6s, -1.2s) | `bloom[1]` |
 
-8 parts. The crown is 7.6s across (S4.8 asks 6-8s) and its lowest point is 6.6s up (at least 6s); below that only the
-trunk, which is inside the collider. The whole Look sways: `lively(m, "Sway", 0.025, 6, { Pivot = m:GetPivot() }, rl)`
+8 parts. The canopy is the 4 `Crown` balls (S4.8 asks 3-5 parts); the 3 `Blossom` balls (0.8-0.9s) are small details
+set on the crown's surface, outside that count. The crown is 7.6s across (S4.8 asks 6-8s) and its lowest point is 6.6s
+up (at least 6s); below that only the trunk, which is inside the collider. The crown (non-colliding, from 6.6s up)
+reaches about 3.8s from the trunk's axis while the collider's radius is 1.5s: S4.8 allows it and today's `Tree_Sky`
+does the same. Do not enlarge the collider to match it (colliders are gameplay, S2). The whole Look sways: `lively(m, "Sway", 0.025, 6, { Pivot = m:GetPivot() }, rl)`
 after `plant(m)` (a Tree is not a slider, so its Look may move).
 
 ```lua
@@ -699,9 +702,19 @@ Plaza (S4.9): one fall, in the old `Water` style, pale gold:
   its nearest edge is at -1296.5, 17.5 away) and the `Deco_Island` of row 34 (z -1359, 32 or more away); row 36's giant
   (x about -35) and cloud bank (x at most 48.6 with its box) are 37 or more away in x. Eggs come from `erng` and cannot
   be read off the code: `plaza cascade` checks them (every egg at least r + 9 from the pool's centre).
+- Before building: read the six egg positions under `Map/Eggs/World5` in Studio (edit mode, the place as it is today)
+  and write them here, in a table of name, x, z, radius r. Then confirm that no egg is within r + 9 (about 21 XZ for a
+  Large egg) of (85.5, -1314), the first pick, or of (-85.5, -1300), the fallback below. (About a 1-in-10 chance per spot
+  that an `erng` egg lands that close.)
 - If `plaza cascade` fails on an egg: use `{ side = -1, z = -1300, ... }` (the left wall; no collider within 35 studs,
   slider rows 35 and 37 away; both builds stay legal: the temple door at -1252 is then 48 from the fall). Change nothing
   else.
+- If both fail: pick a new z by S4.9's rules from the recorded eggs (middle half of the zone, 19 from a slider row, 16
+  from every collider box, r + 9 from every egg, W/2 + 14 from a build on the same wall), write the working here, and
+  tell the coordinator before building.
+- Ruling (gameplay #3, a third ready-made candidate `{ side = 1, z = -1300 }`): not offered. Row 37's `Deco_Star`
+  (z -1287, lane 5, x about 69.6) reaches z -1296.5 and x about 83, so a pool at (85.5, -1300) would be about 4 from
+  its box, far inside the 16-stud rule. The recorded eggs and the rule above replace it.
 - What it is: the old `cascade()` on area 5's wall stream with `w = { Cascade = "Water", CascadeColor = (250, 236, 190),
   Bands = { rim x 3 } }`: `CascadeSheet` 8-11 wide from the pool to the wall top, Glass, Transparency 0.25, pale gold;
   `CascadeSpout` on the lip; 6 `FallStreak` in (240, 250, 255) at Transparency 0.35 sliding at 22 studs/s
@@ -1015,7 +1028,7 @@ field a list of instances). Each check fails with the full name of the first off
 | `sky cloud bank` | the area's `Giant` has a `Look` of exactly 7 `CloudPuff` |
 | `sky fallen columns` | every `Log` collider's `Look` has one Cylinder `ColumnShaft` 35.4 long, 2 `ColumnEnd`, 2 `ColumnBand`, and is not `Lively` |
 | `sky trees sway` | every `Tree` collider's `Look` is tagged `Lively`, Motion `Sway`, Amp <= 0.03, with a CFrame `Pivot` |
-| `sky wall tops` | `World5` has exactly 3 `WallTop`s tagged `Lively` with Motion `Bob` and Amp 0.6, and exactly 3 with two `FollyColumn` each |
+| `sky wall tops` | every `WallTop` in `World5` is an isle (tagged `Lively`, Motion `Bob`, Amp 0.6) or a folly (two `FollyColumn`s): isles + follies equals the `WallTop` count, with at least 2 of each (the shared helper places 3-6 and may drop a spot whose ray misses) |
 | `sky only isles bob` | no other instance in area 5's roots has Motion `Bob` |
 | `sky pilasters` | every BasePart directly under `WallDesign` in area 5 (not in a `Cascade` or `WallBuild`, not `Strata`) is named `Pilaster...`; 8-14 `PilasterShaft`s, at least 3 of them on the summit's end wall (z < -1475); every `PilasterCorbel`'s bottom at least 31 over `Util.TrackY` at its z |
 | `sky no beams or rainbow` | no `Beam` instance and no name containing `Rainbow` or `SkyBeam` anywhere in area 5's roots |
@@ -1058,9 +1071,10 @@ field a list of instances). Each check fails with the full name of the first off
 			end
 		end
 		local sf = map.Stadium:FindFirstChild("World" .. k)
-		local isles, follies, stars = 0, 0, 0
+		local tops, isles, follies, stars = 0, 0, 0, 0
 		for _, m in ipairs(sf and sf:GetDescendants() or {}) do
 			if m:IsA("Model") and m.Name == "WallTop" then
+				tops += 1
 				if CS:HasTag(m, "Lively") and m:GetAttribute("Motion") == "Bob" and m:GetAttribute("Amp") == 0.6 then isles += 1 end
 				if count(m).FollyColumn == 2 then follies += 1 end
 			elseif m:IsA("Model") and m.Name == "GateBanner" then
@@ -1071,7 +1085,7 @@ field a list of instances). Each check fails with the full name of the first off
 				if n == 4 then stars += 1 end
 			end
 		end
-		check("sky wall tops", isles == 3 and follies == 3, ("area %d: %d isles bob, %d follies"):format(k, isles, follies))
+		check("sky wall tops", isles >= 2 and follies >= 2 and isles + follies == tops, ("area %d: %d wall tops, %d isles bob, %d follies"):format(k, tops, isles, follies))
 		check("sky gate star", stars == 2, ("area %d: %d banners with the star"):format(k, stars))
 		local shafts, summit = 0, 0
 		for _, x in ipairs(all) do
