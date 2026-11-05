@@ -1,0 +1,10 @@
+# BUILD critic on world1.md: verdict revise (2 important, 6 minor)
+Checked correct: all names exist (V is a top-level local at map.luau:1617 not in shared 3.4's list); Turn motion and windmill lookAt; Plaza.ivy fully specified (9 parts, 4 rw draws/strand, on.stick absolute y map.luau:1953); area 0 ivy <= 117 vs cap 130; 9 locals; part counts 455-501 (cascade 30 parts, map.luau:1509-1611; HillDoor 29, Balcony 24, Giant 12, Bush 10, Fence 11, Rock 5, Log 6, Tree 7); geometry (Giant lift 0.565-0.77, doc says 0.55-0.75); 9 WORLD[1] checks valid and discriminating; glowing[1]==5 safe; all camera views exist.
+1. IMPORTANT who calls plant inside Plaza.looks is unsettled: section 2 says "Plaza.looks then calls plant(m) again to get the footing's w x d" without limiting to Tree/Giant/Landmark; if it plants every look, the Rock look (sunk 0.2s, plant at map.luau:572) lifts 0.5-1.6 off its collider; Log shifts (round bottom). FIX: state exactly: "Plaza.looks: local w, d; if kind is Tree, Giant or Landmark then w, d = plant(m); Rock and Giant use c.Size.X x c.Size.X; Log has no footing."
+2. IMPORTANT what `at` is in kit.cover(at, ro) never stated; code does CFrame.new(at.Position) so needs a CFrame; a Vector3 errors every rebuild. FIX: 6.6 says Plaza.footing passes at = Util.TrackFrame(px, pz); same in section 2's nooks/wall tops paragraph.
+3. minor HillDoor DoorStep 8x1.2x2.6 at y 0.3 floats 0.56 at the downhill end. FIX: 8x2.2x2.6 at y -0.2.
+4. minor Balcony LampHat 0.8 deep at z 6.15 reaches 6.55 > out 6.5 (doc claims outermost 6.45). FIX: out = 6.6 or hat 0.7 deep.
+5. minor Rock's two Tufts at (0.3s,.,0.32s) mostly inside the stone. FIX: (0.42s, 0.3, 0.42s).
+6. minor RopeHook "at the rope tops" has no centre. FIX: centre y = top + 0.8 - 0.3.
+7. minor fallback Landmark (Ball, Giant topiary 4 Hedge parts) keeps Look=Deco_Bush and fails `world 1 landmark looks`. FIX: skip when o.Shape == Enum.PartType.Ball, or name fallback parts differently.
+8. minor status line still IN PROGRESS: update after revision.

@@ -1,8 +1,8 @@
-IN PROGRESS (not yet critiqued; do not build from this yet)
+FINAL (critiqued by gameplay, plaza and build critics; revised)
 
 # World 1, Grassy Base, in the Plaza way
 
-Status: all 14 sections written (first draft, before the critique). Builds on `design/shared.md` (FINAL): every rule there holds here, and
+Status: all 14 sections written, critiqued and revised (see the Revision log at the end). Builds on `design/shared.md` (FINAL): every rule there holds here, and
 this doc only fills in what shared.md leaves to the world (the kit, the looks, the builds, the checks). Line numbers
 are today's `build/map.luau` (2,407 lines) and `build/mapcheck.luau` (1,213 lines). The world 1 task also writes the
 shared helpers of shared.md section 4 (9.2 step 2) and area 0's builder (section 8 here).
@@ -32,7 +32,7 @@ but one tuft per standing obstacle.
 - Zone 1: z from `zoneStart(1)` = -70 (downhill edge, the canyon mouth) to `zoneStart(2)` = -350 (world 2's gate).
 - Floor height: `Util.TrackY(z)` = 300 x (-70 - z) / 1400 = (-70 - z) x 3/14 (0 at z -70, 60 at z -350; slope 12.09
   degrees). Values used below: TrackY(-85) = 3.214, TrackY(-98.5) = 6.107, TrackY(-102) = 6.857, TrackY(-116) = 9.857,
-  TrackY(-150) = 17.143, TrackY(-210) = 30.0, TrackY(-245) = 37.5, TrackY(-290) = 47.143.
+  TrackY(-180) = 23.571, TrackY(-210) = 30.0, TrackY(-245) = 37.5, TrackY(-290) = 47.143.
 - `Util.TrackFrame(x, z)` = a CFrame at (x, TrackY(z), z) tilted 12.09 degrees about X, so it lies on the slope
   (its +Y is the slope's normal, its +Z points downhill).
 - Walls: the right canyon wall is wall-loop segment 4 (line x = 110, `inward` = (-1, 0, 0), `on.d(z)` = -70 - z); the
@@ -71,7 +71,9 @@ The block sits after the shared builders block (shared 3.4). Locals of the block
 `plantSway`, `NOOK`, `WALLTOP`, `kit` (9, well under the 40 of shared 3.4). It also sets one shared field,
 `Plaza.ivy` (section 7.1), which area 0's block calls. The shared helpers this kit relies on pass `at` as a CFrame:
 `Plaza.nooks` passes `CFrame.new(side * 99, Util.TrackY(z), z)` and `Plaza.wallTops` passes `CFrame.new(hit.Position)`
-(the WallGrass top under the spot); the world 1 task writes both helpers that way.
+(the WallGrass top under the spot), and `Plaza.footing` calls `kit.cover(at, ro)` with `at = Util.TrackFrame(px, pz)`
+(the cover spot on the slope, px and pz from shared 4.8's angle rule); the world 1 task writes all three helpers that
+way. A Vector3 `at` would error in `CFrame.new(at.Position)`.
 
 ```lua
 do -- world 1, Grassy Base (design/world1.md)
@@ -103,7 +105,7 @@ do -- world 1, Grassy Base (design/world1.md)
 		coverCount = 1,
 		cascade = { side = 1, z = -245, style = "Water", water = pal.water, rim = pal.rim }, -- section 7.3
 		builds = {
-			{ side = 1, z = -150, style = "HillDoor", W = 18, H = 16, up = 0, out = 2.6, draw = function(b) ... end },  -- 7.4
+			{ side = 1, z = -180, style = "HillDoor", W = 18, H = 16, up = 0, out = 2.6, draw = function(b) ... end },  -- 7.4
 			{ side = -1, z = -290, style = "Balcony", W = 20, H = 10, up = 42, out = 6.5, draw = function(b) ... end }, -- 7.5
 		},
 		rate = 4, -- Pollen (was 6)
@@ -125,10 +127,16 @@ end
 ```
 
 How the kit's look functions meet `Plaza.looks` (shared 4.8): each returns its Model with `WorldPivot` at the
-collider's ground point. The upright kinds (Tree, Giant, Landmark) call `plant(m)` themselves before they tag
-anything `Lively` (a Pivot attribute must be the planted foot); `Plaza.looks` then calls `plant(m)` again to get the
-footing's w x d. `plant` is idempotent: the second call finds the downhill bottom edge already 0.15 under the slope
-and moves nothing, so the returned w x d is the look's bottom as shared 4.8 wants.
+collider's ground point. The upright kinds (Tree, Giant, Landmark) call `plant(m)` themselves (Tree through
+`plantSway`, before it tags anything `Lively`: a Pivot attribute must be the planted foot). `Plaza.looks` then takes
+the footing's w x d exactly so:
+`local w, d; if kind == "Log" then w = nil elseif kind == "Rock" or kind == "Giant" or c.Shape == Enum.PartType.Ball then w, d = c.Size.X, c.Size.X else w, d = plant(m) end`
+(a Log has no footing; the Tree and an upright Landmark take `plant`'s w x d; a Ball fallback Landmark, 6, counts as a
+Giant). `plant` is idempotent: the second call finds the downhill bottom edge already
+0.15 under the slope and moves nothing, and a Tree's or Landmark's bottom is level, so its w x d is the look's bottom
+as shared 4.8 wants. The Rock is never planted (it sits sunk 0.2s like its collider; planting would lift it 0.5-1.6),
+and the Giant's bottom lies on the slope, where `plant`'s "within 1 stud of the lowest corner" box would return only
+its downhill strip, so both use the collider's own size.
 
 ## 3. The LEVEL sign and its support
 
@@ -142,7 +150,7 @@ Built by the shared `Plaza.levelSign` (shared 4.2) with palette 1; world 1's val
 | `LevelBoard` (SignHang) | 60 x 13 x 0.6 | centre (0, 56.857, -98.5) | wood (201, 143, 85) |
 | `BoardCap` (SignHang) | 61.2 x 0.5 x 1.1 | centre (0, 63.607, -98.5) (on the board's top edge 63.357) | woodDk |
 | `SignRope` x2 (SignHang) | 0.35 x L x 0.35 | x = -24 and 24, z = -98.5, from 63.857 up to top + 0.8 | rope (190, 165, 120) |
-| `RopeHook` x2 (SignHang) | 0.5 x 0.6 x 0.5 | at the rope tops, x = +-24 | metal (74, 67, 60) |
+| `RopeHook` x2 (SignHang) | 0.5 x 0.6 x 0.5 | centre (+-24, top + 0.8 - 0.3, -98.5) (under the beam, at the rope tops) | metal (74, 67, 60) |
 
 - `top` = the higher of the two WallGrass tops hit by the rays at x = +-104, z = -98.5 (shared 4.2). At z -98.5 the
   wall columns are those at z -93.75 (grass top 76.09) and z -117.5 (grass top 81.18, its slab 36-40 long, reaching
@@ -170,13 +178,25 @@ uphill edge is world 2's gate (z -350, built by world 2's task). Its "gate" is t
 |---|---|---|---|
 | `Map/Track/FinishLine` (existing, gameplay) | 190 x 0.2 x 3 (unchanged) | z -85 (unchanged) | `Color` = stone (221, 209, 187), `Material` = SmoothPlastic (was white Neon) |
 | `FinishKerb` x2 | 190 x 0.26 x 0.45 | `Util.TrackFrame(0, z) * CFrame.new(0, 0.13, 0)` at z = -83.275 and -86.725 | kerb (177, 157, 124) |
-| `FinishBollard` x2 | 1.6 x 3 x 1.6 | x = -97 and 97, z = -85, bottom at TrackY(-84.2) - 0.1 = 2.943 (centre y 4.443) | stoneDk (188, 172, 144) |
-| `BollardCap` x2 | 1.9 x 0.35 x 1.9 | on each bollard, centre y 6.118 | stone (221, 209, 187) |
-| `FinishLamp` x2 | Ball 0.9 | on each cap, centre y 6.743 | glow (255, 239, 196), Neon, `glow(lamp, 5, 0.3, rl)` |
+| `FinishPlate` x2 | 1.6 x 0.4 x 4.0 | `Util.TrackFrame(side * 94.6, -85) * CFrame.new(0, 0.1, 0)` for side = -1, 1 (x 93.8-95.4, over both kerb ends; from 0.1 under the slope to 0.3 over it) | stoneDk (188, 172, 144) |
+| `FinishLamp` x2 | Cyl 0.15 x 0.9, upright on the slope (a flat round lamp set in the plate) | `Util.TrackFrame(side * 94.6, -85) * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.rad(90))` (top 0.425 over the slope; `Plaza.finish` is shared code, so it spells the turn out instead of using the kit's `UP`) | glow (255, 239, 196), Neon, `glow(lamp, 5, 0.3, rl)` |
 
-8 parts, 2 glows. The kerbs lie flat (0.26 over the slope: shared 4.0 (b)); the bollards stand at |x| 96.2-97.8,
-outside the walk and roll zone, so the hatch band (z > -115) stays clear. The line's look now matches the hub's
-paving and kerbs, 21 studs past its path gate: the seam reads as one green with one stone line across it.
+6 parts, 2 glows. Everything lies flat: the kerbs 0.26 over the slope, the plates 0.3, the lamps 0.425, all under
+shared 4.0 (b)'s 0.5 and under mapcheck's roll-zone floor of 0.6 (measured square to the slope). Nothing stands at
+the line's ends, so eggs that roll down hugging the cliffs (Util.AtFinish widens the finish to the full canyon,
+Util.lua:140-145; mapcheck `finish reaches the cliffs` rolls balls against the rock at z -85..-70) meet nothing, and
+no part is queryable (`deco`). The hatch band (z > -115) stays clear of anything standing. The strip is the hub's
+light stone with low kerbs, not a copy of the hub's walks (those are `PZ.pave` (207, 192, 162) with 0.45 x 0.32
+kerbs, map.luau:963-966): a quieter line 21 studs past the path gate, so the seam reads as one green with one stone
+line across it.
+
+World 1 rule replacing shared 4.5's bollards (shared.md is frozen, so the rule lives here): `Plaza.finish`, which
+the world 1 task writes, builds the table above and no `FinishBollard` or `BollardCap`. Its two `FinishLamp`s lie flat in two `FinishPlate`s at the kerb ends, as above.
+shared 7.3's `plaza finish` (2 `FinishKerb`, 2 `FinishLamp` tagged `Glow`) still holds as written; shared 8.4's count
+takes "the finish (its two plates, one piece)". Why: at z -85 the cliff chunks (centred x = +-110, 18-26 deep, turned
+and tilted up to 8 degrees, map.luau:1352) put rock at floor height at about |x| 95-104, so a 3-tall post at
+|x| 96.2-97.8 would stand on the open floor in the lane where wall-hugging eggs roll and hatch. Placing the posts by
+ray against the rock was the other choice; flat lamps are simpler and need no ray.
 
 ### 4.2 The egg-odds board (`Plaza.oddsBoard(sf, k, kit, rl)`, shared 4.4), resolved
 `zo = signZ(1) - 14` = -116, on the left wall, facing +x.
@@ -202,8 +222,8 @@ Removed: the old `OddsSign` (0.6 x 9 x 13 in the theme's board colour with rainb
 8 spots, 4 per side, ground point `(side * 99, Util.TrackY(z), z)`. The spots before shared 4.5's moves are z =
 -87.5, -122.5, -157.5, -192.5, -227.5, -262.5, -297.5, -332.5 (each + rd(-6, 6)), right wall for even i. Expected moves
 (the rules of shared 4.5, nothing extra): i = 0 leaves the hatch band after 3 moves (about -123.5); i = 1 moves off the
-odds board (about -134.5); i = 2 moves off the HillDoor (about -169.5); i = 7 moves off world 2's gate line (about
--320.5). So the edges get about one nook every 35 studs a side, all between z -117 and -327.
+odds board (about -134.5); i = 7 moves off world 2's gate line (about -320.5). i = 2 (right wall, -151.5 to -163.5)
+stays: it is 16.5+ studs from the HillDoor at z -180, more than W/2 + 4 = 13. So the edges get about one nook every 35 studs a side, all between z -117 and -327.
 
 Each nook is one Model `Nook` with a child Model `Plants` (made first, parented to the Nook before anything is
 planted), built level with its parts at (u, y, w) offsets from the ground point (1.2), then
@@ -221,7 +241,7 @@ its centre at u >= -10 (|x| <= 109). The right wall gets `FlowerBank`, the left 
 | `BankStone` | Block 2.2 (u) x 0.9 x 1.6 (w) | (2.2, 0.35, 3.6) | rock | Nook |
 | `Tuft` | Block 0.4 x 1.4 x 0.9 | (2.4, 0.6, -3.4) | leaf3 | Nook |
 
-`FenceCorner` (left wall), 11 parts, 3.2 tall, 8.0 long: a short split-rail fence along the foot of the cliff with a
+`FenceCorner` (left wall), 12 parts, 3.2 tall, 8.0 long: a short split-rail fence along the foot of the cliff with a
 flowering shrub behind it and one small brown mushroom in front.
 | Part | Shape, size | (u, y, w) | Colour | Parent |
 |---|---|---|---|---|
@@ -230,10 +250,14 @@ flowering shrub behind it and one small brown mushroom in front.
 | `Shrub` | Ball 3.4 | (-0.6, 1.5, -1.2) | leaf | Plants |
 | `Shrub` | Ball 2.6 | (-0.4, 1.2, 1.6) | leaf2 | Plants |
 | `Blossom` x3 | Ball 0.8 | (0.6, 2.9, -1.8), (0.5, 2.2, 0.6), (0.5, 2.4, 2.2) | bloom 2, 1, 3 | Plants |
-| `MushroomStem` | Cyl 1.0 x 0.45, upright | (2.6, 0.45, -2.4) | stone | Nook |
-| `MushroomCap` | Cyl 0.35 x 1.3, upright (a flat disc) | (2.6, 1.05, -2.4) | wood | Nook |
+| `MushroomStem` | Cyl 1.6 x 0.5, upright | (2.6, 0.8, -2.4) (0 to 1.6) | stone | Nook |
+| `MushroomCap` | Cyl 0.3 x 1.8, upright (the brim) | (2.6, 1.6, -2.4) | wood | Nook |
+| `MushroomCap` | Ball 1.4 (the dome: its top half shows above the brim) | (2.6, 1.75, -2.4) (on the brim's top face; top at 2.45) | wood | Nook |
+The mushroom reaches u 3.5 (the brim), inside 3.7, and stands clear of the rails (the brim's 1.45-1.75 lies between
+the rails' 1.03-1.38 and 2.23-2.58; at the upper rail's height the dome is at u >= 2.09, past the rail's 1.95). It reads as a mushroom
+(a domed cap over a slim stem), not a stool.
 
-8 nooks: 4 x 9 + 4 x 11 = 80 parts, 8 Sway movers.
+8 nooks: 4 x 9 + 4 x 12 = 84 parts, 8 Sway movers.
 
 ### 5.2 Wall tops (`kit.wallTop(at, side, rd, rl)`, placed by the shared `Plaza.wallTops`, shared 4.5)
 6 spots: i = 0..5 at z = -93, -139.7, -186.4, -233.1, -279.8, -326.5, left wall for even i, x = side x (103 + rd(-2, 2)),
@@ -276,13 +300,15 @@ the lip (u = -1.5); its sails face the path and turn slowly. Sub-Model `Sails` (
 SailHub's position: one turn in 24 s about an axis across the canyon (Util.Motion "Turn" rotates about the pivot's Z).
 Why `Turn` (shared 4.0 asks for a reason): the windmill has been Grassy Base's landmark since day one, and sails
 that stand still read as broken; 24 s a turn (the old one took 8) keeps it calm. The rest of the Model stands still.
+Its roof is a stepped red cap (an eave and a top step), not a round one: a red ball on a cream tower read as a
+toadstool, the shape this doc removes elsewhere. No band: 11 parts.
 | Part | Shape, size | (u, y, w) | Colour | Parent |
 |---|---|---|---|---|
 | `MillBase` | Block 4.4 x 1.0 x 4.4 | (-1.5, 0.5, 0) | stoneDk | WallTop |
 | `MillTower` | Cyl 8.0 x 3.6, upright | (-1.5, 5.0, 0) | stone | WallTop |
-| `MillBand` | Cyl 0.5 x 3.9, upright | (-1.5, 6.2, 0) | woodDk | WallTop |
-| `MillCap` | Ball 4.4 (a round roof) | (-1.5, 9.2, 0) | PZ.red (217, 71, 60) | WallTop |
-| `MillFinial` | Ball 0.6 | (-1.5, 11.6, 0) | brass | WallTop |
+| `MillCap` | Cyl 0.5 x 4.2, upright (the eave) | (-1.5, 9.25, 0) (9.0 to 9.5) | PZ.red (217, 71, 60) | WallTop |
+| `MillCap` | Cyl 1.0 x 3.0, upright (the top step) | (-1.5, 10.0, 0) (9.5 to 10.5) | PZ.red | WallTop |
+| `MillFinial` | Ball 0.6 | (-1.5, 10.7, 0) | brass | WallTop |
 | `MillDoor` | Block 0.2 (u) x 2.4 x 1.4 | (0.35, 2.2, 0) | woodDk | WallTop |
 | `SailHub` | Cyl 0.8 x 0.9, axis along x (toward the path) | (0.7, 8.0, 0) | woodDk | Sails |
 | `Sail` x4 | Block 0.15 (u) x 5.6 (y) x 1.4 (w) above and below; 0.15 x 1.4 x 5.6 left and right | (1.2, 11.2, 0), (1.2, 4.8, 0), (1.2, 8.0, 3.2), (1.2, 8.0, -3.2) | PZ.white (250, 247, 238) | Sails |
@@ -315,8 +341,8 @@ point, lying on the slope), `s = c.Size.X`. Not planted (it sits into the ground
 | `Stone` | Ball s | (0, 0.3s, 0) (the collider's own place) | rock (150, 145, 140) |
 | `Stone` | Ball 0.55s | (-0.22s, 0.12s, 0.2s) | rockDk (124, 120, 116) |
 | `Moss` | Ball 0.5s | (0.04s, 0.66s, -0.04s) (shows as a green cap 0.11s high) | leaf3 |
-| `Tuft` | Block 0.35 x 1.2 x 0.25 | (0.3s, 0.3, 0.32s) | leaf3 |
-| `Tuft` | Block 0.25 x 0.9 x 0.35 | (0.34s, 0.15, 0.27s) | leaf2 |
+| `Tuft` | Block 0.35 x 1.2 x 0.25 | (0.42s, 0.3, 0.42s) (outside the stone, whose radius at that height is at most 0.43s) | leaf3 |
+| `Tuft` | Block 0.25 x 0.9 x 0.35 | (0.46s, 0.15, 0.36s) | leaf2 |
 Footprint s x s (ratio 1.0). Footing (s + 2.5) square, 1 Cover piece.
 
 ### 6.2 Log: a fallen trunk with cut ends (6 parts, still)
@@ -350,16 +376,16 @@ Collider: Ball s = 14-18 at `TrackFrame * (0, 0.3s, 0)`. Frame `G = c.CFrame * C
 slope). It replaces the red-and-white `Giant_Mushroom`: the same round bulk, in the hub's greens.
 | Part | Shape, size | Offset in G | Colour |
 |---|---|---|---|
-| `Hedge` | Cyl 0.45s x s, its axis along G's up (`* UP`): a drum | (0, 0.175s, 0) (from -0.05s to 0.4s) | leaf |
-| `Hedge` | Ball 0.94s: the dome | (0, 0.4s, 0) (top at 0.87s, over the collider's 0.8s) | leaf |
-| `Hedge` | Ball 0.4s | (0.22s, 0.62s, 0.1s) | leaf2 |
-| `Hedge` | Ball 0.36s | (-0.2s, 0.6s, -0.16s) | leaf3 |
-| `Blossom` x8 | Ball 1.1 | (0, 0.4s, 0) + 0.45s x (cos e cos a, sin e, cos e sin a) for (a, e) = (0, 35), (45, 55), (90, 30), (135, 50), (180, 35), (225, 55), (270, 30), (315, 50) degrees | bloom 1, 2, 3 in turn |
-Then `plant(m)`: the drum's bottom face lies parallel to the slope, so planting lifts the whole look by about
-0.05s - 0.15 (0.55-0.75 studs) and the drum's bottom rests 0.15 under the slope all round: no gap. The drum (s wide
-up to 0.4s high) and the dome (0.459s in radius at 0.5s high) cover the collider's visible dome (s wide at 0.3s,
-0.458s in radius at 0.5s, 0.8s wide at the ground). Footprint s x s (1.0). Static: a clipped hedge does not sway.
-Footing (s + 2.5) square, 1 Cover piece.
+| `Hedge` | Cyl (0.4s + 0.15) x s, its axis along G's up (`* UP`): a drum | (0, 0.2s - 0.075, 0) (from 0.15 under the slope to 0.4s) | leaf |
+| `Hedge` | Ball s: the dome | (0, 0.5s, 0) (top at s, over the collider's 0.8s; its box bottom at 0, above the drum's) | leaf |
+| `Hedge` | Ball 0.4s | (0.22s, 0.72s, 0.1s) | leaf2 |
+| `Hedge` | Ball 0.36s | (-0.2s, 0.7s, -0.16s) | leaf3 |
+| `Blossom` x8 | Ball 1.1 | (0, 0.5s, 0) + 0.5s x (cos e cos a, sin e, cos e sin a) for (a, e) = (0, 35), (45, 55), (90, 30), (135, 50), (180, 35), (225, 55), (270, 30), (315, 50) degrees (centres on the dome's surface) | bloom 1, 2, 3 in turn |
+Then `plant(m)`: the drum is the lowest part and its bottom already lies 0.15 under the slope, parallel to it, so
+planting moves the look by about 0.003 (no gap, no sideways shift). Coverage at every height, in G: below 0.4s the
+drum (radius 0.5s) holds the collider (radius at most 0.5s); above 0.4s the dome's radius, sqrt(0.25s^2 - (h - 0.5s)^2),
+is at least the collider's, sqrt(0.25s^2 - (h - 0.3s)^2) (equal at h = 0.4s, larger above), so the collider never
+shows. Footprint s x s (1.0). Static: a clipped hedge does not sway. Footing (s + 2.5) square, 1 Cover piece.
 
 ### 6.5 Landmark: a clipped hedge (`Deco_Bush`) or a rail fence (`Deco_Fence`) (10 or 11 parts, still)
 Collider: an upright block, 0.92 x the planted prop's box, turned by its yaw: for `Deco_Bush` (prop 4.68 x 2.6 x 3.12,
@@ -377,7 +403,8 @@ planted the same way). The kit picks by `c:GetAttribute("Look")`.
 Footprint X x (Z + 0.7): 1.06-1.08.
 
 `Deco_Fence` (1 in world 1): a timber rail fence with a climbing rose. The collider is under 1 stud deep, so every
-piece stays inside a 0.8-deep slab (footprint X x max(Z, 0.8): at most 1.18).
+piece stays inside the collider's depth Z, or a 0.8-deep slab where Z is less (the 0.8 balls; footprint X x max(Z, 0.8):
+at most 1.18).
 | Part | Shape, size | Offset in F | Colour |
 |---|---|---|---|
 | `FencePost` x3 | Block Z x Y x Z | (-X/2 + Z/2, 0, 0), (0, 0, 0), (X/2 - Z/2, 0, 0) | woodDk |
@@ -402,6 +429,7 @@ cover = function(at, ro)
 		Color = pal.bloom[ro:NextInteger(1, 3)], CastShadow = false, Parent = obstacles })
 end,
 ```
+  `at` is a CFrame: `Plaza.footing` passes `at = Util.TrackFrame(px, pz)`, the cover spot on the slope (section 2).
   A blade of grass with one flower on it (top at h, under 2.2; inside a 1.2-stud circle). World 1 then has 7-10 Cover
   pieces in all (was 5-12 at every obstacle, 6 along every log, plus 2-4 pebbles per rock). No pebbles.
 
@@ -459,26 +487,26 @@ on it moves.
 - Why there: it is on the `wall` camera's stretch (the right wall from z -200 to -300), in the zone's middle half and
   clear of colliders by construction: the nearest are row -290's lane-5 single (a log there reaches z -279 at most:
   34 studs off), row -200's Giant at lane 5 (its box reaches z -209: 36 off) and row -245's fence at lane 4 (x 48 at
-  most: 37 off). No sliders in world 1. It is 95 studs from the HillDoor (same wall).
+  most: 37 off). No sliders in world 1. It is 65 studs from the HillDoor at z -180 (same wall; shared 4.9 wants 30+).
 - The one thing only Studio knows is the eggs (erng). Before building, print world 1's eggs (command bar:
   `for _, e in ipairs(game.CollectionService:GetTagged("EggPedestal")) do if e:GetAttribute("World") == 1 then print(e.Position) end end`)
   and use the first of these with no egg within 21 studs (XZ) of (side x 85.5, z), shared 4.9's picking rule:
   1. right wall, z -245 (as above);
   2. left wall, z -200 (colliders: row -200's Bush landmark at lane 2 reaches x -50 at most, 35 off; the lane-1
-     singles of rows -245 and -155 reach z -234 and -166 at most, 34 off; 90 studs from the Balcony, same wall);
-  3. left wall, z -270, only if row -245's lane-1 single is not a Log (a log there reaches z -256: 14 off).
-  Write the chosen `side` and `z` into `kit.cascade`, and say which in the report. If none is free, stop and report;
-  do not move a build to make room.
+     singles of rows -245 and -155 reach z -234 and -166 at most, 34 off; 90 studs from the Balcony, same wall).
+  Write the chosen `side` and `z` into `kit.cascade`, and say which in the report. If spots 1 and 2 are both taken,
+  stop and report; do not move a build to make room. (There is no third spot: left wall z -270 is only 20 studs from
+  the Balcony at -290, under shared 4.9's 30, and Plaza's `avoid` would silently slide the Balcony to -296 or -302.)
 
-### 7.4 Ground build: `HillDoor` (right wall, z -150, 29 parts)
-`{ side = 1, z = -150, style = "HillDoor", W = 18, H = 16, up = 0, out = 2.6 }`: a round timber door in a grassy
+### 7.4 Ground build: `HillDoor` (right wall, z -180, 29 parts)
+`{ side = 1, z = -180, style = "HillDoor", W = 18, H = 16, up = 0, out = 2.6 }`: a round timber door in a grassy
 bank under a turf brow, a stone step, two round windows with warm cream panes, two flower boxes, a stone chimney with
 a little smoke and one small lamp. It is the old HobbitDoor, calmed: no Neon windows, the hub's colours, renamed for
 what it shows. `Plaza.wallBuild` makes the `BuildRock` slab 20 x 20 x 8 (foot -3, in the hit rock's colour) and calls
 `draw(b)`; full size, in shared 4.9's frame (x along the wall, y up from the foot, z out of the rock):
 | Part | Shape, size (x, y, z) | At (x, y, z) | Turn | Colour |
 |---|---|---|---|---|
-| `DoorStep` | Block 8 x 1.2 x 2.6 | (0, 0.3, 1.3) | | stone |
+| `DoorStep` | Block 8 x 2.2 x 2.6 | (0, -0.2, 1.3) (from 1.3 under the foot, so its downhill end never floats) | | stone |
 | `DoorStep` | Block 6 x 0.5 x 1.4 | (0, 1.15, 0.7) | | stoneDk |
 | `DoorRing` | Cyl 0.6 x 8.2 | (0, 5.6, 0.3) | OUT | stoneDk |
 | `Door` | Cyl 0.5 x 6.8 | (0, 5.6, 0.75) | OUT | cloth (134, 178, 116) |
@@ -498,8 +526,13 @@ what it shows. `Plaza.wallBuild` makes the `BuildRock` slab 20 x 20 x 8 (foot -3
 Count: slab 1 + 28 pieces = 29. Smoke: one `ParticleEmitter` named `Smoke` on `ChimneyCap` (Texture
 `rbxasset://textures/particles/smoke_main.dds`, Rate 1, Lifetime 3-5, Speed 1.5-2.5, SpreadAngle 12, EmissionDirection
 Top, Size 1 to 3, Transparency 0.4 to 1, Color (215, 215, 215)): the area's one extra emitter (shared 6: at most 4).
-Its pieces reach 2.6 off the rock (`out`), so with the reach line 95.3 every face stays at |x| >= 95.6. It sits in
-the downhill half, 95 studs from the cascade, and `avoid` keeps it out of z > -124 (k = 1: -115 - W/2).
+Its pieces reach 2.6 off the rock (`out`), so with the reach line 95.3 every face stays at |x| >= 95.3. It sits in
+the downhill half (z -70 to -210), 65 studs from the cascade (z -245, same wall), and `avoid` keeps it out of
+z > -124 (k = 1: -115 - W/2). Why z -180, not -150: at -150 it pushed nook i = 2 to about -169.5 and made z -70..-170
+the most crowded stretch (8 counted pieces in 100 studs, over shared 8.4's 7). At -180 every 100-stud window holds at
+most 7: z -70..-170 has the finish, TreeA -93, the odds board -116, nooks i = 0 (about -123.5), 1 (about -134.5) and
+2 (about -157.5) and TreeB -139.7 = 7; z -170..-270 has 7; z -250..-350 has 6. Nearby colliders: row -200's Giant at
+lane 5 (x 69.6, reaching x 78.6 at most) and row -155's lanes 1 and 3; the build stays at |x| >= 95.3.
 
 ### 7.5 Face build: `Balcony` (left wall, z -290, up 42, 24 parts)
 `{ side = -1, z = -290, style = "Balcony", W = 20, H = 10, up = 42, out = 6.5 }`: a timber balcony on two knee
@@ -523,12 +556,12 @@ Slab 22 x 18 x 8 (foot -7 to H + 1 = 11). Pieces (frame as 7.4, y from the foot 
 | `WindowFrame` | Block 2.6 x 2.0 x 0.15 | (0.6, 3.6, 3.85) | woodDk |
 | `WindowPane` | Block 2.2 x 1.6 x 0.2 (SmoothPlastic) | (0.6, 3.6, 3.9) | glow (255, 239, 196) |
 | `RailLamp` | Block 0.6 x 0.8 x 0.6, Neon | (7.6, 3.3, 6.15) | glow; `glow(lamp, 5, 0.3, rl)` |
-| `LampHat` | Block 0.8 x 0.25 x 0.8 | (7.6, 3.82, 6.15) | metal |
+| `LampHat` | Block 0.7 x 0.25 x 0.7 | (7.6, 3.82, 6.15) | metal |
 | `FlowerBox` | Block 4.2 x 0.8 x 1.0 | (4.6, 0.8, 5.4) | woodDk |
 | `Shrub` x2 | Ball 1.3 | (3.8, 1.6, 5.4), (5.4, 1.6, 5.4) | leaf, leaf2 |
 | `Blossom` x3 | Ball 0.7 | (3.4, 2.2, 5.6), (4.6, 2.3, 5.2), (5.8, 2.1, 5.6) | bloom 1, 2, 3 |
-Count: slab 1 + 23 pieces = 24. Its outermost face is the lamp at z 6.45 (`out` 6.5); with the reach line hw - 12 =
-83 every piece stays at |x| >= 83.3, all of it 35+ over the ground (mapcheck's `wall design hugs the cliffs` allows
+Count: slab 1 + 23 pieces = 24. Its outermost face is the lamp hat's at z 6.5 (`out` 6.5); with the reach line
+hw - 12 = 83 every piece stays at |x| >= 83, all of it 35+ over the ground (mapcheck's `wall design hugs the cliffs` allows
 83 for build pieces over 14 up). Uphill half, opposite wall from the HillDoor; the TreeB on the wall top above it
 (z -279.8) stands on the grass 18+ studs higher.
 
@@ -588,7 +621,7 @@ rocks, logs, the topiary, the hedges, the fence, the builds, the ivy.
 | Part | Size, material | Glow |
 |---|---|---|
 | `LampGlass` (odds board) | 0.7 x 0.9 x 0.7, Neon, glow (255, 239, 196) | `glow(p, 5, 0.3, rl)` |
-| `FinishLamp` x2 | Ball 0.9, Neon, glow | `glow(p, 5, 0.3, rl)` |
+| `FinishLamp` x2 | Cyl 0.15 x 0.9 (flat), Neon, glow | `glow(p, 5, 0.3, rl)` |
 | `DoorLamp` (HillDoor) | 0.7 x 1.0 x 0.7, Neon, glow | `glow(p, 5, 0.3, rl)` |
 | `RailLamp` (Balcony) | 0.6 x 0.8 x 0.6, Neon, glow | `glow(p, 5, 0.3, rl)` |
 5 Neon parts (cap 24), each at most 1.0 on its longest side (cap 2.5), 5 glows (2-12). No PointLight. The HillDoor's
@@ -628,10 +661,10 @@ Counted from the part lists above (shared section 6's groups).
 
 | Group | Pieces | Parts |
 |---|---|---|
-| dressing | LEVEL sign 11, odds board 7, finish 8, 4 FlowerBank nooks 36, 4 FenceCorner nooks 44, 3 TreeA 27, 2 TreeB 14, windmill 11, particle box 1, 2 sky clouds 8-12, 24 fallers | 191-195 (cap 260) |
+| dressing | LEVEL sign 11, odds board 7, finish 6, 4 FlowerBank nooks 36, 4 FenceCorner nooks 48, 3 TreeA 27, 2 TreeB 14, windmill 11, particle box 1, 2 sky clouds 8-12, 24 fallers | 193-197 (cap 260) |
 | obstacles | Giant 12 + Footing 1 + Cover 2 = 15; 2 Bush landmarks 2 x (10 + 1 + 2) = 26; Fence landmark 11 + 1 + 2 = 14; 6 singles: Rock 8, Log 6, Tree 10 each | 91 (six logs) to 115 (six trees), about 103 for 2 of each (cap 136-166 by the same kinds) |
 | walls | about 10 ivy strands x 9 (at most 12 x 9 = 108), cascade 30, HillDoor 29, Balcony 24 | about 173, at most 191 (cap 240) |
-| new parts in all | | about 470, at most 501 |
+| new parts in all | | about 470, at most 503 |
 | kept (not capped) | Strata about 88, WallGrassEdge 112 (28 columns, incl. the base front's) | about 200 |
 | area 0 walls | about 10 ivy strands x 9 | about 90 (cap 130) |
 
@@ -660,7 +693,7 @@ areas 1 and 0 as written there. World 1's own:
 | `world 1 windmill` | exactly one Model `Sails` under `Stadium/World1`, tagged `Lively`, Motion `Turn`, Period >= 20, a CFrame `Pivot` whose Z axis runs across the canyon (abs(ZVector.X) > 0.99) |
 | `world 1 sign words` | `LevelBoard` carries TextLabels `LEVEL 1`, `GRASSY BASE` and `WALK UP  ·  ROLL DOWN` |
 | `world 1 face build high` | every part of the `WallBuild` with Style `Balcony` has every corner at least 30 over the slope, measured square to it ((c.Y - TrackY(c.Z)) x cos(TrackAngle)) |
-| `world 1 landmark looks` | each Landmark collider in area 1: Look `Deco_Bush` -> its `Look` has one part `Hedge` and no `FencePost`; `Deco_Fence` -> 3 `FencePost` and no `Hedge` |
+| `world 1 landmark looks` | each Landmark collider in area 1 that is not a Ball (a Ball is section 6's fallback topiary, which keeps its `Look` attribute): Look `Deco_Bush` -> its `Look` has one part `Hedge` and no `FencePost`; `Deco_Fence` -> 3 `FencePost` and no `Hedge` |
 | `world 1 cover` | every `Cover` part in area 1 is at most 2.2 tall and coloured leaf3 or a bloom colour; Cover parts <= 2 x the standing colliders (coverCount 1) |
 | `world 1 glows` | `glowing[1] == 5` (the odds lamp, 2 finish lamps, the door lamp, the rail lamp) |
 | `world 1 nooks` | 6-8 `Nook` Models in `Stadium/World1`, at least 3 each side (`FlowerBank` right, `FenceCorner` left, by the x of their pivot) |
@@ -703,7 +736,7 @@ WORLD[1] = function(k, roots)
 		if areaOf(o) == 1 then
 			local kind = o:GetAttribute("Kind")
 			if kind ~= "Log" and not o:GetAttribute("Moving") then standing += 1 end
-			if kind == "Landmark" then
+			if kind == "Landmark" and not (o:IsA("Part") and o.Shape == Enum.PartType.Ball) then -- skip 6's fallback topiary
 				local n, look = { Hedge = 0, FencePost = 0 }, o:FindFirstChild("Look")
 				for _, p in ipairs(look and look:GetDescendants() or {}) do if n[p.Name] then n[p.Name] += 1 end end
 				local want = o:GetAttribute("Look") == "Deco_Bush" and n.Hedge == 1 and n.FencePost == 0
@@ -753,7 +786,7 @@ after a rebuild, Studio's window visible, 2260 x 768; shared 8). After-shots go 
 Step 1 (area 1 switched), 7 views:
 | View | Eye -> target | It must show (shared 8.4 rules 1-7 hold for every view) |
 |---|---|---|
-| `world1-foot` | (0, 16.6, -82) -> (0, 44.3, -230) | the whole zone from the finish: open green floor, obstacles with one tuft each, nooks only at the cliff feet, the windmill on the left wall top, one waterfall (right), the HillDoor (right), the Balcony (left, high). Count the standing pieces: at most 19 over the 280 studs (6.8 per 100) |
+| `world1-foot` | (0, 16.6, -82) -> (0, 44.3, -230) | the whole zone from the finish: open green floor, obstacles with one tuft each, nooks only at the cliff feet, the windmill on the left wall top, one waterfall (right), the HillDoor (right), the Balcony (left, high). Count the standing pieces: at most 19 over the 280 studs (6.8 per 100), and at most 7 in any 100-stud stretch (7.4) |
 | `world1-top` | (0, 85, -365) -> (0, 21.4, -170) | from over world 2's gate looking down: wall tops (5 trees, 1 windmill), the Balcony under the left lip, the waterfall, the calm floor, the finish line in stone at the far end |
 | `world1-above` | (0, 230, 70) -> (0, 30, -230) | the canyon from over the hub: no white Neon finish strip; the LEVEL beam across; trees on both rims; the hub-to-world seam in one green |
 | `world1-sign` | (0, 52.9, -43.5) -> (0, 56.9, -98.5) | the cream LEVEL board "LEVEL 1 / GRASSY BASE / WALK UP · ROLL DOWN" with its red dash, readable; the timber beam on its two stone pads; the TreeA at the left pad; no vine bits |
@@ -762,7 +795,7 @@ Step 1 (area 1 switched), 7 views:
 | `world1-odds` | (-72, 17.9, -116) -> (-95.6, 17.0, -116) | the timber odds board with its lamp: "BASIC EGG", Common 70%, Uncommon 25%, Rare 5%, coloured dots |
 
 Step 2 (area 0 switched): `hub-walls` (eye (0, 22, -100) -> (0, 30, 40): the base walls with ivy and strata, no
-ledges; the finish kerbs and bollards in front: the seam), `hub-side` (eye (-60, 12, -40) -> (149, 40, -10): the east
+ledges; the finish kerbs and flat lamps in front: the seam), `hub-side` (eye (-60, 12, -40) -> (149, 40, -10): the east
 base wall), and `world1-above` again.
 
 Each pair is read side by side and gets one line in the report (shared 8.4). Also in the report: the
@@ -775,7 +808,8 @@ Compared with the before-shots (`world1-foot-before.png`, `world1-top-before.png
 - Fewer things stand along the path. Before: about 27 voxel props on the walk edge (inside the roll zone) and 22 on
   the wall tops, a 37-tall red-and-white windmill, two waterfalls and eight cottages and round doors, so the foot
   view shows a prop every few studs on both sides. After: 19 standing pieces in the whole zone (8 nooks at the cliff
-  feet, 6 wall tops, 2 builds, 1 waterfall, the finish and the odds board), 6.8 per 100 studs, all outside the walk.
+  feet, 6 wall tops, 2 builds, 1 waterfall, the finish and the odds board), 6.8 per 100 studs on average and at most 7
+  in any 100-stud stretch (7.4), all outside the walk.
 - The floor is open. Before: each obstacle sat on two slabs with 5-12 tufts round it and 2-4 pebbles (6 tufts along
   each log). After: one footing and one flowering tuft per standing obstacle, nothing at the logs: 7-10 tufts in all.
 - The walls rest. Before: 35 vine strands, 17 floating grass shelves (the before-shots' most striking clutter) and a
@@ -791,3 +825,22 @@ Compared with the before-shots (`world1-foot-before.png`, `world1-top-before.png
 - It is still Grassy Base: grass and flowers everywhere you look, a windmill, a fence, a mushroom, ivy on the walls,
   a waterfall, a round door in the hill and a cottage balcony, pollen and petals in the air.
 - It is lighter: about 470 new parts against 1,100-1,700 today, no MeshParts or stud textures, 5 Neon parts.
+
+## Revision log
+
+- gameplay 1 (important, finish bollards in the wall-hugging egg lane): dropped `FinishBollard` and `BollardCap`; the two `FinishLamp`s now lie flat (Cyl 0.15 x 0.9, top 0.425) in two `FinishPlate`s (1.6 x 0.4 x 4.0) at the kerb ends, x +-94.6; finish 8 -> 6 parts; recorded as a world 1 rule replacing shared 4.5 (4.1); 9.3, 11, 13 updated.
+- gameplay 2 (cascade fallback 3 too near the Balcony): dropped option 3; stop and report if spots 1 and 2 are both taken (7.3).
+- gameplay 3 (Giant collider showing above the drum rim): drum now runs from 0.15 under the slope to 0.4s, dome Ball s at 0.5s, so `plant` moves the look ~0.003 and the dome holds the collider at every height; hedge balls and blossoms moved onto the new dome (6.4).
+- gameplay 4 (fence slab wording): reworded to "inside the collider's depth, or 0.8 where that is less" (6.5).
+- plaza 1 (important, z -70..-170 over 7 per 100): HillDoor moved to z -180, right wall; nook i = 2 no longer moves; every 100-stud window <= 7 (2, 5.1, 7.3, 7.4, 13, 14).
+- plaza 2 (mushroom read as a stool): stem Cyl 1.6 x 0.5, brim Cyl 0.3 x 1.8, dome Ball 1.4 showing its top half, all wood/stone; FenceCorner 11 -> 12 parts, nooks 80 -> 84, dressing 193-197, new parts at most 503 (5.1, 11).
+- plaza 3 (windmill cap read as a toadstool): round MillCap replaced by a stepped red cap (Cyl 0.5 x 4.2 eave + Cyl 1.0 x 3.0 top step), finial lowered to 10.7, `MillBand` dropped: still 11 parts (5.2).
+- plaza 4 (finish "matches the hub's paving"): reworded: hub light stone with low kerbs, not the hub's `PZ.pave` walks (4.1).
+- build 1 (important, who plants inside `Plaza.looks`): stated the exact rule: Tree and upright Landmark take `plant`'s w x d; Rock, Giant and a Ball fallback Landmark use `c.Size.X` square; Log has no footing; Rock is never planted (2).
+- build 2 (important, what `at` is in `kit.cover`): `Plaza.footing` passes `at = Util.TrackFrame(px, pz)`, a CFrame (2, 6.6).
+- build 3 (DoorStep floats): 8 x 2.2 x 2.6 at y -0.2 (7.4).
+- build 4 (Balcony LampHat past `out`): hat 0.7 x 0.25 x 0.7, outermost face 6.5 = `out`; reach claims corrected to |x| >= 83 (7.5) and >= 95.3 for the HillDoor (7.4).
+- build 5 (Rock tufts inside the stone): tufts at (0.42s, 0.3, 0.42s) and (0.46s, 0.15, 0.36s) (6.1).
+- build 6 (RopeHook position): centre (+-24, top + 0.8 - 0.3, -98.5) (3).
+- build 7 (Ball fallback Landmark fails `world 1 landmark looks`): the check skips Ball colliders (12, table and code).
+- build 8 (status line): first line and Status updated.

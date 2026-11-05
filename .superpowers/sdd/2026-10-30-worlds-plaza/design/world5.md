@@ -20,7 +20,7 @@ white cloud puffs round every obstacle.
 
 The Plaza version keeps every sign of the summit and calms the rest:
 - White stone and gold stay, as architecture you could build: marble pilasters high on the cliffs, a small temple door
-  at the cliff's foot, a marble balcony with a gold sun disc up the other wall, fallen marble columns as the logs,
+  at the cliff's foot, a marble balcony with a dark-gold door up the other wall, fallen marble columns as the logs,
   star stones as two of the landmarks, a colonnade of pilasters across the summit's end wall.
 - Clouds stay, fewer: two sky clouds, a cloud bank as the giant, a low cloud bank as one landmark, one small wisp at
   the foot of each standing obstacle.
@@ -52,7 +52,7 @@ The area palette is shared's `Plaza.palette[5]` (S5.2), unchanged. The values th
 | `cut` | (230, 206, 160) | the cut ends of the fallen columns |
 | `leaf`, `leaf2`, `leaf3` | (150, 196, 140), (170, 210, 160), (128, 176, 120) | sage crowns and shrubs |
 | `bloom` | { (255, 255, 255), (255, 236, 170) } | blossoms: white and pale gold |
-| `gold` / `goldDk` | (214, 178, 98) / (176, 142, 74) | gold rings, capitals, stars, door, sun disc / star edge |
+| `gold` / `goldDk` | (214, 178, 98) / (176, 142, 74) | gold rings, capitals, stars, the temple door / the balcony door, star edge |
 | `cloud` | (250, 250, 252) | clouds, upper puffs |
 | `water`, `rim` | (250, 236, 190), (226, 220, 206) | the fall and its rim stones |
 
@@ -73,7 +73,7 @@ do -- world 5, Sky Peak (design/world5.md): white stone and gold, clouds, floati
 	local TRUNK, CLOUD_DK, CREAM = C(204, 192, 170), C(232, 234, 240), C(247, 240, 225)
 	local UP = A(0, 0, rad(90))  -- a Cylinder (its axis is X) stood upright
 	local OUT = A(0, rad(90), 0) -- a Cylinder's axis turned along Z (out of a wall, in a build's frame)
-	local state = { nook = 0, top = 0, rl = nil } -- counters that alternate the nook and wall-top kinds; the life stream for the builds
+	local state = { nook = 0, top = 0, rl = nil, pil = {} } -- counters that alternate the nook and wall-top kinds; the life stream for the builds; the last pilaster's d per canyon wall
 	local function ball(parent, name, d, cf, colour)
 		return deco({ Name = name, Shape = Enum.PartType.Ball, Size = Vector3.one * d, CFrame = cf, Color = colour, Parent = parent })
 	end
@@ -464,23 +464,31 @@ The look's pivot is the ground point under the box's centre with the box's yaw:
 
 Footprint (X + 0.4) x (Z + 0.4): at the smallest box (12.9 x 3.2) that is 1.16 of the collider's.
 
-`Deco_Island` (rows 34 and 39, and any unknown `Look` value): an isle come to rest (10 parts). `d1 = 0.96 min(X, Z)`,
-`b = -Y/2` (the box's bottom).
+`Deco_Island` (rows 34 and 39, and any unknown `Look` value): an isle come to rest (11 parts). `d1 = 0.96 min(X, Z)`,
+`b = -Y/2` (the box's bottom), `top = b + 0.59Y + 0.8` (the grass's top), `H = Y/2 - 1 - top = 0.41Y - 1.8` (the room
+left for the tree under the box's top less 1: 3.9-6.4 studs).
 
 | part | shape and size | at (x, y, z) in F | colour |
 |---|---|---|---|
 | `IsleRock` | Cylinder upright, 0.34Y tall, d1 across | (0, b + 0.17Y, 0) | `rock` |
-| `IsleGrass` | Cylinder upright, 0.8 tall, d1 + 0.2 across | (0, b + 0.34Y + 0.4, 0) | `leaf2` |
+| `IsleRock` | Block 0.9X x 0.25Y x 0.9Z (the upper course: it fills the box's corners) | (0, b + 0.465Y, 0) | `rock` |
+| `IsleGrass` | Cylinder upright, 0.8 tall, d1 + 0.2 across | (0, b + 0.59Y + 0.4, 0) | `leaf2` |
 | `IsleRock` | Ball 0.42 d1 | (0.26X, b + 0.15 d1, -0.18Z) | `rockDk` |
 | `IsleRock` | Ball 0.36 d1 | (-0.27X, b + 0.13 d1, 0.2Z) | `rockDk` |
-| `IsleTrunk` (Model `IsleTree`) | Cylinder upright, 0.2Y tall, 0.07 d1 across | (0, b + 0.34Y + 0.8 + 0.1Y, 0) | `TRUNK` |
-| `IsleLeaves` | Ball 0.3 d1 | (0, t + 0.05 d1, 0) | `leaf` |
-| `IsleLeaves` | Ball 0.24 d1 | (0.12 d1, t - 0.03 d1, 0.06 d1) | `leaf2` |
-| `IsleLeaves` | Ball 0.22 d1 | (-0.11 d1, t, -0.07 d1) | `leaf3` |
-| `IsleBloom` x2 | Ball 0.05 d1 | (0.05 d1, t + 0.19 d1, 0.04 d1), (-0.14 d1, t + 0.08 d1, 0.08 d1) | `bloom[1]` |
+| `IsleTrunk` (Model `IsleTree`) | Cylinder upright, 0.5H tall, 0.07 d1 across | (0, top + 0.25H, 0) | `TRUNK` |
+| `IsleLeaves` | Ball 0.8H | (0, top + 0.6H, 0) | `leaf` |
+| `IsleLeaves` | Ball 0.65H | (0.2 d1, top + 0.45H, 0.08 d1) | `leaf2` |
+| `IsleLeaves` | Ball 0.6H | (-0.2 d1, top + 0.45H, -0.08 d1) | `leaf3` |
+| `IsleBloom` x2 | Ball 0.05 d1 | (0.25H, top + 0.9H, 0.1H), (-0.2 d1, top + 0.65H, -0.08 d1 + 0.22H) | `bloom[1]` |
 
-where `t = b + 0.34Y + 0.8 + 0.2Y` (the trunk's top). The rock is a flat-topped drum so the grass disc lies on it.
-Footprint about 0.96X x 0.92Z (0.88). The `IsleTree` Model (pivot at the trunk's foot) sways 0.02 rad over 6.5 s.
+The look now fills its box's height: the rock and grass reach 0.59Y + 0.8 (9.1-12.6 studs), the crown's top is at the
+box's top less 1, and the crown is a low, wide sage mound about 0.6 d1 across (7.5-11 studs) on a short trunk, so a ball
+or a jumping egg that meets the box meets rock or leaves, not air. On the box's uphill face (ground about 0.2s over the
+box's bottom) the rock still shows 0.39Y + 0.8 (6.3-8.6 studs). The square upper course fills the box's corners from
+0.34Y to 0.59Y, the band a Large ball (centre 7.5 over the ground) meets on the downhill and side faces (on the uphill face
+of the smallest box it meets the box about 1 stud over the grass, beside the crown); the round drum and grass disc keep the isle's soft outline
+below and above it. Footprint about 0.96X x 0.92Z (0.88). The `IsleTree` Model (pivot at the trunk's foot) sways
+0.02 rad over 6.5 s; the crown's lowest point (top + 0.125H) clears the grass.
 
 `Deco_Cloud` (row 36): a low cloud bank along the box (7 parts), `D = Z + 0.6`:
 
@@ -490,11 +498,13 @@ Footprint about 0.96X x 0.92Z (0.88). The `IsleTree` Model (pivot at the trunk's
 | `CloudPuff` | 0.8D | (0.15X, -Y/2 + 0.85D, 0.05Z) | `cloud` |
 | `CloudPuff` | 0.85D | (-0.3X, -Y/2 + 0.42D, 0) | `CLOUD_DK` |
 | `CloudPuff` | 0.85D | (0.3X, -Y/2 + 0.42D, 0) | `CLOUD_DK` |
-| `CloudPuff` | 0.65D | (-0.38X, -Y/2 + 0.33D, 0.05Z) | `CLOUD_DK` |
-| `CloudPuff` | 0.65D | (0.38X, -Y/2 + 0.33D, -0.05Z) | `CLOUD_DK` |
+| `CloudPuff` | 0.65D | (-0.38X, -Y/2 + 0.45D, 0.05Z) | `CLOUD_DK` |
+| `CloudPuff` | 0.65D | (0.38X, -Y/2 + 0.45D, -0.05Z) | `CLOUD_DK` |
 | `CloudPuff` | 0.6D | (-0.12X, -Y/2 + 0.95D, -0.05Z) | `cloud` |
 
-Footprint about (0.92s + 0.4) x (Z + 0.6), at most 1.17 of the collider's; nothing reaches 0.4 past its sides.
+Footprint about (0.92s + 0.4) x (Z + 0.6), at most 1.17 of the collider's; nothing reaches 0.4 past its sides. The two
+end puffs sit at 0.45D (their tops at 0.775D, was 0.655D), so at the box's ends, where the uphill ground stands highest,
+they still show over the ground the box's height.
 
 ```lua
 		Landmark = function(c, ro, rl)
@@ -514,23 +524,25 @@ Footprint about (0.92s + 0.4) x (Z + 0.6), at most 1.17 of the collider's; nothi
 			elseif look == "Deco_Cloud" then
 				local D = Z + 0.6
 				for _, q in ipairs({ { 1, 0, 0.5, 0, pal.cloud }, { 0.8, 0.15, 0.85, 0.05, pal.cloud }, { 0.85, -0.3, 0.42, 0, CLOUD_DK }, { 0.85, 0.3, 0.42, 0, CLOUD_DK },
-					{ 0.65, -0.38, 0.33, 0.05, CLOUD_DK }, { 0.65, 0.38, 0.33, -0.05, CLOUD_DK }, { 0.6, -0.12, 0.95, -0.05, pal.cloud } }) do
+					{ 0.65, -0.38, 0.45, 0.05, CLOUD_DK }, { 0.65, 0.38, 0.45, -0.05, CLOUD_DK }, { 0.6, -0.12, 0.95, -0.05, pal.cloud } }) do
 					ball(m, "CloudPuff", q[1] * D, F * CFrame.new(q[2] * X, -Y / 2 + q[3] * D, q[4] * Z), q[5])
 				end
 			else -- Deco_Island (and any other): an isle come to rest
 				local d1, b = 0.96 * math.min(X, Z), -Y / 2
+				local top = b + 0.59 * Y + 0.8 -- the grass's top
+				local H = Y / 2 - 1 - top     -- the tree's room: up to the box's top less 1
 				cyl(m, "IsleRock", 0.34 * Y, d1, F * CFrame.new(0, b + 0.17 * Y, 0) * UP, pal.rock)
-				cyl(m, "IsleGrass", 0.8, d1 + 0.2, F * CFrame.new(0, b + 0.34 * Y + 0.4, 0) * UP, pal.leaf2)
+				block(m, "IsleRock", Vector3.new(0.9 * X, 0.25 * Y, 0.9 * Z), F * CFrame.new(0, b + 0.465 * Y, 0), pal.rock)
+				cyl(m, "IsleGrass", 0.8, d1 + 0.2, F * CFrame.new(0, b + 0.59 * Y + 0.4, 0) * UP, pal.leaf2)
 				ball(m, "IsleRock", 0.42 * d1, F * CFrame.new(0.26 * X, b + 0.15 * d1, -0.18 * Z), pal.rockDk)
 				ball(m, "IsleRock", 0.36 * d1, F * CFrame.new(-0.27 * X, b + 0.13 * d1, 0.2 * Z), pal.rockDk)
-				local foot, t = b + 0.34 * Y + 0.8, b + 0.54 * Y + 0.8
-				tree = model("IsleTree", F * CFrame.new(0, foot, 0))
-				cyl(tree, "IsleTrunk", 0.2 * Y, 0.07 * d1, F * CFrame.new(0, foot + 0.1 * Y, 0) * UP, TRUNK)
-				ball(tree, "IsleLeaves", 0.3 * d1, F * CFrame.new(0, t + 0.05 * d1, 0), pal.leaf)
-				ball(tree, "IsleLeaves", 0.24 * d1, F * CFrame.new(0.12 * d1, t - 0.03 * d1, 0.06 * d1), pal.leaf2)
-				ball(tree, "IsleLeaves", 0.22 * d1, F * CFrame.new(-0.11 * d1, t, -0.07 * d1), pal.leaf3)
-				ball(tree, "IsleBloom", 0.05 * d1, F * CFrame.new(0.05 * d1, t + 0.19 * d1, 0.04 * d1), pal.bloom[1])
-				ball(tree, "IsleBloom", 0.05 * d1, F * CFrame.new(-0.14 * d1, t + 0.08 * d1, 0.08 * d1), pal.bloom[1])
+				tree = model("IsleTree", F * CFrame.new(0, top, 0))
+				cyl(tree, "IsleTrunk", 0.5 * H, 0.07 * d1, F * CFrame.new(0, top + 0.25 * H, 0) * UP, TRUNK)
+				ball(tree, "IsleLeaves", 0.8 * H, F * CFrame.new(0, top + 0.6 * H, 0), pal.leaf)
+				ball(tree, "IsleLeaves", 0.65 * H, F * CFrame.new(0.2 * d1, top + 0.45 * H, 0.08 * d1), pal.leaf2)
+				ball(tree, "IsleLeaves", 0.6 * H, F * CFrame.new(-0.2 * d1, top + 0.45 * H, -0.08 * d1), pal.leaf3)
+				ball(tree, "IsleBloom", 0.05 * d1, F * CFrame.new(0.25 * H, top + 0.9 * H, 0.1 * H), pal.bloom[1])
+				ball(tree, "IsleBloom", 0.05 * d1, F * CFrame.new(-0.2 * d1, top + 0.65 * H, -0.08 * d1 + 0.22 * H), pal.bloom[1])
 				tree.Parent = m
 			end
 			local y0 = m:GetPivot().Y
@@ -606,16 +618,27 @@ Today: `WallPillar` (a 34-tall marble cylinder 4.4 across standing from the grou
 `WallGoldVein` zigzag, every 40 +-30% studs, about 22 in the area. Its foot stood at the path's edge, reaching in to
 |x| 94 and less.
 
-Plaza: one pilaster per spot, every 48 studs (S4.9: `d` from 20 into each stretch, step `48 * rw:NextNumber(0.85, 1.15)`,
-skips near the fall and the builds done by `Plaza.walls`). Spots: segment 4 (right wall) and segment 6 (left wall)
-inside zone 5, each 305 long (to the wall loop's end at z -1495), and segment 5, the summit's end wall (220 long): about
-16-19 spots, 13-16 after the skips. On the end wall the pilasters stand in a row, 20 or more studs above the `TopCap`'s
-top: from the path they read as a colonnade across the summit.
+Plaza: `Plaza.walls` offers a spot every 48 studs (S4.9: `d` from 20 into each stretch, step
+`48 * rw:NextNumber(0.85, 1.15)`, skips near the fall and the builds). Spots: segment 4 (right wall) and segment 6 (left
+wall) inside zone 5, each 305 long (to the wall loop's end at z -1495), and segment 5, the summit's end wall (220 long):
+16-19 offered, 13-16 after the shared skips. The end wall takes every spot. The two canyon walls are thinned by the kit:
+a spot less than 56 studs along the wall from the last pilaster built on that wall is skipped (`state.pil`, keyed by
+the wall), so each canyon wall carries one about every 96 studs. Built (simulated over 20,000 spacing draws with the
+shared skips at the fall, -1314 +-14, the belvedere, -1392 +-17, and the temple door, -1252 +-16): 9-12 pilasters,
+nearly always 10 or 11: 5-7 on the two canyon walls together and 4-5 in a row on the end wall. On the end wall they
+stand 20 or more studs above the `TopCap`'s top: from the path they read as a colonnade across the summit. (Today: about
+22 pillars.)
+
+Ruling (plaza #5, pair the side pilasters under a lintel): not taken. A pair needs rock found at two points 4-6 apart and
+a lintel bridging them on a face that tilts up to 8 degrees and steps between chunks, so the lintel would float or sink
+into the rock at some seeds; that is not cheap to make safe. The thinning above gives each side pilaster room of its
+own instead, and the end wall keeps its colonnade, where a row reads as one piece of architecture.
 
 Each pilaster stands vertical, its centre line 0.3 inside the rock face (found with `on.rock` at the shaft's middle), so
 the shaft shows a little more than half its round and the face's +-8 degree tilt never opens a gap behind it. Its
 corbel's bottom is at least 31.4 over the slope (30.7 measured square to it), so no part of it is ever in the roll zone,
-and nothing reaches more than 1.5 out of the rock (|x| >= 89 wherever the rock stands at |x| >= 90.5).
+and nothing reaches more than 1.5 out of the rock. On the canyon walls a spot whose rock point stands at |x| < 90.5 (a
+chunk jutting in; chunks tilt and turn up to 8 degrees, map.luau 1348-1351) is skipped, so every part keeps |x| >= 89.
 
 `y0 = g + rw:NextNumber(33, 40)` (the shaft's foot), `h = rw:NextNumber(16, 22)` (the shaft's height); 2 draws per spot.
 
@@ -633,11 +656,15 @@ and nothing reaches more than 1.5 out of the rock (|x| >= 89 wherever the rock s
 ```lua
 		feature = function(on, d, g, top, rw, rl) -- a marble pilaster on a corbel, high on the face
 			local y0, h = g + rw:NextNumber(33, 40), rw:NextNumber(16, 22)
+			local wall = math.abs(on.inward.X) > 0.5 and (on.inward.X > 0 and "left" or "right") or nil -- nil on the summit's end wall
+			if wall and state.pil[wall] and math.abs(d - state.pil[wall]) < 56 then return end -- canyon walls: about every 96 studs
 			local pos, n = on.rock(d, y0 + h / 2)
 			if not pos then return end
+			if wall and math.abs(pos.X) < 90.5 then return end -- rock jutting in: keep every part at |x| >= 89
 			local flat = Vector3.new(n.X, 0, n.Z)
 			if flat.Magnitude < 0.5 then return end
 			flat = flat.Unit
+			if wall then state.pil[wall] = d end
 			local at = Vector3.new(pos.X, y0, pos.Z) - flat * 0.3
 			local foot = CFrame.lookAt(at, at + flat) -- (its LookVector points out of the rock, level)
 			local function put(name, size, y, out, colour, shape)
@@ -652,7 +679,8 @@ and nothing reaches more than 1.5 out of the rock (|x| >= 89 wherever the rock s
 			put("PilasterAbacus", Vector3.new(3.6, 0.4, 2.4), 0.6 + h + 1.1, 0.6, pal.gold)
 		end,
 ```
-(The two draws come first, so every spot draws exactly two numbers from `rw`, hit or miss.)
+(The two draws come first, so every spot draws exactly two numbers from `rw`, hit, miss or thinned; the thinning and the
+jut guard only skip spots, so the stream is the same as without them.)
 
 ## 8. The cascade (the light fall)
 
@@ -693,11 +721,11 @@ one of each kind, on opposite walls (S4.9), drawn at full size (no `S`).
 ```lua
 		builds = {
 			{ side = -1, z = -1252, style = "TempleDoor", W = 20, H = 18, up = 0, out = 4, draw = templeDoor },
-			{ side = 1, z = -1392, style = "Belvedere", W = 22, H = 17, up = 30, out = 6.2, draw = belvedere },
+			{ side = 1, z = -1392, style = "Belvedere", W = 22, H = 17, up = 41, out = 6.2, draw = belvedere },
 		},
 ```
 Placement: the temple door stands on the left wall's foot in the zone's downhill half; the belvedere is set into the
-right wall 30 up in the uphill half, 78 studs above the fall on that wall (S4.9's avoid rule wants W/2 + 14 = 25). The
+right wall 41 up in the uphill half, 78 studs above the fall on that wall (S4.9's avoid rule wants W/2 + 14 = 25). The
 temple door keeps 44 studs from the odds board (rule: 19) and 62 from the gate (rule: 16); its spot search (d +0, -6,
 +6, -12, +12) stays inside those limits. Both read in the `foot` view; the belvedere and the fall share the `wall` view.
 
@@ -766,10 +794,11 @@ uphill end (the slope rises 2.1 over 10 studs) and shows it 4.7 tall at the down
 	end
 ```
 
-### 9.2 Face build `Belvedere` (replaces GoldWings): a marble balcony with a gold sun disc
-W 22, H 17, `up = 30`, `out = 6.2`. No creature: a balcony on three corbels, a balustrade, two potted shrubs, and behind
-it a stone panel carrying a gold sun disc in a white ring (a sun, not a halo: no wings, no figure). Every piece's bottom
-is at y >= 3.5, so at least 31.1 over the slope even at the build's uphill end (30.4 measured square to the slope): no
+### 9.2 Face build `Belvedere` (replaces GoldWings): a marble balcony with a dark-gold door
+W 22, H 17, `up = 41`, `out = 6.2`. No creature and no ring or disc: a balcony on three corbels, a balustrade, two potted
+shrubs, and behind it a stone panel with a dark-gold door under a stone lintel (the door the balcony opens from). Every
+piece's bottom is at y >= 3.5, so at least 42.1 over the slope even at the build's uphill end (41.4 measured square to
+the slope); the top (the cornice, y 16.9) is about 58 over the slope at the middle, under the wall's top at +70. No
 piece is in the roll zone, struts included.
 
 | part | size (x, y, z) | At (x, y, z) | colour | note |
@@ -781,8 +810,8 @@ piece is in the roll zone, struts included.
 | `Rail` | 20 x 0.5 x 0.6 | (0, 10.55, 5.6) | `stone` | |
 | `Rail` x2 | 0.6 x 0.5 x 5 | (+-9.7, 10.55, 3.1) | `stone` | |
 | `BackPanel` | 14 x 8.6 x 0.6 | (0, 11.8, 0.3) | `stoneDk` | |
-| `SunRing` | Cylinder 0.25 x 6.2 x 6.2, Turn `OUT` | (0, 12.4, 0.725) | `stone` | |
-| `SunDisc` | Cylinder 0.3 x 5 x 5, Turn `OUT` | (0, 12.4, 0.95) | `gold` | |
+| `BalconyDoor` | 3.6 x 6 x 0.3 | (0, 10.6, 0.75) | `goldDk` | |
+| `DoorLintel` | 4.6 x 0.5 x 0.5 | (0, 13.85, 0.85) | `stone` | |
 | `Cornice` | 16 x 0.8 x 2 | (0, 16.5, 1) | `stone` | |
 | `CorniceTrim` | 16.2 x 0.25 x 0.2 | (0, 16.2, 2.1) | `gold` | |
 | `Pot` x2 | Cylinder 1.4 x 1.4 x 1.4, Turn `UP` | (+-7.5, 8.2, 3) | `stone` | |
@@ -791,7 +820,7 @@ piece is in the roll zone, struts included.
 24 parts + `BuildRock` = 25.
 
 ```lua
-	belvedere = function(b) -- a marble balcony set into the face, a gold sun disc on the panel behind it
+	belvedere = function(b) -- a marble balcony set into the face, a dark-gold door in the panel behind it
 		local CYL, BALL = Enum.PartType.Cylinder, Enum.PartType.Ball
 		for _, x in ipairs({ -7, 0, 7 }) do put(b, "Corbel", Vector3.new(2, 3, 3), x, 5, 1.5, pal.stoneDk) end
 		put(b, "Deck", Vector3.new(20, 1, 6), 0, 7, 3, pal.stone)
@@ -800,8 +829,8 @@ piece is in the roll zone, struts included.
 		put(b, "Rail", Vector3.new(20, 0.5, 0.6), 0, 10.55, 5.6, pal.stone)
 		for _, x in ipairs({ -9.7, 9.7 }) do put(b, "Rail", Vector3.new(0.6, 0.5, 5), x, 10.55, 3.1, pal.stone) end
 		put(b, "BackPanel", Vector3.new(14, 8.6, 0.6), 0, 11.8, 0.3, pal.stoneDk)
-		put(b, "SunRing", Vector3.new(0.25, 6.2, 6.2), 0, 12.4, 0.725, pal.stone, CYL, OUT)
-		put(b, "SunDisc", Vector3.new(0.3, 5, 5), 0, 12.4, 0.95, pal.gold, CYL, OUT)
+		put(b, "BalconyDoor", Vector3.new(3.6, 6, 0.3), 0, 10.6, 0.75, pal.goldDk) -- (7.6 to 13.6, just over the deck's top at 7.5)
+		put(b, "DoorLintel", Vector3.new(4.6, 0.5, 0.5), 0, 13.85, 0.85, pal.stone)
 		put(b, "Cornice", Vector3.new(16, 0.8, 2), 0, 16.5, 1, pal.stone)
 		put(b, "CorniceTrim", Vector3.new(16.2, 0.25, 0.2), 0, 16.2, 2.1, pal.gold)
 		for _, x in ipairs({ -7.5, 7.5 }) do
@@ -810,10 +839,14 @@ piece is in the roll zone, struts included.
 		end
 	end
 ```
-One known risk, from the shared `wallBuild`, not from this draw: if the right wall's rock juts more than 14.4 studs in
-from its line at every spot tried, the frame lands at |x| < 95.3 and the `BuildRock` slab (which reaches 7 under the
-build's foot, 23 over the slope) enters the roll zone; `plaza roll zone clear` then names it. Fix by moving the
-belvedere's `z` by 12 (to -1380 or -1404) and rebuilding.
+Why `up = 41` (not 30): the shared `wallBuild` (old build(), map.luau 1863-1885) sets the frame at
+min(back + 0.3, 20.5) inside x 110, and the cliff chunks there are 18-26 deep and turned up to 8 degrees, so at some
+seeds the rock juts more than 14.4 in at every spot the search tries (d +0, -6, +6, -12, +12) and the frame lands at
+|x| < 95.3. The `BuildRock` slab reaches 7 under the build's foot. At `up = 30` its bottom was 23 over the slope, inside
+the roll zone's 30; at `up = 41` it is 34 over the slope at the middle and at least 31.6 at the build's uphill end
+(11 studs uphill, 2.4 higher ground), so wherever the frame lands no part of the belvedere or its slab is below 30 over
+the slope, and `plaza roll zone clear` cannot fail on it. The `wall` view still frames it (about 16 degrees off the view's
+centre line; its top, about 341 high, is well inside the 70-degree field).
 
 ## 10. Particles, sky clouds, fallers, motion, glow, sounds
 
@@ -872,14 +905,14 @@ reason: 5.2).
 		cascade = { side = 1, z = -1314, style = "Water", water = pal.water, rim = pal.rim },
 		builds = {
 			{ side = -1, z = -1252, style = "TempleDoor", W = 20, H = 18, up = 0, out = 4, draw = templeDoor },
-			{ side = 1, z = -1392, style = "Belvedere", W = 22, H = 17, up = 30, out = 6.2, draw = belvedere },
+			{ side = 1, z = -1392, style = "Belvedere", W = 22, H = 17, up = 41, out = 6.2, draw = belvedere },
 		},
 		rate = 6,
 	}
 	Plaza.build[5] = function(k) -- (the build loop calls it with k = 5)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
 		local sf = stadium:FindFirstChild("World" .. k)
-		state.nook, state.top, state.rl = 0, 0, rl -- (the counters start over on every build; the builds' draws use rl)
+		state.nook, state.top, state.rl, state.pil = 0, 0, rl, {} -- (the counters start over on every build; the builds' draws use rl)
 		Plaza.levelSign(sf, k, kit, rl)
 		Plaza.oddsBoard(sf, k, kit, rl)
 		Plaza.gatePillars(sf, k, kit, rl)
@@ -949,8 +982,8 @@ Counted from the tables above (T = the number of Trees among the 10 Tree-or-Log 
 | group | pieces | parts |
 |---|---|---|
 | dressing | LEVEL sign 11, odds board 7, gate 18, 4 urn nooks x 9, 4 column nooks x 8, 3 isles x 10, 3 follies x 11, particle box 1, 2 sky clouds x 4-6 | **176-180** (cap 260) |
-| obstacles | T trees x (8 + Footing 1 + Cover 2), (10 - T) fallen columns x 5, giant 7 + 1 + 2, 2 star stones x (8 + 1 + 2), 2 resting isles x (10 + 1 + 2), cloud bank 7 + 1 + 2, 3 boulders x (4 + SweepTrack 1) | **133 + 6T: 163** at T = 5 (133-193; cap 247 + 5T = 272) |
-| walls | pilasters about 13-16 x 6 (at most 19 x 6 = 114), the fall 30, `TempleDoor` 26, `Belvedere` 25 | **159-177** (at most 195; cap 310) |
+| obstacles | T trees x (8 + Footing 1 + Cover 2), (10 - T) fallen columns x 5, giant 7 + 1 + 2, 2 star stones x (8 + 1 + 2), 2 resting isles x (11 + 1 + 2), cloud bank 7 + 1 + 2, 3 boulders x (4 + SweepTrack 1) | **135 + 6T: 165** at T = 5 (135-195; cap 247 + 5T = 272) |
+| walls | pilasters 9-12 x 6 (at most 14 x 6 = 84, the check's limit), the fall 30, `TempleDoor` 26, `Belvedere` 25 | **135-153** (at most 165; cap 310) |
 | kept (not capped) | `Strata` and `WallGrassEdge` on area 5's 35 columns | about 250, unchanged |
 | **new in all** | dressing + obstacles + walls | **about 510** (about 470-570 over every T and spot count; S6 allows 870) |
 
@@ -978,13 +1011,13 @@ field a list of instances). Each check fails with the full name of the first off
 
 | check name | what it asserts |
 |---|---|
-| `sky landmark looks` | every `Landmark` collider in area 5 has a `Look` of its kind: `Deco_Star` has 1 `StoneSlab` and 4 `StarSquare`; `Deco_Cloud` has 7 `CloudPuff`; any other has 3 `IsleRock`, 1 `IsleGrass` and a Model `IsleTree` |
+| `sky landmark looks` | every `Landmark` collider in area 5 has a `Look` of its kind: `Deco_Star` has 1 `StoneSlab` and 4 `StarSquare`; `Deco_Cloud` has 7 `CloudPuff`; any other has 4 `IsleRock`, 1 `IsleGrass` and a Model `IsleTree` |
 | `sky cloud bank` | the area's `Giant` has a `Look` of exactly 7 `CloudPuff` |
 | `sky fallen columns` | every `Log` collider's `Look` has one Cylinder `ColumnShaft` 35.4 long, 2 `ColumnEnd`, 2 `ColumnBand`, and is not `Lively` |
 | `sky trees sway` | every `Tree` collider's `Look` is tagged `Lively`, Motion `Sway`, Amp <= 0.03, with a CFrame `Pivot` |
 | `sky wall tops` | `World5` has exactly 3 `WallTop`s tagged `Lively` with Motion `Bob` and Amp 0.6, and exactly 3 with two `FollyColumn` each |
 | `sky only isles bob` | no other instance in area 5's roots has Motion `Bob` |
-| `sky pilasters` | every BasePart directly under `WallDesign` in area 5 (not in a `Cascade` or `WallBuild`, not `Strata`) is named `Pilaster...`; 10-19 `PilasterShaft`s, at least 3 of them on the summit's end wall (z < -1475); every `PilasterCorbel`'s bottom at least 31 over `Util.TrackY` at its z |
+| `sky pilasters` | every BasePart directly under `WallDesign` in area 5 (not in a `Cascade` or `WallBuild`, not `Strata`) is named `Pilaster...`; 8-14 `PilasterShaft`s, at least 3 of them on the summit's end wall (z < -1475); every `PilasterCorbel`'s bottom at least 31 over `Util.TrackY` at its z |
 | `sky no beams or rainbow` | no `Beam` instance and no name containing `Rainbow` or `SkyBeam` anywhere in area 5's roots |
 | `sky gate star` | both `GateBanner`s in `World5` carry a SurfaceGui with exactly 4 Frames named `Star` |
 | `sky cascade gold` | the area's `Cascade` has a Glass `CascadeSheet` whose colour is (250, 236, 190) (`ToHex() == "faecbe"`) |
@@ -1011,7 +1044,7 @@ field a list of instances). Each check fails with the full name of the first off
 				local want = o:GetAttribute("Look")
 				check("sky landmark looks", want == "Deco_Star" and n.StoneSlab == 1 and n.StarSquare == 4
 					or want == "Deco_Cloud" and n.CloudPuff == 7
-					or want ~= "Deco_Star" and want ~= "Deco_Cloud" and n.IsleRock == 3 and n.IsleGrass == 1 and look:FindFirstChild("IsleTree") ~= nil,
+					or want ~= "Deco_Star" and want ~= "Deco_Cloud" and n.IsleRock == 4 and n.IsleGrass == 1 and look:FindFirstChild("IsleTree") ~= nil,
 					o:GetFullName() .. " " .. tostring(want))
 			elseif kind == "Giant" then
 				check("sky cloud bank", n.CloudPuff == 7, o:GetFullName())
@@ -1059,7 +1092,7 @@ field a list of instances). Each check fails with the full name of the first off
 				check("sky cascade gold", sheet ~= nil and sheet.Material == Enum.Material.Glass and sheet.Color:ToHex() == "faecbe", x:GetFullName())
 			end
 		end
-		check("sky pilasters", shafts >= 10 and shafts <= 19 and summit >= 3, ("area %d: %d pilasters, %d on the summit wall"):format(k, shafts, summit))
+		check("sky pilasters", shafts >= 8 and shafts <= 14 and summit >= 3, ("area %d: %d pilasters, %d on the summit wall"):format(k, shafts, summit))
 	end
 ```
 (`map`, `check`, `CS` and `Util` are mapcheck's own top-level names (lines 3-21; `map.Stadium:FindFirstChild("World" .. k)`
@@ -1083,7 +1116,7 @@ rebuild). Views from `build/cameras.luau` [5] and the `odds` view of S8.2. Each 
 | `world5-top` | (0, 330, -1462) -> (0, 261.4, -1290) | looking down the zone from the summit: obstacles in their old places with small pale footings and one cloud wisp each, the fall and both builds, the LEVEL board over the gate far below |
 | `world5-above` | (0, 470, -1050) -> (0, 270, -1350) | the zone from high above: open floor, one fall (not two), two builds (not eight), six wall tops, two sky clouds; the sky beams gone |
 | `world5-sign` | (0, 286.9, -1135.5) -> (0, 290.9, -1190.5) | the cream LEVEL board (LEVEL 5 / SKY PEAK / 1.50K SPEED, red dash) hanging on two ropes from the pale-oak beam on its stone pads; the white gate pillars with lanterns and pale-gold banners with the cream star |
-| `world5-wall` | (20, 288.6, -1300) -> (110, 311.4, -1360) | the right wall: the pale-gold fall at z -1314 (Glass, white streaks, mist, a flat grey-blue pool), pilasters high on the face, the white/gold/cream strata, the belvedere 30 up at z -1392, an isle or folly on top |
+| `world5-wall` | (20, 288.6, -1300) -> (110, 311.4, -1360) | the right wall: the pale-gold fall at z -1314 (Glass, white streaks, mist, a flat grey-blue pool), pilasters high on the face, the white/gold/cream strata, the belvedere 41 up at z -1392, an isle or folly on top |
 | `world5-egg` | (58.4, 298.2, -1439.8) -> (64.4, 295.2, -1447.8) | the Large Celestial egg exactly where it was (the egg model itself is the eggs task's); no Plaza piece near it but the floor |
 | `world5-odds` | (-72, 251.9, -1208) -> (-95.6, 251.0, -1208) | the odds board readable: CELESTIAL EGG, red dash, EPIC 40%, LEGENDARY 35%, MYTHIC 22%, SECRET 3% with coloured dots, the lamp on its cap |
 | `world4-top` (retake, S8.3) | (0, 265, -1205) -> (0, 201.4, -1010) | world 4 unchanged apart from area 5's gate pillars and sign now in the near frame |
