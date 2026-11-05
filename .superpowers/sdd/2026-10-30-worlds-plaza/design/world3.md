@@ -160,6 +160,7 @@ do -- world 3, Frozen Cliffs (.superpowers/sdd/2026-10-30-worlds-plaza/design/wo
 	kit.nookN, kit.featureN = 0, 0 -- counters that alternate the two nook kinds and the two feature kinds
 	Plaza.build[3] = function(k)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
+		kit.rl = rl -- (the wall builds' draw(b) functions tag their lamp and fir on the area's life stream, section 9.4)
 		local sf = stadium:FindFirstChild("World" .. k)
 		Plaza.levelSign(sf, k, kit, rl)
 		Plaza.oddsBoard(sf, k, kit, rl)
@@ -805,7 +806,258 @@ for this collider mix at worst, shared 6).
 
 ## 9. The canyon walls: feature, strata, ledges, wall grass, the cascade, the two builds
 
-(pending)
+`Plaza.walls(3, kit, rw, rl)` (shared 4.9) does, in this order: the two builds, the cascade, the features.
+
+### 9.1 What stays and what goes
+| Piece | World 3 |
+|---|---|
+| `Cliff` chunks (colliders), tinted toward Soil (120, 140, 170) | unchanged (gameplay, drng) |
+| `WallGrass` slabs (235, 245, 255), `WallGrassEdge` tongues | unchanged: the snow on the wall tops |
+| `Strata`: bands at 12, 27, 46 over the ground in (215, 235, 250), (150, 180, 210), (240, 248, 255) | kept as built (the strip skips them; colours frozen in `Config.Themes[3].Wall.Bands`) |
+| `Crystals` feature (about 28 per area: 3-5 Glass `WallCrystal` prisms and a `WallFrost` patch each) | removed; one `kit.feature` every 48 studs per wall instead (9.2) |
+| `WallLedge`, `WallLedgeTop`, `WallLedgeTuft` (about 15 floating snow shelves) | removed, none come back |
+| Two `Frozen` cascades (one per wall near z -770) | one, on the right wall at z -808 (9.3) |
+| Eight builds (4 `IceCave`, 4 `FrozenBrainrot`) | two: a calm `IceCave` on the ground, a `CrystalNiche` up the face (9.4) |
+
+### 9.2 The feature: frost on the rock, high up (`kit.feature`, at most 5 parts)
+Two kinds alternate by the kit's counter (odd calls an icicle shelf, even calls frost crystals). Both sit 34-56 studs
+over the ground, above the roll zone and above egg and player height; every part is stuck to the rock by `on.stick`
+(so it goes under `design`), and none is Glass (the Glass budget goes to the big ice pieces).
+
+**Icicle shelf** (5 parts): a lip of snow on the rock, four icicles under it.
+- `FrostShelf`: Block (rw(6, 9) along the wall) x 0.8 x 1.6 (out of the rock), `pal.snow`, at height g + rw(36, 52),
+  0.7 out (it spans 0.1 into the rock to 1.5 out).
+- `Icicle` x4: Block 0.55 x rw(1.4, 3.4) x 0.55, `pal.ice` (200, 226, 240), hanging from 0.4 under the shelf's middle,
+  0.9 out, spread along it at (i - 2.5) x len / 4.2. Their lowest point is at least g + 32.2 over the ground.
+
+**Frost crystals** (4 parts): three short pale crystals jutting from a frost patch.
+- `FrostPatch`: Block rw(5, 8) x rw(2.4, 3.6) x 0.3, `X3.frost` (226, 236, 246), at height g + rw(38, 56), 0.05 out.
+- `FrostCrystal` x3: Block sz x sz x len (sz = rw(0.9, 1.4), len = rw(2.4, 4.2)), the middle one `pal.iceDk`, the
+  others `pal.ice`, each at (d + rw(-2, 2), y + rw(-1.4, 1.4)), turned `A(rad(rw(-25, 30)), rad(rw(-25, 25)), 0)` and
+  pushed out along its length so 0.5 of it is in the rock (as the old crystals, shorter and fewer). Its lowest corner
+  stays above g + 33.8.
+
+Any piece whose centre would land nearer the path than |x| 89.5 (a rare jutting rock) is left out, so the old check
+`wall design hugs the cliffs` (|x| >= 89) always holds; the draws are made either way, so nothing after it moves.
+
+```lua
+		feature = function(on, d, g, top, rw, rl) -- frost high on the rock: an icicle shelf or three frost crystals, by turns (9.2)
+			kit.featureN += 1
+			local made = {}
+			local function stick(props, dd, y, out, extra)
+				local p = on.stick(props, dd, y, out, extra)
+				if p then table.insert(made, p) end
+			end
+			if kit.featureN % 2 == 1 then
+				local y, len = g + rw:NextNumber(36, 52), rw:NextNumber(6, 9)
+				stick({ Name = "FrostShelf", Size = V(len, 0.8, 1.6), Color = pal.snow }, d, y, 0.7)
+				for i = 1, 4 do
+					local h = rw:NextNumber(1.4, 3.4)
+					stick({ Name = "Icicle", Size = V(0.55, h, 0.55), Color = pal.ice }, d + (i - 2.5) * len / 4.2, y - 0.4 - h / 2, 0.9)
+				end
+			else
+				local y = g + rw:NextNumber(38, 56)
+				stick({ Name = "FrostPatch", Size = V(rw:NextNumber(5, 8), rw:NextNumber(2.4, 3.6), 0.3), Color = X3.frost }, d, y, 0.05)
+				for i = 1, 3 do
+					local len, sz = rw:NextNumber(2.4, 4.2), rw:NextNumber(0.9, 1.4)
+					stick({ Name = "FrostCrystal", Size = V(sz, sz, len), Color = i == 2 and pal.iceDk or pal.ice }, d + rw:NextNumber(-2, 2),
+						y + rw:NextNumber(-1.4, 1.4), 0, A(rad(rw:NextNumber(-25, 30)), rad(rw:NextNumber(-25, 25)), 0) * CFrame.new(0, 0, -len / 2 + 0.5))
+				end
+			end
+			for _, p in ipairs(made) do
+				if math.abs(p.Position.X) < 89.5 then p:Destroy() end
+			end
+		end,
+```
+
+Spots: on each canyon wall's stretch of zone 3 (280 long) from 20 studs in, every 48 x rw(0.85, 1.15), to 20 short
+of its end: 5-6 per wall, 10-12 in the area; skipped within 14 (in z) of the fall's sheet and within W/2 + 6 = 16 of
+each build on its wall, so about 9-10 remain (about 45 parts).
+
+### 9.3 The cascade: one frozen fall on the right wall
+`kit.cascade = { side = 1, z = -808, style = "Frozen", water = pal.water, rim = pal.rim }`. `Plaza.walls` calls the
+old `cascade(on, on.d(-808), Util.TrackY(-808), wallHeight(-808), w, rw)` on segment 4 (d = 738, g = 158.14,
+top = 228.14) with `w = { Cascade = "Frozen", CascadeColor = (196, 226, 240), Bands = { rim, rim, rim } }`.
+
+What it builds (30 parts, no sound, no particles, as today's Frozen falls): a Glass `CascadeSheet` (196, 226, 240),
+Transparency 0.1, 8-11 wide, from the pool up over the lip; a Glass `CascadeSpout` running 6 studs over the wall-top
+snow; 6 Neon `FallStreak`s (255, 255, 255), Transparency 0.5, sliding down slowly (3 studs/s: glints on ice); a Glass
+`CascadePool` disc of radius r = 7-8.5 in (130, 172, 224) (the water colour lerped 40% toward (30, 90, 200)),
+Transparency 0.1, lying 0.4 over the slope; 14 `PoolRim` stones in `pal.rim` (150, 158, 170), lowered by
+`Plaza.walls` to 0.36-0.6 thick so each tops out at most 0.5 over the slope; 2 Neon `PoolRipple`s; 5 Glass
+`PoolSplash` ice cubes (215, 245, 255) at the sheet's foot (|x| about 90-93). Neon 8, Glass 8. The sheet stands
+16.8-21 in from the wall's line (|x| 89-93.2); the pool's centre lands about 86.7-88.2 out, its rim reaching about
+x 76.
+
+Why z = -808 (the shared picking rule: no collider box within 16 studs of (85.5, c.z), no slider row within 19 in z,
+no egg within 21; the middle half of the zone; 30+ from the builds on its wall):
+- the slider rows are 23 (-831) and 73 (-735) away (the pool check wants r + 10.5 <= 19);
+- the nearest right-hand colliders: the ice-crystal landmark at about (69.6 +- 4, -767), whose box (at most 16.1 x
+  18.4, any yaw) stays 28.8 away; row -799's lane-4 single at x <= 38.8 (a log there reaches x 58 at most), 27 away;
+- the ice cave on the same wall is 140 away; the known Large egg (2, -808.1) is 83.5 away;
+- the right-hand wall top at z -793.1 keeps its firs 2.6 clear of the spout (section 7).
+
+On the left wall only lanes 1-2 carry colliders, but the `wall` view looks at the right wall near z -800, where the
+before-shot shows a fall: keeping the fall there lets that pair compare like with like.
+
+Fallbacks, in order, if `plaza cascade` fails (an egg within r + 9 of the pool, which only the build can show): right
+at z -800, then left (side = -1) at z -783, -770, -800. (Each meets the slider, collider and build rules above; on the
+left the face build at -846 is 46 or more away.) Change `kit.cascade` and rebuild; record the change in the report.
+
+The pool lies flat at the right wall's foot; nooks within r + 4 of it move (shared 4.5): the right-hand spot at about
+z -787 stays (18.5 or more from the pool's centre).
+
+### 9.4 The two wall builds
+`kit.builds` (shared 4.9; `Plaza.wallBuild` draws at full size, the slab `BuildRock` (W + 2) x (H + 1 - foot) x 8 in
+the hit rock's colour, foot = -3 on the ground and -7 up the face; `b.put` with `At`, `Turn`, full-size `Size`;
+`b.at`, `b.span`, `b.floor` and `b.m` as the old ones). Build coordinates: x along the wall, y up from the build's
+foot P, z out of the rock (z = 0 is the slab's front). On the right wall +x runs uphill (-z), on the left downhill
+(+z), so ground pieces use `b.floor(x)`.
+
+Both draw functions share this helper (inside each `draw`, or once as a kit field):
+
+```lua
+			local function put(name, sx, sy, sz, x, y, z, colour, extra) -- a piece at (x, y, z), size sx x sy x sz
+				local props = { Name = name, Size = V(sx, sy, sz), At = V(x, y, z), Color = colour }
+				for key, v in pairs(extra or {}) do props[key] = v end
+				return b.put(props)
+			end
+```
+
+#### 9.4.1 `IceCave`: the ground build (right wall, z -668, W 20, H 16, up 0, out 3.2)
+The old ice cave, calmed: a dark opening framed in rough stone under a lintel of ice and a cap of snow, three
+icicles, snow drifted at its foot, and one small warm lantern instead of the 6.3 x 6.9 Neon cyan glow. 24 parts with
+the slab; 2 Glass, 1 Neon, 1 glow.
+
+| Part | Size (x, y, z) | At (x, y, z) | Colour / material |
+|---|---|---|---|
+| `BuildRock` (by `wallBuild`) | 22 x 20 x 8 | (0, 7, -4) | the hit rock's colour |
+| `CaveOpening` | 8 x 10 x 0.4 | (0, 4, 0.2) | `X3.cave` (52, 64, 82) |
+| `CaveShade` | 6 x 7.6 x 0.3 | (0, 3.4, 0.45) | `X3.caveDk` (38, 46, 60) |
+| `CaveStone` | 2.6 x 5.2 x 2.2 | (-5.4, 0.8, 1.0) | `pal.rock` |
+| `CaveStone` | 2.2 x 3.4 x 2.0 | (-5.2, 5.0, 0.9) | `pal.rockDk` |
+| `CaveStone` | 2.4 x 2.4 x 1.8 | (-4.8, 8.0, 0.9) | `pal.rock` |
+| `CaveStone` | 2.8 x 5.6 x 2.2 | (5.5, 1.0, 1.0) | `pal.rockDk` |
+| `CaveStone` | 2.2 x 3.0 x 2.0 | (5.2, 5.2, 0.9) | `pal.rock` |
+| `CaveStone` | 2.4 x 2.4 x 1.8 | (4.8, 8.0, 0.9) | `pal.rockDk` |
+| `IceLintel` | 5.6 x 2.0 x 2.0, Glass 0.15 | (-1.4, 9.6, 1.0) | `pal.ice` |
+| `IceLintel` | 5.2 x 2.2 x 2.0, Glass 0.15 | (2.6, 9.7, 1.0) | `pal.iceDk` |
+| `SnowCap` | 14 x 1.2 x 2.8 | (0, 11.2, 1.0) | `pal.snow` |
+| `SnowCap` | 9 x 0.9 x 2.2 | (-1, 12.2, 0.6) | `X3.snowSh` |
+| `Icicle` x3 | 0.5 x h x 0.5, h = 1.6, 2.4, 1.2 | x = -2.2, 0.4, 2.8; y = 8.6 - h/2; z 1.6 | `pal.ice` |
+| `Drift` | 5 x 0.8 x 3 | (-5.6, floor(-5.6) + 0.3, 1.6) | `pal.snow` |
+| `Drift` | 4.4 x 0.7 x 2.6 | (5.8, floor(5.8) + 0.25, 1.5) | `pal.snow` |
+| `Drift` | 3 x 0.5 x 2 | (0, floor(0) + 0.15, 1.4) | `X3.snowSh` (the threshold) |
+| `LampArm` | 0.25 x 0.25 x 1.6 | (7.6, 7.6, 1.0) | `pal.metal` |
+| `LampChain` | 0.15 x 0.5 x 0.15 | (7.6, 7.25, 1.7) | `pal.metal` |
+| `LampCap` | 0.9 x 0.25 x 0.9 | (7.6, 6.88, 1.7) | `pal.metal` |
+| `CaveLamp` | 0.7 x 1.0 x 0.7, Neon | (7.6, 6.25, 1.7) | `pal.glow` (255, 244, 214); `glow(p, 5, 0.3, kit.rl)` |
+| `LampFoot` | 0.8 x 0.2 x 0.8 | (7.6, 5.65, 1.7) | `pal.metal` |
+
+The lowest stones reach down to y -1.8, below the ground at either end (b.floor is at most +-1.5 within x +-7), so
+nothing floats on the downhill side. The opening's bottom (-1) is hidden by the ground uphill and the threshold drift.
+Outermost face: the left drift at z 3.1 (out = 3.2), so every front face is at |x| >= 95.3 (shared reach line).
+
+```lua
+			draw = function(b) -- 9.4.1
+				<put helper>
+				put("CaveOpening", 8, 10, 0.4, 0, 4, 0.2, X3.cave)
+				put("CaveShade", 6, 7.6, 0.3, 0, 3.4, 0.45, X3.caveDk)
+				for _, q in ipairs({ { 2.6, 5.2, 2.2, -5.4, 0.8, 1.0, pal.rock }, { 2.2, 3.4, 2.0, -5.2, 5.0, 0.9, pal.rockDk },
+					{ 2.4, 2.4, 1.8, -4.8, 8.0, 0.9, pal.rock }, { 2.8, 5.6, 2.2, 5.5, 1.0, 1.0, pal.rockDk },
+					{ 2.2, 3.0, 2.0, 5.2, 5.2, 0.9, pal.rock }, { 2.4, 2.4, 1.8, 4.8, 8.0, 0.9, pal.rockDk } }) do
+					put("CaveStone", q[1], q[2], q[3], q[4], q[5], q[6], q[7])
+				end
+				put("IceLintel", 5.6, 2, 2, -1.4, 9.6, 1, pal.ice, { Material = GLASS, Transparency = 0.15 })
+				put("IceLintel", 5.2, 2.2, 2, 2.6, 9.7, 1, pal.iceDk, { Material = GLASS, Transparency = 0.15 })
+				put("SnowCap", 14, 1.2, 2.8, 0, 11.2, 1, pal.snow)
+				put("SnowCap", 9, 0.9, 2.2, -1, 12.2, 0.6, X3.snowSh)
+				for _, q in ipairs({ { -2.2, 1.6 }, { 0.4, 2.4 }, { 2.8, 1.2 } }) do put("Icicle", 0.5, q[2], 0.5, q[1], 8.6 - q[2] / 2, 1.6, pal.ice) end
+				put("Drift", 5, 0.8, 3, -5.6, b.floor(-5.6) + 0.3, 1.6, pal.snow)
+				put("Drift", 4.4, 0.7, 2.6, 5.8, b.floor(5.8) + 0.25, 1.5, pal.snow)
+				put("Drift", 3, 0.5, 2, 0, b.floor(0) + 0.15, 1.4, X3.snowSh)
+				put("LampArm", 0.25, 0.25, 1.6, 7.6, 7.6, 1, pal.metal)
+				put("LampChain", 0.15, 0.5, 0.15, 7.6, 7.25, 1.7, pal.metal)
+				put("LampCap", 0.9, 0.25, 0.9, 7.6, 6.88, 1.7, pal.metal)
+				glow(put("CaveLamp", 0.7, 1, 0.7, 7.6, 6.25, 1.7, pal.glow, { Material = NEON }), 5, 0.3, kit.rl)
+				put("LampFoot", 0.8, 0.2, 0.8, 7.6, 5.65, 1.7, pal.metal)
+			end,
+```
+
+Where: z -668 is in the downhill half, 38 from the gate (avoid needs W/2 + 6 = 16), 140 from the fall on the same
+wall (W/2 + 14 = 24). The spot search (+-6, +-12) stays within -656..-680, all clear. In front of it the path's lanes
+4-5 are empty at row -671 (lanes 1 and 3), and the igloo (row -703, lane 5) stands 35 studs uphill.
+
+#### 9.4.2 `CrystalNiche`: the face build (left wall, z -846, W 20, H 16, up 41, out 4)
+Replaces `FrozenBrainrot` (a brainrot character frozen in a Glass block: a creature). A shallow niche in the rock high
+on the face: a snowy sill holding five ice crystals and a dwarf fir, under a rock overhang with four icicles, between
+two rough jambs. Natural, hand-built from plain parts, and it carries the zone's "crystal walls" in one calm place
+instead of 140 prisms. 24 parts with the slab; 5 Glass; the fir sways.
+
+`up` = 41, not 30: `Plaza.wallBuild`'s slab reaches 7 under the build's foot and runs W + 2 = 22 along the slope,
+whose ground is 2.36 higher at the slab's uphill end. With up 41 the slab's lowest corner is 31.6 over the ground
+there (30.9 square to the slope), so no part of the build enters the roll zone even where the rock juts to |x| 93.
+The build spans 34-58 over the ground (the wall is 70 tall).
+
+| Part | Size (x, y, z) | At (x, y, z) | Colour / material |
+|---|---|---|---|
+| `BuildRock` (by `wallBuild`) | 22 x 24 x 8 | (0, 5, -4) | the hit rock's colour |
+| `NicheBack` | 14 x 11 x 0.4 | (0, 7.4, 0.2) | `X3.niche` (96, 108, 126) |
+| `Sill` | 18 x 1.4 x 3.6 | (0, 1.2, 1.8) | `pal.rockDk` |
+| `SillSnow` | 18.4 x 0.6 x 3.8 | (0, 2.1, 1.9) | `pal.snow` |
+| `SillRock` | 12 x 2.6 x 2.6 | (0, -0.7, 1.3) | `pal.rock` |
+| `SillRock` | 7 x 2.4 x 1.6 | (0.5, -3.0, 0.8) | `pal.rockDk` |
+| `NicheJamb` | 2.2 x 11 x 2.2 | (-8.0, 7.4, 1.1) | `pal.rockDk` |
+| `NicheJamb` | 2.2 x 11 x 2.2 | (8.0, 7.4, 1.1) | `pal.rock` |
+| `Overhang` | 19 x 2.2 x 3.4 | (0, 13.9, 1.7) | `pal.rock` |
+| `OverhangSnow` | 19.4 x 0.8 x 3.6 | (0, 15.3, 1.8) | `pal.snow` |
+| `OverhangSnow` | 11 x 0.7 x 2.6 | (-1.5, 15.95, 1.4) | `X3.snowSh` |
+| `NicheCrystal` | 1.8 x 7.4 x 1.8, Glass 0.2 | (-1.6, 6.1, 2.0), upright | `pal.ice` |
+| `NicheCrystal` | 1.4 x 5.6 x 1.4, Glass 0.15 | (0.6, 5.1, 1.9), `Turn = A(0, 0, rad(-14))` | `pal.iceDk` |
+| `NicheCrystal` | 1.3 x 4.6 x 1.3, Glass 0.2 | (-3.8, 4.6, 2.1), `A(0, 0, rad(16))` | `pal.ice` |
+| `NicheCrystal` | 1.1 x 3.4 x 1.1, Glass 0.15 | (2.2, 4.0, 2.3), `A(0, 0, rad(10))` | `pal.iceDk` |
+| `NicheCrystal` | 1.0 x 2.8 x 1.0, Glass 0.2 | (-5.6, 3.7, 2.4), `A(0, 0, rad(24))` | `pal.ice` |
+| `Icicle` x4 | 0.5 x h x 0.5, h = 2.2, 1.6, 2.6, 1.4 | x = -5.4, -2.0, 2.6, 5.6; y = 12.8 - h/2; z 2.9 | `pal.ice` |
+| `Fir` (dwarf, 4 parts) | h = 5 | foot `b.at(5.0, 2.4, 1.8)` | section 6.1; Sway 0.04 rad, 6 s |
+
+Every crystal's bottom sits in the sill's snow (top at y 2.4; with the leans the lowest corners are at 2.21-2.4).
+Outermost face: the sill's snow at z 3.8 (out = 4). Width +-9.7 (W/2 = 10), height to 16.3.
+
+```lua
+			draw = function(b) -- 9.4.2
+				<put helper>
+				put("NicheBack", 14, 11, 0.4, 0, 7.4, 0.2, X3.niche)
+				put("Sill", 18, 1.4, 3.6, 0, 1.2, 1.8, pal.rockDk)
+				put("SillSnow", 18.4, 0.6, 3.8, 0, 2.1, 1.9, pal.snow)
+				put("SillRock", 12, 2.6, 2.6, 0, -0.7, 1.3, pal.rock)
+				put("SillRock", 7, 2.4, 1.6, 0.5, -3, 0.8, pal.rockDk)
+				put("NicheJamb", 2.2, 11, 2.2, -8, 7.4, 1.1, pal.rockDk)
+				put("NicheJamb", 2.2, 11, 2.2, 8, 7.4, 1.1, pal.rock)
+				put("Overhang", 19, 2.2, 3.4, 0, 13.9, 1.7, pal.rock)
+				put("OverhangSnow", 19.4, 0.8, 3.6, 0, 15.3, 1.8, pal.snow)
+				put("OverhangSnow", 11, 0.7, 2.6, -1.5, 15.95, 1.4, X3.snowSh)
+				for _, q in ipairs({ -- across, tall, x, y, z, lean in degrees about the build's z, colour
+					{ 1.8, 7.4, -1.6, 6.1, 2.0, 0, pal.ice }, { 1.4, 5.6, 0.6, 5.1, 1.9, -14, pal.iceDk }, { 1.3, 4.6, -3.8, 4.6, 2.1, 16, pal.ice },
+					{ 1.1, 3.4, 2.2, 4.0, 2.3, 10, pal.iceDk }, { 1.0, 2.8, -5.6, 3.7, 2.4, 24, pal.ice } }) do
+					put("NicheCrystal", q[1], q[2], q[1], q[3], q[4], q[5], q[7],
+						{ Material = GLASS, Transparency = q[7] == pal.ice and 0.2 or 0.15, Turn = A(0, 0, rad(q[6])) })
+				end
+				for _, q in ipairs({ { -5.4, 2.2 }, { -2, 1.6 }, { 2.6, 2.6 }, { 5.6, 1.4 } }) do put("Icicle", 0.5, q[2], 0.5, q[1], 12.8 - q[2] / 2, 2.9, pal.ice) end
+				local foot = b.at(5, 2.4, 1.8)
+				lively(fir(b.m, foot, 5, false), "Sway", 0.04, 6, { Pivot = foot }, kit.rl)
+			end,
+```
+
+Where: z -846 is in the uphill half (-770..-910), on the left wall: the fall is on the right, the odds board at -648
+is 198 away, the gate far. The spot search stays within -834..-858. The left wall top at z -839.8 carries a fir pair
+right above it, 12 studs over the niche's top: one composed corner of the zone.
+
+#### 9.4.3 Builds removed
+All eight old builds go with the strip: the four `IceCave`s (with `CaveGlow` Neon 6.3 x 6.9, `CaveIce` Glass,
+`Icicle`, `Drift`, `SnowCap`) and the four `FrozenBrainrot`s (Glass `IceBlock` 13.5 x 13.5 x 9.9, `SnowCap`,
+`Icicle`s and the cloned brainrot model inside), with their `BuildRock` slabs.
+
+Walls in all: about 45 feature parts + 30 cascade + 48 builds = about 123 (cap 240).
 
 ## 10. Particles, sky clouds, fallers, motion, glow and sound
 

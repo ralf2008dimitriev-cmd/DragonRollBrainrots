@@ -322,15 +322,232 @@ second (offsets added to each tree's own o and dz).
 
 ## 7. Obstacle looks, footing and cover
 
-(pending)
+`Plaza.looks` (shared 4.8) calls `kit[Kind](c, ro, rl)` for each of the 15 colliders, names the returned Model
+`Look`, parents it to the collider and sets `c.Transparency = 1`. Each kit function builds its parts with `deco` into a
+new Model and returns it. "In c's frame" means `CFrame = c.CFrame * CFrame.new(offset) * (turn)`; no part is turned
+about the vertical inside a look (shared 4.8), so mapcheck's footprint measure is honest. Upright looks set
+`m.WorldPivot` to their ground point, then call `plant(m)` (no draws). Themed variants (`Rock_Meatball`,
+`Rock_CoffeeCup`, `Log_Baguette`, `Boulder_Pizza`): none any more; such a collider gets its kind's look below.
+
+### 7.1 Rock: a basalt boulder dusted with ash (3 parts), s = `c.Size.X` (4-9)
+
+| # | Name | Shape, Size | Offset in c's frame | Colour |
+|---|---|---|---|---|
+| 1 | Stone | Ball s, 0.72s, 0.92s | 0, -0.08s, 0 | basalt if `ro:NextNumber() < 0.5`, else stone |
+| 2 | Stone | Ball 0.5s, 0.42s, 0.48s | 0.25s, -0.2s, 0.24s | rockDk |
+| 3 | AshCap | Ball 0.6s, 0.14s, 0.5s | -0.06s, 0.27s, -0.05s | ash |
+
+The main stone's bottom is 0.14s under the slope (like the collider's 0.2s). Footprint s x 0.94s = 0.94 of the
+collider's (mapcheck wants 0.75-1.25); nothing passes the collider's X or Z extent.
+
+### 7.2 Log: a charred log (5 parts), in c's frame (its X runs along the log)
+
+| # | Name | Shape, Size | Offset | Colour |
+|---|---|---|---|---|
+| 1 | Trunk | Cylinder 36, 3.2, 3.2 | 0, -0.1, 0 | bark |
+| 2, 3 | EndCut | Cylinder 0.3, 3.0, 3.0 | +-17.9, -0.1, 0 | cut |
+| 4 | AshPatch | Block 3.6, 0.24, 1.5 | -7, 1.52, 0.2 | ash |
+| 5 | AshPatch | Block 2.8, 0.24, 1.3 | 6.5, 1.52, -0.25 | ash |
+
+Footprint 36.1 x 3.2 = 0.94. No Footing, no Cover (shared 4.8).
+
+### 7.3 Tree: a stone pine (6 parts), s = `c.Size.X / 10` (0.85-1.3)
+Foot = `CFrame.new(c.Position.X, c.Position.Y - c.Size.X / 2, c.Position.Z)` (the trunk's bottom centre). Offsets
+from the foot, upright; Cylinders take `DISC`:
+
+| # | Name | Shape, Size | Offset | Colour |
+|---|---|---|---|---|
+| 1 | Trunk | Cylinder 10s, 3s, 3s (the collider's size) | 0, 5s, 0 | bark |
+| 2 | Crown | Cylinder 1.5s, 7s, 7s | 0, 10s, 0 | leaf |
+| 3 | Crown | Cylinder 1.2s, 4.6s, 4.6s | 0.5s, 11.1s, -0.4s | leaf2 |
+| 4 | Crown | Cylinder 1.1s, 4.4s, 4.4s | -1.5s, 8.6s, 1.1s | leaf3 |
+| 5 | AshDust | Cylinder 0.25, 3.4s, 3.4s | 0.5s, 11.8s, -0.4s | ash |
+| 6 | Branch | `Plaza.stick(deco, { Name = "Branch", Color = pal.bark }, foot * (0, 7.2s, 0), foot * (-1.3s, 8.3s, 0.9s), 0.5s)` | - | bark |
+
+Crown 7s across (shared: 6-8s), its lowest part at 8.05s (>= 6s), and below 6s nothing passes the trunk. Then
+`m.WorldPivot = foot; plant(m); lively(m, "Sway", 0.025, 6, { Pivot = m:GetPivot() }, rl)` (the whole look sways 1.4
+deg from its foot, like the hub's trees; the collider never moves).
+
+### 7.4 Giant: a cinder cone with the area's one smoke plume (11 parts), s = `c.Size.X` (14-18)
+Foot = `CFrame.new((c.CFrame * CFrame.new(0, -0.3 * s, 0)).Position)` (the slope point under the ball). Offsets from
+the foot, upright, Cylinders with `DISC`:
+
+| # | Name | Shape, Size | Offset | Colour |
+|---|---|---|---|---|
+| 1 | ConeBase | Cylinder 0.3s, 0.94s, 0.94s | 0, 0.15s, 0 | basalt |
+| 2 | ConeMid | Cylinder 0.22s, 0.72s, 0.72s | 0, 0.39s, 0 | cinder |
+| 3 | ConeTop | Cylinder 0.18s, 0.5s, 0.5s | 0, 0.57s, 0 | basalt |
+| 4 | Rim | Cylinder 0.1s, 0.36s, 0.36s | 0, 0.69s, 0 | rockDk |
+| 5 | Crater | Cylinder 0.06, 0.24s, 0.24s | 0, 0.74s, 0 | dark |
+| 6 | CraterEmber | Ball 2.2 | 0, 0.74s + 0.5, 0 | ember, **Neon** |
+| 7-9 | AshStreak | Block 0.16s, 0.12, 0.1s | (0.36s, 0.3s + 0.06, 0), (-0.3s, 0.3s + 0.06, 0.2s), (0.05s, 0.3s + 0.06, -0.38s) | ash |
+| 10 | Cinder | Block 1.6, 1.0, 1.4 | 0.44s, 0.4, 0.22s | cinder |
+| 11 | Cinder | Block 1.2, 0.8, 1.1 | -0.24s, 0.3, -0.42s | rockDk |
+
+On `CraterEmber`: `glow(p, 5, 0.3, rl)`; a `PointLight` (Range 16, Brightness 0.7, Color `pal.ember`); and
+`smoke(p, p.Position + Vector3.new(0, 0.8, 0))` (section 4). Then `m.WorldPivot = foot; plant(m)`. About 0.8s tall,
+like the old volcano. In the ball's tilted frame the footprint is about 0.94s x 0.98s = 0.92.
+
+### 7.5 Landmark `Deco_Obsidian`: an obsidian outcrop (10 parts)
+X, Y, Z = `c.Size` (about 12.9-18.4, 21-30, 9.7-13.8). Offsets in c's frame (the yawed upright box, centre at its
+middle):
+
+| # | Name | Shape, Size | Offset | Turn | Colour |
+|---|---|---|---|---|---|
+| 1 | Base | Block X, 0.1Y, Z | 0, -0.45Y, 0 | - | rockDk |
+| 2 | Shard | Block 0.38X, 0.92Y, 0.45Z | -0.18X, 0.04Y, -0.1Z | `A(0, 0, rad(2))` | obsidian |
+| 3 | Shard | Block 0.3X, 0.66Y, 0.42Z | 0.12X, -0.09Y, 0.14Z | `A(rad(-2), 0, 0)` | obsidianHi |
+| 4 | Shard | Block 0.26X, 0.44Y, 0.36Z | 0.34X, -0.2Y, -0.18Z | - | obsidian |
+| 5 | Shard | Block 0.22X, 0.3Y, 0.3Z | -0.38X, -0.27Y, 0.28Z | - | obsidianHi |
+| 6-8 | ShardCap | Block (shard X + 0.1), 0.3, (shard Z + 0.1) | on shards 2, 3, 4: `shard.CFrame * CFrame.new(0, shard.Size.Y / 2 + 0.1, 0)` | (the shard's) | ash |
+| 9 | Chip | Block 1.4, 0.8, 1.2 | 0.3X, -0.4Y + 0.4, 0.32Z | - | obsidian |
+| 10 | Chip | Block 1.0, 0.6, 0.9 | -0.1X, -0.4Y + 0.3, -0.38Z | - | obsidianHi |
+
+Every shard's bottom is at -0.42Y (sunk into the base); the tallest reaches the box's top. Stepped shards, not a figure
+(shared 4.8). Footprint exactly the base's = 1.0. Then `m.WorldPivot = c.CFrame * CFrame.new(0, -Y / 2, 0); plant(m)`.
+No Neon.
+
+### 7.6 Landmark `Deco_Vent`: a vent mound with an ember in its pit (9 parts)
+X, Y, Z = `c.Size` (about 12.9-18.4, 8-11.4, X = Z); d = `math.min(X, Z)`. Offsets in c's frame, Cylinders `DISC`:
+
+| # | Name | Shape, Size | Offset | Colour |
+|---|---|---|---|---|
+| 1 | MoundBase | Cylinder 0.42Y, d, d | 0, -0.29Y, 0 | rock |
+| 2 | MoundMid | Cylinder 0.32Y, 0.72d, 0.72d | 0, 0.06Y, 0 | basalt |
+| 3 | MoundTop | Cylinder 0.26Y, 0.46d, 0.46d | 0, 0.33Y, 0 | cinder |
+| 4 | VentPit | Cylinder 0.3, 0.3d, 0.3d | 0, 0.47Y, 0 | dark |
+| 5 | VentEmber | Ball 1.6 | 0, 0.47Y + 0.35, 0 | ember, **Neon**, `glow(p, 4.5, 0.35, rl)` |
+| 6 | AshPatch | Block 0.22d, 0.25, 0.14d | 0.4d, -0.08Y + 0.1, -0.1d | ash |
+| 7 | AshPatch | Block 0.22d, 0.25, 0.14d | -0.25d, -0.08Y + 0.1, 0.33d | ash |
+| 8 | Cinder | Block 1.4, 0.9, 1.2 | 0.4d, -0.5Y + 0.4, 0.4d | cinder |
+| 9 | Cinder | Block 1.0, 0.7, 0.9 | -0.42d, -0.5Y + 0.3, -0.38d | rockDk |
+
+Footprint d x d = 1.0 of the square box. Then `m.WorldPivot = c.CFrame * CFrame.new(0, -Y / 2, 0); plant(m)`.
+
+### 7.7 RollingBoulder: a basalt boulder (4 parts), in c's frame at rest (c sits at its `BaseCF` when the map builds)
+
+| # | Name | Shape, Size | Offset | Colour |
+|---|---|---|---|---|
+| 1 | Basalt | Ball 8.8 | 0, 0, 0 | basalt |
+| 2 | Chip | Ball 3.2, 2.0, 3.0 | 1.6, 3.4, 0.8 | rockDk |
+| 3 | Chip | Ball 2.8, 2.6, 2.0 | -2.6, -1.0, -3.3 | stone |
+| 4 | AshPatch | Ball 4.2, 1.0, 3.6 | -1.2, 3.95, -0.6 | ash |
+
+`Plaza.looks` unanchors, makes Massless and welds every part to the collider (shared 4.8). Obstacles.lua rolls the
+collider, so the chips and the ash patch turn with it and show the roll. Nothing tagged `Lively`, no `Glow`.
+Footprint 8.8 x 8.8 = 0.96.
+
+### 7.8 Footing, cover, sweep tracks
+- `Footing` (shared `Plaza.footing`): one slab under each standing obstacle (Rocks, Trees, the Giant, the 4
+  Landmarks), `pal.patch` (52, 44, 42), scorched ground a shade darker than the floor.
+- Cover: `kit.coverCount = 1`. One small cinder clump (2 parts) beside each standing obstacle where shared 4.8 finds a
+  clear spot; none at logs and sliders:
+
+```lua
+kit.cover = function(at, ro)
+	local t = at * A(0, ro:NextNumber(0, math.pi * 2), 0)
+	deco({ Name = "Cover", Size = Vector3.new(1.5, 0.55, 1.2), CFrame = t * CFrame.new(0, 0.18, 0), Color = pal.rockDk, CastShadow = false, Parent = obstacles })
+	deco({ Name = "Cover", Size = Vector3.new(0.85, 0.4, 0.75), CFrame = t * CFrame.new(0.55, 0.42, 0.25), Color = pal.ash, CastShadow = false, Parent = obstacles })
+end
+```
+  At most 0.62 tall, inside a 1.3-stud circle round `at`. Today: 5-12 ash chunks per obstacle, 40% with a Neon ember.
+- `SweepTrack` (shared): one 188 x 0.3 x 10 strip at each boulder row (z -1119, -1035, -951), `pal.track`
+  (60, 49, 46).
 
 ## 8. Canyon walls: features, strata, ledges, wall grass
 
-(pending)
+### 8.1 What stays and what goes
+- `Cliff` chunks and `WallGrass` slabs: unchanged (gameplay, drng); their colours stay (Soil tint, `Grass` (72, 58, 54)).
+- `WallGrassEdge` tongues: unchanged (kept).
+- `Strata`: kept as built, colours `Wall.Bands` (45, 32, 30), (80, 40, 32), (30, 24, 24) at 12, 27 and 46 over the
+  ground (about 72 in area 4; mapcheck still wants >= 20).
+- `WallLedge`, `WallLedgeTop`, `WallLedgeTuft` (about 15 floating shelves): removed by the strip, not rebuilt.
+- `WallVein` and `WallVeinGlow` (about 31 Neon zigzags of 6-11 segments, 30% with Neon pockets: about 340 Neon parts):
+  removed; replaced by the features below, which have no Neon at all.
+
+### 8.2 Features (`kit.feature(on, d, g, top, rw, rl)`, one every ~48 studs per wall, 8-12 in the area)
+`Plaza.walls` gives the spots (shared 4.9: d from 20 studs in, step `48 * rw:NextNumber(0.85, 1.15)`, skipping 14 studs
+round the fall's sheet and W/2 + 6 round each build). The kinds alternate by call (`kit.nFeature`): odd calls
+**BasaltRelief**, even calls **Seam**. Each is a Model under `design` (parent the Model to `design`, then move each part
+`on.stick` returns into it; destroy the Model if no part stuck). **Every part sits between g + 34 and g + 64**, above
+the roll zone's height band wherever the rock stands, and is stuck on the rock with `on.stick` (out <= 0.6), so its
+centre is at |x| >= 89 like today's veins (mapcheck "wall design hugs the cliffs").
+
+**BasaltRelief** (7 parts): columnar jointing set into the face.
+```lua
+local base = g + 34 + rw:NextNumber(0, 6)
+local H = { 14, 10, 16, 8, 12 }
+for i = 1, 5 do -- five columns side by side, 1.9 apart along the wall
+	local h = H[i] * rw:NextNumber(0.85, 1.1)
+	local p = on.stick({ Name = "Column", Size = Vector3.new(1.8, h, 1.0), Color = ({ pal.basalt, pal.rock, pal.stone, pal.rockDk, pal.basalt })[i] },
+		d + (i - 3) * 1.9, base + h / 2, 0.5)
+	if p and (i == 1 or i == 3) then -- an ash ledge on two tops
+		deco({ Name = "ColumnCap", Size = Vector3.new(2.0, 0.3, 1.2), CFrame = p.CFrame * CFrame.new(0, h / 2 + 0.15, 0), Color = pal.ash, CastShadow = false, Parent = <the Model> })
+	end
+end
+```
+Highest top: g + 40 + 17.6 = g + 57.6 (< g + 64).
+
+**Seam** (6 parts): a cooled lava vein, rust on the dark rock, no glow.
+```lua
+local y = g + rw:NextNumber(58, 63)
+local p0 = on.rock(d, y)
+for i = 1, 4 do -- four segments zigzagging down, like the old zigzag but calm and not Neon
+	local d2, y2 = d + rw:NextNumber(-3, 3), y - rw:NextNumber(4, 6)
+	local p1, n = on.rock(d2, y2)
+	if not (p0 and p1) then break end
+	local mid, dir = (p0 + p1) / 2 + n * 0.15, p1 - p0
+	deco({ Name = "SeamLine", Size = Vector3.new(0.7, dir.Magnitude + 0.4, 0.3), CFrame = CFrame.lookAt(mid, mid + n, dir.Unit), Color = pal.seam, CastShadow = false, Parent = <the Model> })
+	if i == 2 or i == 4 then -- a darker crust patch at two bends
+		deco({ Name = "SeamCrust", Size = Vector3.new(1.6, 1.2, 0.25), CFrame = CFrame.lookAt(p1 + n * 0.12, p1 + n), Color = pal.rockDk, CastShadow = false, Parent = <the Model> })
+	end
+	p0, d, y = p1, d2, y2
+end
+```
+Lowest point: g + 58 - 24 = g + 34. (The old `zigzag` used exactly this stick-and-lookAt pattern, map.luau 1404-1419.)
 
 ## 9. The lava fall (the one cascade)
 
-(pending)
+`kit.cascade = { side = <picked>, z = <picked>, style = "Lava", water = pal.water, rim = pal.rim }`, built by the old
+`cascade()` on world 4's wall stream (shared 4.9): a Neon sheet 8-11 wide from the ground to the wall top in muted lava
+(190, 90, 60), its spout, 2 dark `CascadeEdge` crusts (60, 30, 25), 6 Neon `FallStreak`s (255, 220, 90) that slide
+down (Falls.client), the round Neon `CascadePool` (r 7-8.5) in (190, 90, 60), 14 `PoolRim` stones in `pal.rim`
+(48, 42, 42) lowered flat by `Plaza.walls`, 2 Neon `PoolRipple`s, 5 dark `PoolSplash` plates, the `Flow` and
+`Embers` emitters, and its `LavaFall` sound (0.7, heard 140 studs). 32 parts, 11 Neon: the one Neon slab of the map.
+
+### 9.1 Where: picked at build time by shared 4.9's test (draws nothing)
+The colliders were worked out in section 2; the eggs are not known here. The candidates sit where no collider can be
+(right wall between the boulder row at -1035 and row 24's lane-5 obstacle at -1091, which a 36-stud log can reach to
+about (88.9, -1081.5); left wall between the boulder row at -1035 and row 28's vent at -979, whose turned box can reach
+about (-73.6, -992)). `pickFall` takes the first candidate that passes all three tests:
+
+```lua
+local FALLS = { { 1, -1060 }, { 1, -1056 }, { -1, -1010 }, { -1, -1006 }, { -1, -1014 } }
+local function pickFall()
+	for _, f in ipairs(FALLS) do
+		local side, z = f[1], f[2]
+		local at = Vector3.new(side * 85.5, Util.TrackY(z) + 2, z)
+		local ok = true
+		for _, p in ipairs(workspace:GetPartBoundsInRadius(at, 16)) do -- no collider box within 16 studs
+			if CS:HasTag(p, "Obstacle") then ok = false end
+		end
+		for _, s in ipairs(CS:GetTagged("Slider")) do -- no sweeper row within 19 studs in z
+			if math.abs(s:GetAttribute("RowZ") - z) < 19 then ok = false end
+		end
+		for _, e in ipairs(CS:GetTagged("EggPedestal")) do -- no egg within 21 studs (XZ)
+			if Vector2.new(e.Position.X - at.X, e.Position.Z - z).Magnitude < 21 then ok = false end
+		end
+		if ok then return { side = side, z = z, style = "Lava", water = pal.water, rim = pal.rim } end
+	end
+	error("world 4: no clear spot for the lava fall; add a candidate to FALLS (design/world4.md 9.1)")
+end
+```
+
+Every candidate is in the zone's middle half (-980 to -1120), at least 31 from the builds' requested z on its wall
+(Forge -975 left, QuarryLedge -1128 right), and the margins (16, 19, 21) are shared 4.9's, which make `plaza cascade`'s
+r + 4, r + 10.5 and r + 9 hold for the built pool (its centre lands within 2.5 of x = +-85.5 at z exactly). The first
+Large egg (-14.8, -1061.2) is 100 studs from the first candidate. Expected pick: the right wall at -1060, where the
+`wall` camera looks.
 
 ## 10. The two wall builds
 

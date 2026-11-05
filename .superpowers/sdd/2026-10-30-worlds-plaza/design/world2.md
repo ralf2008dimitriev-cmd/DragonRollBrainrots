@@ -586,7 +586,57 @@ moss instead of the theme's bright `Ledge` green (70, 140, 70), and the smoke is
 
 ## 10. Particles, sky clouds, fallers, motion, glow and sounds
 
-(pending)
+### 10.1 Particles, sky clouds, fallers (`Plaza.sky(sf, 2, kit, rd)`, shared 4.6-4.7)
+- `Particles`: one invisible box 184 x 1 x 266.4 at `Util.TrackFrame(0, -490) * CFrame.new(0, 6, 0)` with the frozen
+  `PARTICLES.Fireflies` settings (tiny warm specks (230, 255, 120) to (255, 220, 90), size 0.3, life 4-7 s, drifting
+  0.3-1 studs/s, `LightEmission` 1) at `Rate = kit.rate` = 5 (today 10). Detail.client still cuts it to 0.35x on low
+  detail. They read as the forest's glowing specks; nothing figurative is built.
+- Two `SkyCloud`s (today 3): at z = -420 +- 15 and -560 +- 15, x in -70..70, 100-125 over the floor; 4-6 white puffs
+  each; Drift 15-30 studs over 120 s, `Reach` 1500.
+- 24 falling leaves (today 50): `Faller` 0.9 x 0.12 x 0.7 in `pal.fall` (196, 122, 66), (214, 172, 98), (160, 88, 60)
+  (saturations 0.66, 0.54, 0.63; the theme's own leaves reach 0.83), over x -90..90, z -625..-355, falling 16-28 studs
+  every 8-13 s. The only Plaza parts that drift through the roll zone (no collision, shared 4.7).
+
+### 10.2 Everything that moves in area 2 (Life.client; every Period gets lively's +-15%, every Phase from `rl`)
+| What | Motion | Amp | Period | Pivot | Count |
+|---|---|---|---|---|---|
+| `SignHang` (the LEVEL board) | Swing | rad(1) | 6 | the beam's underside, z -350.5 | 1 |
+| `GateBanner` | Swing | 0.12 | 4.5 | the bar's top, z -348.15 | 2 |
+| a nook's `Plants` | Sway | 0.05 | 6 | the nook's ground point | 8 (7-8 if a spot drops) |
+| `WallTop` (two pines) | Sway | 0.03 | 7 | its ground point | 6 |
+| a tree's `Crown` | Sway | 0.025 | 6 | the planted foot | one per Tree collider (0-8) |
+| a pine landmark's `Crown` | Sway | 0.02 | 7 | the planted foot | 3 |
+| `SkyCloud` | Drift | 15-30 | 120 | - | 2 |
+| `Faller` | Fall | 17-29 | 8-13 | - | 24 |
+| the cabin chimney's `Smoke` | (a particle puff) | - | - | - | 1 |
+
+Tagged `Lively` in area 2's roots: 46-54 (limit 60). mapcheck's `lively area` for area 2: sway 17-25 plus 1 smoke puff
+(needs 8), the 6 eggs' `Hover` (unchanged), exactly 1 swing (`SignHang`; the banners are skipped by name). Nothing bobs,
+spins or turns: rocks, logs, stumps, the log piles, the lanterns and the builds are still. No look is a slider, so no
+`Lively` part rides a collider.
+
+### 10.3 Glows and light
+| Part | Where | `glow(p, period, depth, rl)` | Count |
+|---|---|---|---|
+| `GateLantern` | gate pillars, z -350 exactly (area 2) | 5, 0.3 | 2 |
+| `LampGlass` | odds board | 5, 0.3 | 1 |
+| `NookLamp` | the two lantern nooks | 5, 0.3 | 2 |
+| `MineLamp` | under the mine's lintel | 5, 0.3 (`kit.rl`) | 1 |
+| `CabinWindow` | the cabin's front wall | 5, 0.3 (`kit.rl`) | 1 |
+
+7 glows (`plaza glows` wants 2-12). These 7 are area 2's only Neon parts outside the cascade (which has none in the Water
+style); the largest side is the window's 1.8 (`plaza small lights`: at most 2.5). One `PointLight`, in the `MineLamp`
+(Range 10, Brightness 0.8, colour (255, 226, 170)), so the mine's mouth is warm; today 14 lanterns cast 14 lights of
+range 18. ParticleEmitters in area 2: the `Particles` box, the cascade's `Flow` and `Mist`, the chimney's `Smoke` = 4
+(the limit).
+
+### 10.4 Sounds
+Kept: the one cascade's `Waterfall` loop ("Waterfall Steady Stream 1", made inside `cascade()` on the pool: Volume
+attribute 0.7, heard within 140, tagged `WorldSound`, built at Volume 0), and the area's music "Mischievous Elves" and
+forest ambience (`Config.Themes[2].Music` and `.Ambience`, frozen, played by Music.client as today). Removed: the second
+`Waterfall` (today's left-wall fall) and the campfire's `Fire` loop. No other sound is made (`plaza phone limits`: no
+Sound outside a `Cascade`). mapcheck's world-sounds rule (shared 7.2) then needs `Fire` only from world 4's lair-gate
+braziers while world 4 is legacy, and `Waterfall` from world 1 or this fall.
 
 ## 11. The builder: Plaza.build[2] in full
 
