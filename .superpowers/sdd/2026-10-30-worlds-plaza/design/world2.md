@@ -25,7 +25,8 @@ world 2's numbers, so the Mac can check the shots against them.
 Rules this doc keeps (shared 2.1-2.3, 3.4, 4.0): every part is made with `deco` (or `with`, or a shared helper that uses
 `deco`); nothing draws from an old stream (`rng`, `drng`, `erng`, `wrng`, `grng`, `brng`, `lrng`); every
 `lively`/`glow` ends with the life stream `rl` (or `kit.rl`, the same stream, section 11); no `part`, `stone`, `prop`,
-`placeProp`, `plazaBoard`, `puff` or `smoke` (the last two are old LIFE and WALL DESIGN locals that the cleanup deletes);
+`placeProp`, `plazaBoard`, `puff` or `smoke` (`puff` is LIFE's and goes at the cleanup; WALL DESIGN's `smoke` parents its
+emitter straight to a part, which mapcheck does not count as a puff, so the cabin makes its own `Smoke` attachment);
 no Blender props, MeshParts, Decals or Textures; only SmoothPlastic (studded by STUDS), Neon for small lamps, Glass only in
 the cascade's water.
 
