@@ -1409,3 +1409,6 @@ The shared helpers they touch are written in the world 1 task (section 4 builder
 - A10 A world block may override keys of its own `Plaza.palette[k]` at the top of its block, before any builder reads
   them (world 2 sets needle-brown `fall`). Only area k reads `Plaza.palette[k]`, so no other area changes; the number of
   colours in a list must stay the same so stream draws do not shift.
+- A11 A3 also covers the cascade's `CascadePool` colour (world 3 pales its pool): same rule, a colour change only, no
+  draws, no new parts. A2's windows are counted across area borders too (the last pieces of area k-1 and the first of
+  area k share windows); the uphill area of a border fixes an over-count on its side.

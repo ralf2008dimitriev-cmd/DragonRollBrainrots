@@ -1,4 +1,4 @@
-IN PROGRESS (not yet critiqued; do not build from this yet)
+IN PROGRESS (revised round 1; second review pending)
 
 # World 4, Volcano Ridge, in the Plaza way
 
@@ -20,9 +20,10 @@ The Plaza world 4 keeps the identity and calms the rest:
   rolling boulders (now hand-built basalt).
 - **Gone:** every lava stream, pool and crust plate on the path, the Neon veins and ledges, one of the two falls, all
   8 old builds (the dragon skull and the dragon-lair gate above all), every Blender prop, the loud sign.
-- **New, hand-built:** the Plaza LEVEL sign, gate and odds board in world 4's timber and stone; 8 nooks and 6 wall
-  tops; obstacle looks sized to the colliders; a stone-and-timber **Forge** on the ground (replaces `LairGate`) and a
-  timber **QuarryLedge** up the face (replaces `DragonSkull`).
+- **New, hand-built:** the Plaza LEVEL sign, gate and odds board in world 4's timber and stone; 4-5 nooks (3-4 of the
+  8 shared spots are skipped with `kit.nookSkip`, section 6.1) and 6 wall tops; obstacle looks that fill their
+  colliders (shared A5); a stone-and-timber **Forge** on the ground at z -1015 (replaces `LairGate`) and a timber
+  **QuarryLedge** up the face at z -1140 (replaces `DragonSkull`).
 
 Nothing gameplay moves: path, gates, the 15 colliders, egg spots and sizes, cliffs and wall grass are untouched (shared
 2.1-2.2). Every new part is made with `deco`, from plain parts, and draws only from world 4's own streams
@@ -87,7 +88,7 @@ stays as written. HSV saturation in brackets (all <= 0.75, `plaza palette`):
 local pal = Plaza.palette[4]
 pal.obsidian, pal.obsidianHi = C(46, 42, 54), C(76, 70, 88)    -- glassy black, its lit face (0.22, 0.20)
 pal.seam, pal.cinder, pal.dark = C(176, 96, 66), C(104, 72, 62), C(30, 26, 26) -- cooled lava, red cinder, pit (0.63, 0.40, 0.13)
-pal.fireweed, pal.fireweed2 = C(172, 102, 118), C(190, 126, 140) -- the pioneer flower on cinders (0.41, 0.34)
+pal.fireweed, pal.fireweed2 = C(160, 96, 96), C(178, 118, 110) -- the pioneer flower on cinders, a dusty warm rose (0.40, 0.38)
 ```
 
 Rule of thumb: rock and obstacles in basalt/stone with ash on their tops (so they read on the dark floor), timber in
@@ -95,31 +96,42 @@ the dark world-4 woods, plants in the olive leaves, light only from the lava fal
 
 ## 4. The kit and the builder (code shape)
 
-One `do ... end` block in PLAZA AREAS after world 3's (shared 3.4), at most 40 locals. Exact shape:
+One `do ... end` block in PLAZA AREAS after world 3's (shared 3.4), at most 40 locals. Every local is declared
+before the first function that reads it (a local declared later would be a nil global inside that function), and the
+kit is declared first and filled after (shared A8). Exact shape, in this order:
 
 ```lua
 do -- world 4, Volcano Ridge (design/world4.md)
 	local pal = Plaza.palette[4]
 	<the three palette lines of section 3>
+	local V = Vector3.new
+	local DISC = A(0, 0, rad(90)) -- turns a Cylinder (Size = height, d, d) upright, as Plaza.disc does
+	local function stand(props, x, h, z, turn) <below> end
+	local function flat(props, x, up, z, turn) <below> end
+	local function smoke(p, at) <below> end
+	local NOOK = <section 6.1: the four part tables A, B, C, D, rows as written there>
+	local NOOK_ORDER = { [1] = { "A", "C", "D" }, [-1] = { "C", "B" } } -- section 6.1
+	local TOP_ORDER = { [-1] = { "Pine", "PinePair", "Columns" }, [1] = { "Columns", "PinePair", "Pine" } } -- section 6.2
+	<section 9.1's block as written: local FALLS = ..., local function pickFall() ... end>
 	local kit = { pal = pal, rate = 12, coverCount = 1, nNook = { [-1] = 0, [1] = 0 }, nTop = { [-1] = 0, [1] = 0 }, nFeature = 0 }
 	kit.emblem = function(gui) <section 5.2> end
 	kit.nook = function(at, side, rd, rl) <section 6.1> end
 	kit.wallTop = function(at, side, rd, rl) <section 6.2> end
 	kit.Rock, kit.Log, kit.Tree, kit.Giant, kit.Landmark, kit.RollingBoulder = <section 7>
-	kit.cover = function(at, ro) <section 7.8> end
+	kit.cover = function(at, ro) <section 7.9> end
 	kit.feature = function(on, d, g, top, rw, rl) <section 8.2> end
-	kit.builds = { { side = -1, z = -975, style = "Forge", W = 22, H = 16, up = 0, out = 2.2, draw = <section 10.1> },
-		{ side = 1, z = -1128, style = "QuarryLedge", W = 20, H = 10, up = 41, out = 7.6, draw = <section 10.2> } }
-	local function pickFall() <section 9.1> end
+	kit.builds = { { side = -1, z = -1015, style = "Forge", W = 22, H = 16, up = 0, out = 2.2, draw = <section 10.1> },
+		{ side = 1, z = -1140, style = "QuarryLedge", W = 20, H = 10, up = 41, out = 7.6, draw = <section 10.2> } }
 	Plaza.build[4] = function(k)
 		local rd, rl, ro, rw = Plaza.rng(k, 1), Plaza.rng(k, 2), Plaza.rng(k, 3), Plaza.rng(k, 4)
 		local sf = stadium:FindFirstChild("World" .. k)
-		kit.cascade = pickFall() -- (draws nothing; colliders and eggs are already built)
+		kit.cascade, kit.nookSkip = pickFall() -- (draws nothing; colliders and eggs are already built; shared A1)
 		kit.rl = rl -- the wall builds' draw(b) gets no stream, so their two glows read it here
 		Plaza.levelSign(sf, k, kit, rl)
 		Plaza.oddsBoard(sf, k, kit, rl)
 		Plaza.gatePillars(sf, k, kit, rl)
 		Plaza.walls(k, kit, rw, rl)
+		<the fall's streaks, ripples and Flow emitter muted: the loop below (shared A3, no draws, no new parts)>
 		Plaza.looks(k, kit, ro, rl)
 		Plaza.nooks(sf, k, kit, rd, rl)
 		Plaza.wallTops(sf, k, kit, rd, rl)
@@ -130,22 +142,18 @@ end
 ```
 
 `kit.nNook`, `kit.nTop` (per side) and `kit.nFeature` are call counters that pick the piece kind (no random draws).
-They start at 0 each build because PLAZA AREAS runs once per rebuild.
+They start at 0 each build because PLAZA AREAS runs once per rebuild. Locals of the block: pal, V, DISC, stand, flat,
+smoke, NOOK, NOOK_ORDER, TOP_ORDER, FALLS, pickFall, kit: 12, under shared 3.4's 40.
 
-Two placement helpers, locals of the block, used by nooks and looks (they draw nothing):
+The two placement helpers (used by nooks and looks; they draw nothing):
 
 ```lua
 -- an upright part at (x, the slope at z + h, z); a lying part on the slope (TrackFrame), `up` along its normal
 local function stand(props, x, h, z, turn) props.CFrame = CFrame.new(x, Util.TrackY(z) + h, z) * (turn or CFrame.identity); return deco(props) end
 local function flat(props, x, up, z, turn) props.CFrame = Util.TrackFrame(x, z) * CFrame.new(0, up, 0) * (turn or CFrame.identity); return deco(props) end
-local DISC = A(0, 0, rad(90)) -- turns a Cylinder (Size = height, d, d) upright, as Plaza.disc does
-local V = Vector3.new
 ```
 
-Locals of the block: pal, kit, stand, flat, DISC, V, smoke, FALLS, pickFall, plus a few kind tables (`NOOK`, `TOP`,
-`NOOK_ORDER`, `TOP_ORDER`): about 15, under shared 3.4's 40.
-
-And the area's one smoke plume (the old LIFE `puff` is deleted at the cleanup, so world 4 makes its own; mapcheck's
+The area's one smoke plume (the old LIFE `puff` is deleted at the cleanup, so world 4 makes its own; mapcheck's
 lively tally counts an Attachment named `Smoke` with an emitter):
 
 ```lua
@@ -155,6 +163,26 @@ local function smoke(p, at)
 	e.Texture = "rbxasset://textures/particles/smoke_main.dds"; e.Color = ColorSequence.new(C(90, 85, 85)); e.Rate = 1.5
 	e.Lifetime = NumberRange.new(3, 5); e.Speed = NumberRange.new(2, 3.5); e.SpreadAngle = Vector2.new(10, 10)
 	e.Size = NumberSequence.new(1.5, 5); e.Transparency = NumberSequence.new(0.45, 1); e.Parent = a
+end
+```
+
+The fall muted (shared A3), right after `Plaza.walls` in `Plaza.build[4]`: `cascade()` takes the Lava streaks and
+ripples from its fixed `STREAK.Lava` (C(255, 220, 90), Neon; map.luau 1506) and the `Flow` emitter from
+`CASCADE.Lava.Flow` (C(255, 170, 60), LightEmission 1; map.luau 1500, 1540), saturated yellow on the muted sheet. The
+loop recolours them in place (no draws, no new parts; Falls.client only moves streaks and sizes ripples, it never sets
+their colour). The pool's `Embers` emitter already takes the sheet's colour (`w.CascadeColor`, (190, 90, 60)).
+
+```lua
+for _, m in ipairs(design:GetChildren()) do
+	if m.Name == "Cascade" and m:GetAttribute("Style") == "Lava" and math.abs(m:GetBoundingBox().Position.Z - kit.cascade.z) < 20 then
+		for _, p in ipairs(m:GetDescendants()) do
+			if p.Name == "FallStreak" or p.Name == "PoolRipple" then
+				p.Color = C(215, 130, 80) -- a muted ember (saturation 0.63), Neon kept
+			elseif p:IsA("ParticleEmitter") and p.Name == "Flow" then
+				p.Color = ColorSequence.new(C(200, 110, 70)); p.LightEmission = 0.5
+			end
+		end
+	end
 end
 ```
 
@@ -211,18 +239,40 @@ are what they produce here (the beam's height comes from the raycasts at build t
 
 ## 6. Path-edge nooks and wall tops
 
-### 6.1 Nooks (`kit.nook`, 8 spots from `Plaza.nooks`, 7-9 parts each)
-Spots (shared 4.5): z = -910 - 35(i + 0.5) +- 6 (rd): -927.5, -962.5, -997.5, -1032.5, -1067.5, -1102.5, -1137.5,
--1172.5; side = right for even i, left for odd i. Spot 0 and spot 7 lie within 20 of a gate line, so they move 12
-toward the zone's middle (about -939.5 and -1160.5); spots near the Forge, the QuarryLedge or the pool move or drop
-as shared 4.5 says (4-8 nooks stand).
+### 6.1 Nooks (`kit.nook`, 8 shared spots, 3-4 skipped: 4-5 nooks, 7-9 parts each)
+Spots (shared 4.5, i = 0..7 in the order `Plaza.nooks` walks them): z = -910 - 35(i + 0.5) +- 6 (rd): -927.5,
+-962.5, -997.5, -1032.5, -1067.5, -1102.5, -1137.5, -1172.5; side = right for even i, left for odd i. Spot 0 comes
+within 20 of the gate line when its jitter is above -2.5 (z > -930) and then moves 12 to -942..-945.5; spot 7 does so
+when its jitter is below +2.5 (z < -1170) and moves to -1158..-1160.5. Other moves (shared 4.5): spot 6 (right) is
+pushed by the QuarryLedge (within W/2 + 4 = 14 of it) toward the middle, to about -1125.5 or -1113.5; spot 5 (left)
+by a left fall's pool. The egg rule never fires (eggs stand at |x| <= 90, nooks at 99).
 
-Kind by side and call (`kit.nNook[side]` counts calls; no draws): right side A, C, B, D; left side B, D, A, C (each
-wall gets one of each). `kit.nook(at, side, rd, rl)`: z = `at.Position.Z`; build Model `Nook` with
-`WorldPivot = CFrame.new(side * 99, Util.TrackY(z), z)` and return it (Plaza.nooks parents it). Every part is placed
+**Skipped spots (`kit.nookSkip`, shared A1).** `Plaza.nooks` still makes every spot's draws, then skips building a
+listed spot, so no other spot shifts. The list comes with the fall's place from `pickFall` (section 9.1; no draws):
+
+| Fall at | `kit.nookSkip` | Nooks built (spot: side, kind) |
+|---|---|---|
+| right wall, -1060 / -1056 (expected) | { 1, 3, 4 } | 0: R A, 2: R C, 5: L C, 6: R D, 7: L B (5 nooks) |
+| left wall, -1095 / -1090 / -1098 | { 1, 3, 4, 6 } | 0: R A, 2: R C, 5: L C, 7: L B (4) |
+| right wall, -982 (last resort) | { 1, 2, 3, 4 } | 0: R A, 6: R C, 5: L C, 7: L B (4) |
+
+Spots 1 and 4 are the plaza critic's (spot 1 crowds the downhill window with the odds board, the Forge and three wall
+tops; spot 4 stands at the expected fall). Spot 3 is skipped as well because the Forge's spot search can put it
+anywhere in -1003..-1027 (section 10.1). Ruling: the plaza critic's 1,500 trials kept every window at 7 with
+{ 1, 4 } only because they held the Forge at its requested z; with the search's five offsets drawn as well, { 1, 4 }
+gives 8 in about 28% of builds (window about -1020..-1120: the fall, the Forge, nooks 3, 5 and 6 and wall tops
+-1026.4, -1073.1, -1119.8). With the lists above, 3,000 simulated builds per fall spot (every nook jitter, each
+build at any of its five search spots that `avoid` allows, pool radius 7-8.5) all peak at 7 (section 15). No spot is
+ever dropped by the move rule in those builds, so `plaza nooks and wall tops` (4-8 nooks) holds.
+
+Kind by side and call (`kit.nNook[side]` counts calls; no draws): `NOOK_ORDER[side][kit.nNook[side]]`, right side
+A, C, D; left side C, B. Every case above builds exactly two kind C nooks (the two Neon `NookEmber`s of 11.3).
+`kit.nook(at, side, rd, rl)`: z = `at.Position.Z`; build Model `Nook` with
+`WorldPivot = CFrame.new(side * 99, Util.TrackY(z), z)` and return it (Plaza.nooks parents it, shared A4). Every part is placed
 with `stand` or `flat` (section 4) at x = `side * (99 - inn)` and z + dz: `inn` is how far the part's centre stands in
-from x = +-99 toward the path. Every part keeps `inn + Size.X / 2 <= 3.4`, so its box stays at |x| >= 95.6 (roll zone
-rule, shared 4.0), and every centre at |x| <= 99.4 (<= 109). Each nook is under 6 tall and under 10 long in z. The plant
+from x = +-99 toward the path. Every part keeps inn + half its world x extent <= 3.4 (half of `Size.X` for a Block or
+Ball; half of `Size.Y` for a `DISC`-turned Cylinder, whose round face spans `Size.Y` across x), so its box stays at
+|x| >= 95.6 (roll zone rule, shared 4.0), and every centre at |x| <= 99.4 (<= 109). Each nook is under 6 tall and under 10 long in z. The plant
 group in each is one Model that sways from its foot: `lively(m, "Sway", amp, period, { Pivot = foot }, rl)`, where
 `foot = CFrame.new(side * (99 - inn), Util.TrackY(z + dz), z + dz)` of its first part. Each part's props carry its
 `Name`, `Shape`, `Size`, `Color = pal.<key>` and `Parent` (the plant Model for the plant's parts, else the `Nook`);
@@ -237,9 +287,9 @@ the plant Model is parented to the `Nook`, its `WorldPivot` set to `foot`, then 
 | 3 | NookStone | Block 1.4, 3.6, 1.6 | stand | -0.4 | 1.6 | -3.8 | rock |
 | 4 | Ash | Block 2.6, 0.3, 3.2 | flat | 0.4 | 2.2 | -1.6 | ash |
 | 5 | Stem | Block 0.4, 1.4, 0.4 | stand | 1.2 | 0.6 | 3.6 | bark |
-| 6 | Leaves | Ball 2.4, 2.0, 2.4 | stand | 1.2 | 2.0 | 3.6 | leaf |
-| 7 | Leaves | Ball 1.8, 1.5, 1.8 | stand | 0.8 | 2.9 | 3.0 | leaf2 |
-| 8 | Leaves | Ball 1.6, 1.3, 1.6 | stand | 1.6 | 1.7 | 4.1 | leaf3 |
+| 6 | Leaves | Ball 2.2 | stand | 1.2 | 2.0 | 3.6 | leaf |
+| 7 | Leaves | Ball 1.6 | stand | 0.8 | 2.9 | 3.0 | leaf2 |
+| 8 | Leaves | Ball 1.4 | stand | 1.6 | 1.8 | 4.1 | leaf3 |
 
 **B, "obsidian shards" (7 parts; Model `Tuft` = parts 6-7, Sway 0.06, 5 s)**
 
@@ -249,7 +299,7 @@ the plant Model is parented to the `Nook`, its `WorldPivot` set to `foot`, then 
 | 2 | Shard | Block 1.4, 3.8, 1.5 | stand, turn `A(rad(-8), 0, 0)` | 1.0 | 1.8 | 0.6 | obsidianHi |
 | 3 | Shard | Block 1.2, 2.4, 1.3 | stand | 1.7 | 1.1 | -2.6 | obsidian |
 | 4 | ShardCap | Block 1.7, 0.25, 1.9 | `CFrame = shard1.CFrame * CFrame.new(0, 2.82, 0)` | - | - | - | ash |
-| 5 | AshMound | Ball 3.0, 0.8, 4.4 | flat | 1.0 | 0.15 | 0.2 | ash |
+| 5 | AshMound | Cylinder 0.35, 3.6, 3.6 | flat, `DISC` | 1.0 | 0.1 | 0.2 | ash |
 | 6 | Blade | Block 0.3, 1.6, 0.8 | stand | 1.8 | 0.7 | 2.8 | leaf2 |
 | 7 | Blade | Block 0.8, 1.3, 0.3 | stand | 1.8 | 0.55 | 2.9 | leaf3 |
 
@@ -281,13 +331,15 @@ the plant Model is parented to the `Nook`, its `WorldPivot` set to `foot`, then 
 | 6 | Bloom | Block 0.55, 1.3, 0.55 | stand | 1.2 | 3.55 | 1.8 | fireweed |
 | 7 | Bloom | Block 0.55, 1.5, 0.55 | stand | 1.8 | 4.4 | 2.6 | fireweed2 |
 | 8 | Bloom | Block 0.5, 1.1, 0.5 | stand | 0.8 | 2.9 | 3.2 | fireweed |
-| 9 | Leaves | Ball 2.0, 0.8, 2.0 | stand | 1.3 | 0.35 | 2.5 | leaf |
+| 9 | Leaves | Cylinder 0.6, 2.0, 2.0 (a leaf rosette) | stand, `DISC` | 1.3 | 0.3 | 2.5 | leaf |
 
-8 nooks = 2 of each kind: 66 parts at most, 2 Neon glints (both kind C), 8 movers.
+Every Ball is uniform (shared A9). Widest x reach: C's VentBase, 1.2 + 4.2 / 2 = 3.3 (<= 3.4).
+
+5 nooks (A, C, D, C, B) = 42 parts at most (4 nooks: 33), 2 Neon glints (both kind C), 4-5 movers.
 
 ### 6.2 Wall tops (`kit.wallTop`, 6 spots from `Plaza.wallTops`, 6-10 parts each)
 Spots (shared 4.5): z = -933, -979.7, -1026.4, -1073.1, -1119.8, -1166.5; side left, right, left, right, left, right;
-x = side * (103 +- 2) (rd); `at` = the `WallGrass` top straight under it. Kind by side and call (`kit.nTop[side]`):
+x = side * (103 +- 2) (rd); `at` = the `WallGrass` top straight under it. Kind by side and call (`TOP_ORDER[side][kit.nTop[side]]`):
 left Pine, PinePair, Columns; right Columns, PinePair, Pine. `kit.wallTop(at, side, rd, rl)` builds Model `WallTop`
 with `WorldPivot = CFrame.new(at.Position)` (mapcheck wants the pivot on the grass) and returns it. Offsets (o, h, dz):
 world x = at.X + side * o (o > 0 is away from the path), y = at.Y + h, z = at.Z + dz; o stays in -2..+4.5, so every
@@ -303,7 +355,7 @@ trunk under a flat olive crown dusted with ash** (the pine of volcanic slopes):
 | 3 | Crown | Cylinder 1.2, 5.0, 5.0 | 0.8, 11.6, -0.8 | leaf2 |
 | 4 | Crown | Cylinder 1.1, 4.6, 4.6 | -0.9, 9.0, 1.4 | leaf3 |
 | 5 | AshDust | Cylinder 0.2, 3.6, 3.6 | 0.8, 12.3, -0.8 | ash |
-| 6 | Branch | `Plaza.stick(deco, {...}, from (0, 7.4, 0) to (-0.8, 8.6, 1.4), 0.5)` | - | bark |
+| 6 | Branch | `Plaza.stick(deco, { Name = "Branch", Color = pal.bark, CastShadow = false, Parent = m }, V(at.X, at.Y + 7.4, at.Z), V(at.X - side * 0.8, at.Y + 8.6, at.Z + 1.4), 0.5)` (`at` = the WallGrass point, `m` = the `WallTop`): from the trunk at o 0, h 7.4 to crown 4's centre side, o -0.8, h 8.6, dz 1.4 | - | bark |
 
 **PinePair (10 parts; two Models `Pine`, each sways 0.03 rad, 6.5 s from its own foot), 10 tall:** two smaller
 pines without the branch, the first at (o -1.2, dz -2.8), the second at (o 1.4, dz 3.0). Exact parts: Trunk Cylinder
@@ -335,17 +387,21 @@ new Model and returns it. "In c's frame" means `CFrame = c.CFrame * CFrame.new(o
 about the vertical inside a look (shared 4.8), so mapcheck's footprint measure is honest. Upright looks set
 `m.WorldPivot` to their ground point, then call `plant(m)` (no draws). Themed variants (`Rock_Meatball`,
 `Rock_CoffeeCup`, `Log_Baguette`, `Boulder_Pizza`): none any more; such a collider gets its kind's look below.
+Every Ball is uniform (`Vector3.one * d`, shared A9). The Giant and Landmark looks fill their colliders in height and
+in every quarter (shared A5; `w4 look fills`, section 14), so no ball or jumping egg meets an invisible wall.
 
 ### 7.1 Rock: a basalt boulder dusted with ash (3 parts), s = `c.Size.X` (4-9)
 
 | # | Name | Shape, Size | Offset in c's frame | Colour |
 |---|---|---|---|---|
-| 1 | Stone | Ball s, 0.72s, 0.92s | 0, -0.08s, 0 | basalt if `ro:NextNumber() < 0.5`, else stone |
-| 2 | Stone | Ball 0.5s, 0.42s, 0.48s | 0.25s, -0.2s, 0.24s | rockDk |
-| 3 | AshCap | Ball 0.6s, 0.14s, 0.5s | -0.06s, 0.27s, -0.05s | ash |
+| 1 | Stone | Ball s (the collider itself) | 0, 0, 0 | basalt if `ro:NextNumber() < 0.5`, else stone |
+| 2 | Stone | Ball 0.45s | 0.25s, -0.2s, 0.24s | rockDk |
+| 3 | AshCap | Ball 0.5s | -0.06s, 0.3s, -0.05s | ash |
 
-The main stone's bottom is 0.14s under the slope (like the collider's 0.2s). Footprint s x 0.94s = 0.94 of the
-collider's (mapcheck wants 0.75-1.25); nothing passes the collider's X or Z extent.
+The main stone is the collider's own sphere, so nothing of the collider is ever invisible; its bottom is 0.2s under
+the slope, as the collider's. The second stone shows as a lump 0.125s proud at its downhill foot, the ash cap as a
+grey patch about 0.4s across on top (it stands 0.06s proud). Footprint s x s = 1.0 of the collider's (mapcheck wants
+0.75-1.25); nothing passes the collider's X or Z extent (the lump reaches 0.475s, the cap 0.31s).
 
 ### 7.2 Log: a charred log (5 parts), in c's frame (its X runs along the log)
 
@@ -369,82 +425,110 @@ from the foot, upright; Cylinders take `DISC`:
 | 3 | Crown | Cylinder 1.2s, 4.6s, 4.6s | 0.5s, 11.1s, -0.4s | leaf2 |
 | 4 | Crown | Cylinder 1.1s, 4.4s, 4.4s | -1.5s, 8.6s, 1.1s | leaf3 |
 | 5 | AshDust | Cylinder 0.25, 3.4s, 3.4s | 0.5s, 11.8s, -0.4s | ash |
-| 6 | Branch | `Plaza.stick(deco, { Name = "Branch", Color = pal.bark }, foot * (0, 7.2s, 0), foot * (-1.3s, 8.3s, 0.9s), 0.5s)` | - | bark |
+| 6 | Branch | `Plaza.stick(deco, { Name = "Branch", Color = pal.bark, Parent = m }, foot * V(0, 7.2 * s, 0), foot * V(-1.3 * s, 8.3 * s, 0.9 * s), 0.5 * s)` (world points; parented before `plant`, so planting moves it with the rest) | - | bark |
 
 Crown 7s across (shared: 6-8s), its lowest part at 8.05s (>= 6s), and below 6s nothing passes the trunk. Then
 `m.WorldPivot = foot; plant(m); lively(m, "Sway", 0.025, 6, { Pivot = m:GetPivot() }, rl)` (the whole look sways 1.4
 deg from its foot, like the hub's trees; the collider never moves).
 
-### 7.4 Giant: a cinder cone with the area's one smoke plume (11 parts), s = `c.Size.X` (14-18)
-Foot = `CFrame.new((c.CFrame * CFrame.new(0, -0.3 * s, 0)).Position)` (the slope point under the ball). Offsets from
-the foot, upright, Cylinders with `DISC`:
+### 7.4 Giant: a cinder cone with the area's one smoke plume (9 parts), s = `c.Size.X` (14-18)
+Foot = `CFrame.new(c.Position.X, Util.TrackY(c.Position.Z), c.Position.Z)`: the slope point straight under the
+ball's centre (the centre sits 0.3s up the slope's normal, so 0.063s downhill of the old `TrackFrame` point and
+0.307s straight above this foot). Offsets from the foot, upright, Cylinders with `DISC` (Size = height, d, d):
 
-| # | Name | Shape, Size | Offset | Colour |
+| # | Name | Shape, Size | Offset (its span above the foot) | Colour |
 |---|---|---|---|---|
-| 1 | ConeBase | Cylinder 0.3s, 0.94s, 0.94s | 0, 0.15s, 0 | basalt |
-| 2 | ConeMid | Cylinder 0.22s, 0.72s, 0.72s | 0, 0.39s, 0 | cinder |
-| 3 | ConeTop | Cylinder 0.18s, 0.5s, 0.5s | 0, 0.57s, 0 | basalt |
-| 4 | Rim | Cylinder 0.1s, 0.36s, 0.36s | 0, 0.69s, 0 | rockDk |
-| 5 | Crater | Cylinder 0.06, 0.24s, 0.24s | 0, 0.74s, 0 | dark |
-| 6 | CraterEmber | Ball 2.2 | 0, 0.74s + 0.5, 0 | ember, **Neon** |
-| 7-9 | AshStreak | Block 0.16s, 0.12, 0.1s | (0.36s, 0.3s + 0.06, 0), (-0.3s, 0.3s + 0.06, 0.2s), (0.05s, 0.3s + 0.06, -0.38s) | ash |
-| 10 | Cinder | Block 1.6, 1.0, 1.4 | 0.44s, 0.4, 0.22s | cinder |
-| 11 | Cinder | Block 1.2, 0.8, 1.1 | -0.24s, 0.3, -0.42s | rockDk |
+| 1 | ConeBase | Cylinder 0.558s + 0.15, s, s | 0, 0.171s - 0.075, 0 (from 0.108s + 0.15 under the foot to 0.45s) | basalt |
+| 2 | ConeMid | Cylinder 0.19s, 0.96s, 0.96s | 0, 0.535s, 0 (0.44s to 0.63s) | cinder |
+| 3 | ConeTop | Cylinder 0.12s, 0.78s, 0.78s | 0, 0.67s, 0 (0.61s to 0.73s) | basalt |
+| 4 | Rim | Cylinder 0.1s, 0.57s, 0.57s | 0, 0.76s, 0 (0.71s to 0.81s) | rockDk |
+| 5 | Crater | Cylinder 0.06, 0.36s, 0.36s | 0, 0.81s + 0.01, 0 | dark |
+| 6 | CraterEmber | Ball 2.2 | 0, 0.81s + 0.6, 0 (half sunk in the crater) | ember, **Neon** |
+| 7-9 | AshStreak | Block 0.08s, 0.12, 0.08s | (0.42s, 0.63s + 0.06, 0), (-0.27s, 0.63s + 0.06, 0.32s), (-0.14s, 0.63s + 0.06, -0.4s): on ConeMid's shelf (radius 0.39s-0.48s), inside its edge | ash |
 
 On `CraterEmber`: `glow(p, 5, 0.3, rl)`; a `PointLight` (Range 16, Brightness 0.7, Color `pal.ember`); and
-`smoke(p, p.Position + Vector3.new(0, 0.8, 0))` (section 4). Then `m.WorldPivot = foot; plant(m)`. About 0.8s tall,
-like the old volcano. In the ball's tilted frame the footprint is about 0.94s x 0.98s = 0.92.
+`smoke(p, p.Position + V(0, 0.8, 0))` (section 4). Then `m.WorldPivot = foot; plant(m)`. ConeBase is the lowest
+part and its downhill bottom edge (0.5s downhill, where the slope is 0.107s under the foot) already lies 0.15-0.17
+under the slope, so planting lifts the look by at most 0.02 and `plaza look planted` reads about -0.15. The old
+ground cinders are dropped: a small block on the slope beside the base would become plant's lowest corner and tip
+its gap test (the area's `Cover` clump stands there instead).
 
-### 7.5 Landmark `Deco_Obsidian`: an obsidian outcrop (10 parts)
+Coverage by height (h above the foot; the ball's radius at h is sqrt(0.25 - (h - 0.307)^2) s, at most 0.5s): below
+0.45s ConeBase's radius 0.5s holds it (the widest, 0.5s, is at 0.307s); 0.45-0.63s ConeMid 0.48s against at most
+0.479s (at 0.45s); 0.63-0.73s ConeTop 0.39s against 0.382s; 0.73-0.81s the Rim 0.285s against 0.267s; the ball's top
+is at 0.807s. So the collider never shows (checked by sampling its sphere for s = 14 and 18: no point outside the
+tiers). Top 0.81s + 1.7 over the foot, a squat stepped cone like the old volcano. In the ball's tilted frame the
+footprint is s x 1.115s = 1.115 (the upright tiers lean out of the tilted box; mapcheck allows 1.25), and the look
+reaches 0.55s over the ball's centre (A5 wants 0.35s), every quarter held by ConeBase.
+
+### 7.5 Landmarks: the dispatch
+`kit.Landmark(c, ro, rl)` picks by the collider (no draws):
+
+```lua
+kit.Landmark = function(c, ro, rl)
+	if c.Shape == Enum.PartType.Ball then return kit.Giant(c, ro, rl) end -- prop not imported: a plain Ball (shared A4 treats it as a Giant)
+	if c:GetAttribute("Look") == "Deco_Vent" then return <7.7, the vent mound> end
+	return <7.6, the obsidian outcrop> -- Deco_Obsidian, and any other name
+end
+```
+
+For the Ball fallback, `kit.Giant` adds the smoke and the PointLight only when `c:GetAttribute("Kind") == "Giant"`,
+and the `CraterEmber` (with its glow) only for the Giant or a `Deco_Vent` Landmark, so `w4 one smoke`, `w4 lights`
+and `w4 glowing vents` still hold if a prop ever fails to import.
+
+### 7.6 Landmark `Deco_Obsidian`: an obsidian outcrop (9 parts)
 X, Y, Z = `c.Size` (about 12.9-18.4, 21-30, 9.7-13.8). Offsets in c's frame (the yawed upright box, centre at its
-middle):
-
-| # | Name | Shape, Size | Offset | Turn | Colour |
-|---|---|---|---|---|---|
-| 1 | Base | Block X, 0.1Y, Z | 0, -0.45Y, 0 | - | rockDk |
-| 2 | Shard | Block 0.38X, 0.92Y, 0.45Z | -0.18X, 0.04Y, -0.1Z | `A(0, 0, rad(2))` | obsidian |
-| 3 | Shard | Block 0.3X, 0.66Y, 0.42Z | 0.12X, -0.09Y, 0.14Z | `A(rad(-2), 0, 0)` | obsidianHi |
-| 4 | Shard | Block 0.26X, 0.44Y, 0.36Z | 0.34X, -0.2Y, -0.18Z | - | obsidian |
-| 5 | Shard | Block 0.22X, 0.3Y, 0.3Z | -0.38X, -0.27Y, 0.28Z | - | obsidianHi |
-| 6-8 | ShardCap | Block (shard X + 0.1), 0.3, (shard Z + 0.1) | on shards 2, 3, 4: `shard.CFrame * CFrame.new(0, shard.Size.Y / 2 + 0.1, 0)` | (the shard's) | ash |
-| 9 | Chip | Block 1.4, 0.8, 1.2 | 0.3X, -0.4Y + 0.4, 0.32Z | - | obsidian |
-| 10 | Chip | Block 1.0, 0.6, 0.9 | -0.1X, -0.4Y + 0.3, -0.38Z | - | obsidianHi |
-
-Every shard's bottom is at -0.42Y (sunk into the base); the tallest reaches the box's top. Stepped shards, not a figure
-(shared 4.8). Footprint exactly the base's = 1.0. Then `m.WorldPivot = c.CFrame * CFrame.new(0, -Y / 2, 0); plant(m)`.
-No Neon.
-
-### 7.6 Landmark `Deco_Vent`: a vent mound with an ember in its pit (9 parts)
-X, Y, Z = `c.Size` (about 12.9-18.4, 8-11.4, X = Z); d = `math.min(X, Z)`. Offsets in c's frame, Cylinders `DISC`:
+middle). Four shards, one in each quarter of the box, no turns:
 
 | # | Name | Shape, Size | Offset | Colour |
 |---|---|---|---|---|
-| 1 | MoundBase | Cylinder 0.42Y, d, d | 0, -0.29Y, 0 | rock |
-| 2 | MoundMid | Cylinder 0.32Y, 0.72d, 0.72d | 0, 0.06Y, 0 | basalt |
-| 3 | MoundTop | Cylinder 0.26Y, 0.46d, 0.46d | 0, 0.33Y, 0 | cinder |
-| 4 | VentPit | Cylinder 0.3, 0.3d, 0.3d | 0, 0.47Y, 0 | dark |
-| 5 | VentEmber | Ball 1.6 | 0, 0.47Y + 0.35, 0 | ember, **Neon**, `glow(p, 4.5, 0.35, rl)` |
-| 6 | AshPatch | Block 0.22d, 0.25, 0.14d | 0.4d, -0.08Y + 0.1, -0.1d | ash |
-| 7 | AshPatch | Block 0.22d, 0.25, 0.14d | -0.25d, -0.08Y + 0.1, 0.33d | ash |
-| 8 | Cinder | Block 1.4, 0.9, 1.2 | 0.4d, -0.5Y + 0.4, 0.4d | cinder |
-| 9 | Cinder | Block 1.0, 0.7, 0.9 | -0.42d, -0.5Y + 0.3, -0.38d | rockDk |
+| 1 | Base | Block X, 0.1Y, Z | 0, -0.45Y, 0 | rockDk |
+| 2 | Shard | Block 0.48X, 0.92Y, 0.48Z | -0.25X, 0.04Y, -0.25Z | obsidian |
+| 3 | Shard | Block 0.48X, 0.66Y, 0.48Z | 0.25X, -0.09Y, -0.25Z | obsidianHi |
+| 4 | Shard | Block 0.48X, 0.78Y, 0.48Z | 0.25X, -0.03Y, 0.25Z | obsidian |
+| 5 | Shard | Block 0.48X, 0.62Y, 0.48Z | -0.25X, -0.11Y, 0.25Z | obsidianHi |
+| 6-9 | ShardCap | Block (shard X + 0.1), 0.3, (shard Z + 0.1) | on each shard: `shard.CFrame * CFrame.new(0, shard.Size.Y / 2 + 0.1, 0)` | ash |
 
-Footprint d x d = 1.0 of the square box. Then `m.WorldPivot = c.CFrame * CFrame.new(0, -Y / 2, 0); plant(m)`.
+Every shard's bottom is at -0.42Y (sunk into the base); the tallest reaches the box's top (0.5Y), the lowest 0.2Y,
+so every quarter holds a part reaching 0.7 of the box's height (A5 wants 0.45) and the look spans the full height
+(A5 wants 0.85). Between the shards run 0.02X cracks (0.26-0.37 studs), so it reads as four stepped glassy columns,
+not a block and not a figure (shared 4.8). Footprint exactly the base's = 1.0. Then
+`m.WorldPivot = c.CFrame * CFrame.new(0, -Y / 2, 0); plant(m)` (it moves the look by a few hundredths: the box was
+planted the same way). No Neon. The old ground chips are dropped (as 7.4 says).
 
-### 7.7 RollingBoulder: a basalt boulder (4 parts), in c's frame at rest (c sits at its `BaseCF` when the map builds)
+### 7.7 Landmark `Deco_Vent`: a vent mound with an ember in its pit (7 parts)
+X, Y, Z = `c.Size` (about 12.9-18.4, 8-11.4, X = Z); d = `math.min(X, Z)`. Offsets in c's frame, Cylinders `DISC`:
+
+| # | Name | Shape, Size | Offset (its span, as a share of the box's height from its bottom) | Colour |
+|---|---|---|---|---|
+| 1 | MoundBase | Block d, 0.5Y, d | 0, -0.25Y, 0 (0 to 0.5) | rock |
+| 2 | MoundMid | Cylinder 0.34Y, 0.95d, 0.95d | 0, 0.13Y, 0 (0.46 to 0.8) | basalt |
+| 3 | MoundTop | Cylinder 0.24Y, 0.7d, 0.7d | 0, 0.38Y, 0 (0.76 to 1.0) | cinder |
+| 4 | VentPit | Cylinder 0.3, 0.3d, 0.3d | 0, 0.5Y + 0.1, 0 | dark |
+| 5 | VentEmber | Ball 1.6 | 0, 0.5Y + 0.35, 0 | ember, **Neon**, `glow(p, 4.5, 0.35, rl)` |
+| 6, 7 | AshPatch | Block 0.18d, 0.25, 0.18d | (0.38d, 0.125, -0.38d), (-0.38d, 0.125, 0.38d): on the base's top in two corners | ash |
+
+The square base fills the whole box to half its height (every quarter, A5's 0.45); the drum and the top take it to
+the full height. Above half height only the box's four corners outside the 0.95d drum stay bare (at most 0.21d,
+2.7-3.9 studs, at the very corner, nothing at the side middles), where a ball reaches only by climbing the 4-5.7-tall
+base. The ash patches stay inside the base's top (they reach 0.47d of its 0.5d). Footprint d x d = 1.0 of the square
+box. Then `m.WorldPivot = c.CFrame * CFrame.new(0, -Y / 2, 0); plant(m)`. The old ground cinders are dropped.
+
+### 7.8 RollingBoulder: a basalt boulder (4 parts), in c's frame at rest (c sits at its `BaseCF` when the map builds)
 
 | # | Name | Shape, Size | Offset | Colour |
 |---|---|---|---|---|
 | 1 | Basalt | Ball 8.8 | 0, 0, 0 | basalt |
-| 2 | Chip | Ball 3.2, 2.0, 3.0 | 1.6, 3.4, 0.8 | rockDk |
-| 3 | Chip | Ball 2.8, 2.6, 2.0 | -2.6, -1.0, -3.3 | stone |
-| 4 | AshPatch | Ball 4.2, 1.0, 3.6 | -1.2, 3.95, -0.6 | ash |
+| 2 | Chip | Ball 2.4 | 1.5, 3.2, 0.75 | rockDk |
+| 3 | Chip | Ball 2.2 | -2.3, -0.9, -2.9 | stone |
+| 4 | AshPatch | Ball 3.0 | -1.0, 3.3, -0.5 | ash |
 
 `Plaza.looks` unanchors, makes Massless and welds every part to the collider (shared 4.8). Obstacles.lua rolls the
-collider, so the chips and the ash patch turn with it and show the roll. Nothing tagged `Lively`, no `Glow`.
-Footprint 8.8 x 8.8 = 0.96.
+collider, so the chips and the ash patch turn with it and show the roll. The chips stand 0.4-0.5 proud of the basalt
+(they reach 4.8-4.9 from the centre, the collider 4.5; the old look's chips reached 4.84), the ash patch 0.6 proud as
+a grey dome. Nothing tagged `Lively`, no `Glow`. Footprint 8.8 x 8.8 = 0.96.
 
-### 7.8 Footing, cover, sweep tracks
+### 7.9 Footing, cover, sweep tracks
 - `Footing` (shared `Plaza.footing`): one slab under each standing obstacle (Rocks, Trees, the Giant, the 4
   Landmarks), `pal.patch` (52, 44, 42), scorched ground a shade darker than the floor.
 - Cover: `kit.coverCount = 1`. One small cinder clump (2 parts) beside each standing obstacle where shared 4.8 finds a
