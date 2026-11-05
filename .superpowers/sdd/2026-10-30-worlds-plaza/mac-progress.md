@@ -1,3 +1,4 @@
 task0: local: in progress
 Ruling: no cloud-written code used - git fetch failed (no GitHub credentials) and the cached origin/claude/cloud-shift has no progress.md; Task 0 written locally - if the cloud did write Task 0 since, its work is duplicated, not lost
 Ruling: brought the Roblox Studio window to the front (osascript activate + AXRaise) for screenshots, because it was hidden behind Chrome and captures came back white; owner idle ~1 h at 02:00 - cost if wrong: the owner's window order changed (Terminal re-activated afterwards)
+Ruling: Task 0 writes the PLAZA AREAS frame (strip, palettes, build loop) as its 'shared builders'; the section 4 look helpers (Plaza.levelSign etc.) are left to the world 1 task, as shared.md 1.4/9.1/9.2 say - cost if wrong: world 1 task must write them (it is scheduled to anyway)

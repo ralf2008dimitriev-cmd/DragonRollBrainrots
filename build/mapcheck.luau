@@ -11,6 +11,11 @@ local M = Config.Map
 local NW = #Config.Worlds
 local hw = M.TrackWidth / 2
 local function zoneStart(k) return M.FootZ - (k - 1) * M.ZoneLength end
+-- the map remake's rollout (Config.Map.PlazaAreas): a Plaza area skips its old look checks and gets the Plaza ones
+local PLAZA = M.PlazaAreas or {}
+local function isPlaza(k) return PLAZA[k] == true end
+local anyPlaza = false
+for k = 0, NW do anyPlaza = anyPlaza or isPlaza(k) end
 
 local failure
 local function check(name, ok, detail)
@@ -367,13 +372,16 @@ for _, n in ipairs(VOXEL) do
 	local mesh = m and m:FindFirstChildWhichIsA("MeshPart", true)
 	check("voxel props", mesh and mesh:GetAttribute("Voxel") == true, "ReplicatedStorage.Models.Props." .. n)
 end
-local used = {}
-for _, d in ipairs(map:GetDescendants()) do if d:IsA("Model") then used[d.Name] = true end end
-for _, n in ipairs({ "Rock_Meatball", "Rock_CoffeeCup", "Boulder_Pizza", "Log_Baguette" }) do check("themed variants used", used[n], n) end
+if not anyPlaza then
+	local used = {}
+	for _, d in ipairs(map:GetDescendants()) do if d:IsA("Model") then used[d.Name] = true end end
+	for _, n in ipairs({ "Rock_Meatball", "Rock_CoffeeCup", "Boulder_Pizza", "Log_Baguette" }) do check("themed variants used", used[n], n) end
+end
 local function footprint(cf, size) -- width x depth in the object's own frame (a turned rock is no bigger)
 	return size.X * size.Z
 end
 for _, o in ipairs(CS:GetTagged("Obstacle")) do
+	if isPlaza(Util.WorldAt(o.Position)) then continue end
 	local kind = o:GetAttribute("Kind")
 	if o.Transparency == 1 and (kind == "Rock" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant" or kind == "Landmark") then
 		local best, nearest = nil, math.huge -- the look whose middle is nearest the collider's (not a pebble beside it)
@@ -393,6 +401,7 @@ end
 -- each area dresses up in its own set (Config.Themes[k].Decor): at least 25 pieces, some along the path's edges and
 -- some up on the wall tops, none in the middle of the path, and nothing a player or a rolling egg can bump into
 for k = 1, NW do
+	if isPlaza(k) then continue end
 	local set = Config.Themes[k].Decor
 	check("decor set", type(set) == "table" and #set.Edge > 0 and #set.Top > 0, "Config.Themes[" .. k .. "].Decor")
 	if failure then break end
@@ -426,26 +435,28 @@ for k = 1, NW do check("no area filters", Config.Themes[k].Mood == nil, "Config.
 local lavaK
 for k = 1, NW do if Config.Themes[k].Props == "Lava" then lavaK = k end end
 check("lava area", lavaK ~= nil, "a theme with Props = \"Lava\"")
-local flows = {}
-for _, d in ipairs(map:GetDescendants()) do
-	check("no straight cracks", d.Name ~= "LavaCrack", d:GetFullName())
-	if d.Name == "LavaFlow" then
-		local f = d:GetAttribute("Flow")
-		flows[f] = flows[f] or {}
-		table.insert(flows[f], d)
-		check("lava has a crust", d:FindFirstChild("Crust") or (d.Parent and d.Parent:FindFirstChild("Crust")), d:GetFullName())
+if not isPlaza(lavaK) then
+	local flows = {}
+	for _, d in ipairs(map:GetDescendants()) do
+		check("no straight cracks", d.Name ~= "LavaCrack", d:GetFullName())
+		if d.Name == "LavaFlow" then
+			local f = d:GetAttribute("Flow")
+			flows[f] = flows[f] or {}
+			table.insert(flows[f], d)
+			check("lava has a crust", d:FindFirstChild("Crust") or (d.Parent and d.Parent:FindFirstChild("Crust")), d:GetFullName())
+		end
 	end
-end
-local nFlows, segs = 0, 0
-for _, list in pairs(flows) do
-	nFlows += 1; segs += #list
-	local turns = 0
-	for i = 2, #list do
-		if math.abs(list[i].CFrame.LookVector:Dot(list[i - 1].CFrame.LookVector)) < 0.995 then turns += 1 end
+	local nFlows, segs = 0, 0
+	for _, list in pairs(flows) do
+		nFlows += 1; segs += #list
+		local turns = 0
+		for i = 2, #list do
+			if math.abs(list[i].CFrame.LookVector:Dot(list[i - 1].CFrame.LookVector)) < 0.995 then turns += 1 end
+		end
+		check("lava winds", #list < 3 or turns >= 1, ("flow of %d segments never turns"):format(#list))
 	end
-	check("lava winds", #list < 3 or turns >= 1, ("flow of %d segments never turns"):format(#list))
+	check("lava flows", nFlows >= 6 and segs >= 40, nFlows .. " flows, " .. segs .. " segments")
 end
-check("lava flows", nFlows >= 6 and segs >= 40, nFlows .. " flows, " .. segs .. " segments")
 
 -- giant themed obstacles: every area has at least one, built as its own theme's giant
 local giants = {}
@@ -454,8 +465,10 @@ for _, o in ipairs(CS:GetTagged("Obstacle")) do
 		local k = Util.WorldAt(o.Position)
 		giants[k] = (giants[k] or 0) + 1
 		check("giant size", math.max(o.Size.X, o.Size.Z) >= 14, o:GetFullName())
-		local look = o.Parent and o.Parent:FindFirstChild(Config.Themes[k].Giant or "?")
-		check("giant in its theme", look ~= nil, o:GetFullName() .. " in area " .. k)
+		if not isPlaza(k) then
+			local look = o.Parent and o.Parent:FindFirstChild(Config.Themes[k].Giant or "?")
+			check("giant in its theme", look ~= nil, o:GetFullName() .. " in area " .. k)
+		end
 	end
 end
 for k = 1, NW do check("giant per area", (giants[k] or 0) >= 1, "area " .. k) end
@@ -513,22 +526,25 @@ end
 check("ragged wall grass", edges >= columns * 2, edges .. " edge pieces over " .. columns .. " grass tops")
 
 -- realistic lava: every stream has a glowing core over a red flow on a crust, cooled plates float on it, embers rise
-local plates, embers, cores = 0, 0, 0
-for _, d in ipairs(map:GetDescendants()) do
-	if d.Name == "LavaFlow" then
-		check("lava core", d:FindFirstChild("Core") and d.Core.Material == Enum.Material.Neon, d:GetFullName())
-		if d:FindFirstChild("Core") then cores += 1 end
+if not isPlaza(lavaK) then
+	local plates, embers, cores = 0, 0, 0
+	for _, d in ipairs(map:GetDescendants()) do
+		if d.Name == "LavaFlow" then
+			check("lava core", d:FindFirstChild("Core") and d.Core.Material == Enum.Material.Neon, d:GetFullName())
+			if d:FindFirstChild("Core") then cores += 1 end
+		end
+		if d.Name == "CrustPlate" then plates += 1 end
+		if d:IsA("ParticleEmitter") and d.Name == "Embers" then embers += 1 end
 	end
-	if d.Name == "CrustPlate" then plates += 1 end
-	if d:IsA("ParticleEmitter") and d.Name == "Embers" then embers += 1 end
+	check("lava plates and embers", plates >= 8 and embers >= 3, ("%d plates, %d ember emitters, %d cores"):format(plates, embers, cores))
 end
-check("lava plates and embers", plates >= 8 and embers >= 3, ("%d plates, %d ember emitters, %d cores"):format(plates, embers, cores))
 
 -- the big level signs hang high between the canyon walls from a beam in their area's style, on a board in their
 -- area's colours (no black), and their top line gives the Speed the area needs; the gates under the arches carry no
 -- text, and the egg-odds boards aren't black either
 local function lum(c) return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B end
 for k = 1, NW do
+	if isPlaza(k) then continue end
 	local zf = map.Stadium:FindFirstChild("World" .. k)
 	local banner = zf and zf:FindFirstChild("Banner", true)
 	check("level sign", banner ~= nil, "area " .. k)
@@ -899,9 +915,11 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 end
 for k = 0, NW do check("wall strata", (strata[k] or 0) >= 20, ("area %d: %d bands"):format(k, strata[k] or 0)) end
 for k = 1, NW do
-	local w = Config.Themes[k].Wall
-	local name = w and FEATURE[w.Feature]
-	check("wall feature", name ~= nil and (feat[k .. name] or 0) >= 20, ("area %d: %s x%d"):format(k, tostring(name), name and feat[k .. name] or 0))
+	if not isPlaza(k) then
+		local w = Config.Themes[k].Wall
+		local name = w and FEATURE[w.Feature]
+		check("wall feature", name ~= nil and (feat[k .. name] or 0) >= 20, ("area %d: %s x%d"):format(k, tostring(name), name and feat[k .. name] or 0))
+	end
 end
 
 -- obstacles stand in even rows: each zone's rows are exactly its Spacing apart, and a row holds two obstacles at
@@ -976,7 +994,7 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 		falls[k] = falls[k] or { left = 0, right = 0 }
 		if x < M.TrackX then falls[k].left += 1 else falls[k].right += 1 end
 		check("cascade top to bottom", n > 0 and lo <= g + 3 and hi >= g + 60, d:GetFullName() .. (" in area %d: %.0f..%.0f over ground %.0f"):format(k, lo, hi, g))
-		check("cascade in its style", k > 0 and d:GetAttribute("Style") == Config.Themes[k].Wall.Cascade, d:GetFullName() .. (" in area %d"):format(k))
+		check("cascade in its style", k > 0 and (isPlaza(k) or d:GetAttribute("Style") == Config.Themes[k].Wall.Cascade), d:GetFullName() .. (" in area %d"):format(k))
 		-- it flows into a pool: drops stream down it (unless frozen), and it lands inside a stone-rimmed pool
 		local low, pool, rim, flow = nil, nil, 0, false
 		for _, q in ipairs(d:GetDescendants()) do
@@ -1008,10 +1026,12 @@ for _, d in ipairs(design and design:GetDescendants() or {}) do
 		check("fall animated", streaks >= 4 and ripples >= 2, d:GetFullName() .. (" in area %d: %d streaks, %d ripples"):format(k, streaks, ripples))
 	end
 end
-for k = 0, NW do check("wall ledges", (ledges[k] or 0) >= 6, ("area %d: %d ledges"):format(k, ledges[k] or 0)) end
+for k = 0, NW do if not isPlaza(k) then check("wall ledges", (ledges[k] or 0) >= 6, ("area %d: %d ledges"):format(k, ledges[k] or 0)) end end
 for k = 1, NW do
-	local f = falls[k] or { left = 0, right = 0 }
-	check("a cascade down each wall", f.left == 1 and f.right == 1, ("area %d: %d left, %d right"):format(k, f.left, f.right))
+	if not isPlaza(k) then
+		local f = falls[k] or { left = 0, right = 0 }
+		check("a cascade down each wall", f.left == 1 and f.right == 1, ("area %d: %d left, %d right"):format(k, f.left, f.right))
+	end
 end
 
 -- polish: no edge decoration stands in a fall's pool, and wall-top decorations stand on the grass right under them
@@ -1019,13 +1039,14 @@ end
 local wallRay = RaycastParams.new()
 wallRay.FilterType = Enum.RaycastFilterType.Include
 wallRay.FilterDescendantsInstances = { map.Wall }
-local pools, onWall = {}, 0
+local pools, onWall, onWallIn = {}, 0, {}
 for _, d in ipairs(design and design:GetDescendants() or {}) do if d.Name == "CascadePool" then table.insert(pools, d) end end
 for _, m in ipairs(map.Stadium:GetDescendants()) do
 	if m:IsA("Model") and m:GetAttribute("Decor") then
 		local p = m:GetPivot()
 		if m:GetAttribute("OnWall") then
 			onWall += 1
+			local wk = Util.WorldAt(p.Position); onWallIn[wk] = (onWallIn[wk] or 0) + 1
 			local r = workspace:Raycast(Vector3.new(p.X, p.Y + 60, p.Z), Vector3.new(0, -120, 0), wallRay)
 			local want = r and r.Position.Y + (m:GetAttribute("Lift") or 0)
 			check("wall-top decor on the grass", want and math.abs(p.Y - want) < 0.3, m:GetFullName() .. (" %.1f off"):format(want and p.Y - want or 999))
@@ -1039,7 +1060,13 @@ for _, m in ipairs(map.Stadium:GetDescendants()) do
 		end
 	end
 end
-check("wall-top decor", onWall >= 30, onWall .. " wall-top decorations marked OnWall")
+if not anyPlaza then
+	check("wall-top decor", onWall >= 30, onWall .. " wall-top decorations marked OnWall")
+else
+	for k = 1, NW do
+		if not isPlaza(k) then check("wall-top decor", (onWallIn[k] or 0) >= 6, ("area %d: %d"):format(k, onWallIn[k] or 0)) end
+	end
+end
 
 -- every platform: a visual-only mesh (nothing collides with, touches or rays it) keeps just a box for collision, and
 -- the dressing (signs, decorations, particles holders, wall design) casts no shadows
@@ -1121,7 +1148,11 @@ for _, o in ipairs(CS:GetTagged("Obstacle")) do
 	if o:GetAttribute("Moving") then
 		check("sweeper on a track", n.SweepTrack == 1, o:GetFullName())
 	else
-		check("obstacle in the ground", n.Cover >= 4 and (kind == "Log" or n.Footing >= 1), ("%s: %d footing, %d cover"):format(o:GetFullName(), n.Footing, n.Cover))
+		if isPlaza(Util.WorldAt(at)) then -- (a Plaza area: footing under every standing obstacle; `plaza cover` checks the rest)
+			check("obstacle in the ground", kind == "Log" or n.Footing >= 1, ("%s: %d footing"):format(o:GetFullName(), n.Footing))
+		else
+			check("obstacle in the ground", n.Cover >= 4 and (kind == "Log" or n.Footing >= 1), ("%s: %d footing, %d cover"):format(o:GetFullName(), n.Footing, n.Cover))
+		end
 	end
 end
 
@@ -1136,6 +1167,7 @@ for _, x in ipairs(CS:GetTagged("Lively")) do
 	local motion = x:GetAttribute("Motion")
 	check("lively motion", MOTIONS[motion] and (x:GetAttribute("Period") or 0) > 0, x:GetFullName() .. " " .. tostring(motion))
 	if x:IsA("Model") then check("lively models stream whole", x.ModelStreamingMode == Enum.ModelStreamingMode.Atomic, x:GetFullName()) end
+	if x.Name == "GateBanner" then continue end -- (a gate's banners hang just downhill of the border; the Plaza block checks them)
 	local at = x:GetAttribute("Pivot") or (x:IsA("Model") and x:GetPivot() or x.CFrame)
 	local k = Util.WorldAt(at.Position)
 	life[k] = life[k] or {}
@@ -1160,9 +1192,11 @@ for k = 0, NW do
 		local moving = (l.Sway or 0) + (l.Bob or 0) + (l.Spin or 0) + (puffs[k] or 0)
 		check("lively area", moving >= 8 and l.Hover == 6 and l.Swing == 1,
 			("area %d: %d sway/bob/spin/smoke/sparks, %d eggs hover, %d signs swing"):format(k, moving, l.Hover or 0, l.Swing or 0))
-		local fall = Config.Themes[k].Fall
-		check("falling", fall and (l.Fall or 0) >= 30 or not fall and l.Fall == nil, ("area %d: %d falling"):format(k, l.Fall or 0))
-		check("glows", (glowing[k] or 0) >= 4, ("area %d: %d glows"):format(k, glowing[k] or 0))
+		if not isPlaza(k) then
+			local fall = Config.Themes[k].Fall
+			check("falling", fall and (l.Fall or 0) >= 30 or not fall and l.Fall == nil, ("area %d: %d falling"):format(k, l.Fall or 0))
+			check("glows", (glowing[k] or 0) >= 4, ("area %d: %d glows"):format(k, glowing[k] or 0))
+		end
 	end
 end
 
@@ -1183,8 +1217,18 @@ for _, d in ipairs(map:GetDescendants()) do
 	elseif d.Name == "LavaPool" and d:IsA("BasePart") then sources.LavaPool += 1
 	elseif d.Name == "Brazier" or d:IsA("Model") and d.Name == "Deco_Campfire" then sources.Fire += 1 end
 end
+local needs = {} -- the source kinds an old (legacy) area still has to provide
+for k = 1, NW do
+	local t = Config.Themes[k]
+	if not isPlaza(k) then
+		if t.Wall.Cascade == "Water" then needs.Waterfall = true end
+		if t.Wall.Cascade == "Lava" then needs.LavaFall = true end
+		if t.Props == "Lava" then needs.LavaPool = true end
+		if table.find(t.Decor.Big or {}, "Deco_Campfire") or table.find(t.Wall.Builds, "LairGate") then needs.Fire = true end
+	end
+end
 for name, n in pairs(sources) do
-	check("world sounds", n > 0 and loops[name] == n, ("%s: %d sounds for %d sources"):format(name, loops[name] or 0, n))
+	check("world sounds", (n > 0 or not needs[name]) and (loops[name] or 0) == n, ("%s: %d sounds for %d sources"):format(name, loops[name] or 0, n))
 end
 
 -- themed builds set into the canyon walls: at least four per area, in its own two kinds (Config.Themes[k].Wall.Builds),
@@ -1195,7 +1239,7 @@ for _, m in ipairs(design and design:GetChildren() or {}) do
 		local cf = m:GetBoundingBox()
 		local k = Util.WorldAt(cf.Position)
 		local style = m:GetAttribute("Style")
-		check("wall build in its theme", k > 0 and table.find(Config.Themes[k].Wall.Builds, style) ~= nil, m:GetFullName() .. (" in area %d: %s"):format(k, tostring(style)))
+		if not isPlaza(k) then check("wall build in its theme", k > 0 and table.find(Config.Themes[k].Wall.Builds, style) ~= nil, m:GetFullName() .. (" in area %d: %s"):format(k, tostring(style))) end
 		check("wall build on its rock", m:FindFirstChild("BuildRock") ~= nil, m:GetFullName())
 		builds[k] = builds[k] or { n = 0, kinds = {}, sides = {} }
 		builds[k].n += 1
@@ -1204,10 +1248,334 @@ for _, m in ipairs(design and design:GetChildren() or {}) do
 	end
 end
 for k = 1, NW do
-	local b = builds[k] or { n = 0, kinds = {}, sides = {} }
-	local kinds = 0
-	for _, n in ipairs(Config.Themes[k].Wall.Builds or {}) do if b.kinds[n] then kinds += 1 end end
-	check("wall builds", b.n >= 4 and kinds == 2 and b.sides.left and b.sides.right, ("area %d: %d builds, %d kinds"):format(k, b.n, kinds))
+	if not isPlaza(k) then
+		local b = builds[k] or { n = 0, kinds = {}, sides = {} }
+		local kinds = 0
+		for _, n in ipairs(Config.Themes[k].Wall.Builds or {}) do if b.kinds[n] then kinds += 1 end end
+		check("wall builds", b.n >= 4 and kinds == 2 and b.sides.left and b.sides.right, ("area %d: %d builds, %d kinds"):format(k, b.n, kinds))
+	end
 end
 
-return failure or "PASS"
+-- the map remake (.superpowers/sdd/2026-10-30-worlds-plaza/design/shared.md section 7): the checks of every area built
+-- the Plaza way (Config.Map.PlazaAreas); world tasks add their two wall build styles to PLAZA_BUILDS, their cascade's
+-- style to PLAZA_FALLS and their own checks to WORLD
+local plazaReport = {} -- one line of part counts per Plaza area, printed above PASS
+do
+	local PLAZA_BUILDS = { {}, {}, {}, {}, {} } -- [k] = { "<ground build style>", "<face build style>" }
+	local PLAZA_FALLS = {} -- [k] = "<the kit's cascade style>": "Water", "Frozen" or "Lava"
+	local WORLD = {} -- [k] = function(k, roots) ... end
+	local BAN = {} -- creature words (the owner's rule: no animals, figures, remains, wings)
+	for w in ("skull bone bones skeleton wing wings feather feathers snowman snowmen nostril fang fangs horn horns eye eyes"
+		.. " tooth teeth claw claws tail beak paw paws brainrot dragon statue figure mascot animal bird fish bunny rabbit cat"
+		.. " dog bear fox deer owl bee butterfly frog duck squirrel creature monster ghost face head mouth nose ear ears halo"
+		.. " wolf bat phoenix penguin yeti angel cherub dove swan pegasus unicorn insect firefly fireflies spider snail snake"
+		.. " worm crab shark whale turtle lizard mouse pig cow sheep horse lion tiger monkey"):gmatch("%a+") do
+		BAN[w] = true
+	end
+	for _, b in ipairs(Config.Brainrots) do BAN[b.Name:lower()] = true end -- (a brainrot's model keeps its name when cloned)
+	local function creature(name) -- by whole words: "GateLantern" is gate + lantern, so "Thorn" never matches "horn"
+		if BAN[name:lower()] then return true end
+		for w in name:gsub("(%l)(%u)", "%1 %2"):gsub("[^%a]+", " "):lower():gmatch("%a+") do
+			if BAN[w] then return true end
+		end
+		return false
+	end
+	local function areaOf(x) -- a slider by its BaseCF, a Model by its box, a part by its position
+		local base = x:GetAttribute("BaseCF")
+		return Util.WorldAt(base and base.Position or x:IsA("Model") and x:GetBoundingBox().Position or x.Position)
+	end
+	local slope, up = Util.TrackFrame(0, M.FootZ).Position, Util.TrackFrame(0, M.FootZ).UpVector
+	-- does a part's box reach the roll zone: over the floor at |x| <= 95, 0.6 to 30 studs over the slope (measured
+	-- square to the slope, so a flat slab lying on it never counts)?
+	local function inRollZone(p)
+		local x0, x1, h0, h1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge, math.huge, -math.huge
+		local s = p.Size / 2
+		for i = 0, 7 do
+			local c = p.CFrame * Vector3.new((i % 2 * 2 - 1) * s.X, (i // 2 % 2 * 2 - 1) * s.Y, (i // 4 * 2 - 1) * s.Z)
+			local h = (c - slope):Dot(up)
+			x0, x1, h0, h1 = math.min(x0, c.X), math.max(x1, c.X), math.min(h0, h), math.max(h1, h)
+			z0, z1 = math.min(z0, c.Z), math.max(z1, c.Z)
+		end
+		return x1 > M.TrackX - hw and x0 < M.TrackX + hw and h1 > 0.6 and h0 < 30 and z0 < M.FootZ and z1 > Util.TopZ
+	end
+	-- does a part's box (its whole XZ footprint, not its centre) reach a gate band, the hatch band or an egg ring?
+	local function inBand(p)
+		local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+		local s = p.Size / 2
+		for i = 0, 7 do
+			local c = p.CFrame * Vector3.new((i % 2 * 2 - 1) * s.X, (i // 2 % 2 * 2 - 1) * s.Y, (i // 4 * 2 - 1) * s.Z)
+			x0, x1, z0, z1 = math.min(x0, c.X), math.max(x1, c.X), math.min(z0, c.Z), math.max(z1, c.Z)
+		end
+		if z1 > M.FootZ - 45 then return true end
+		for j = 2, NW do if z1 > zoneStart(j) - 15 and z0 < zoneStart(j) + 15 then return true end end
+		for _, e in ipairs(CS:GetTagged("EggPedestal")) do
+			local dx = math.max(x0 - e.Position.X, 0, e.Position.X - x1)
+			local dz = math.max(z0 - e.Position.Z, 0, e.Position.Z - z1)
+			if dx * dx + dz * dz < 16 then return true end
+		end
+		return false
+	end
+	local function partsOf(list) -- every BasePart in or under the given roots
+		local out = {}
+		for _, r in ipairs(list) do
+			if r:IsA("BasePart") then table.insert(out, r) end
+			for _, d in ipairs(r:GetDescendants()) do if d:IsA("BasePart") then table.insert(out, d) end end
+		end
+		return out
+	end
+	local function named(root, name, class) -- the descendants of root with that name (and class, if given)
+		local out = {}
+		for _, d in ipairs(root and root:GetDescendants() or {}) do
+			if d.Name == name and (not class or d:IsA(class)) then table.insert(out, d) end
+		end
+		return out
+	end
+	local function swings(m) return CS:HasTag(m, "Lively") and m:GetAttribute("Motion") == "Swing" and typeof(m:GetAttribute("Pivot")) == "CFrame" end
+	local CAP = { Rock = 15, Tree = 15, Giant = 19, Landmark = 19, Log = 10, RollingBoulder = 11, IceBlock = 11 }
+	local PIECES = { Footing = true, Cover = true, SweepTrack = true }
+	for k = 0, NW do
+		if not isPlaza(k) then continue end
+		local W = k > 0 and map.Stadium:FindFirstChild("World" .. k) or nil
+		local roots = { dressing = W and W:GetChildren() or {}, obstacles = {}, walls = {}, kept = {} }
+		local colliders, capObstacles = {}, 0
+		if k > 0 then
+			for _, o in ipairs(CS:GetTagged("Obstacle")) do
+				if areaOf(o) == k then
+					table.insert(colliders, o)
+					capObstacles += CAP[o:GetAttribute("Kind")] or 0
+					for _, c in ipairs(o:GetChildren()) do if c:IsA("Model") and c.Name == "Look" then table.insert(roots.obstacles, c) end end
+				end
+			end
+			for _, d in ipairs(obstacleFolder:GetChildren()) do
+				if d:IsA("BasePart") and PIECES[d.Name] and areaOf(d) == k then table.insert(roots.obstacles, d) end
+			end
+		end
+		for _, d in ipairs(design and design:GetChildren() or {}) do
+			if areaOf(d) == k then table.insert(d.Name == "Strata" and roots.kept or roots.walls, d) end
+		end
+		for _, d in ipairs(map.Wall:GetDescendants()) do
+			if d.Name == "WallGrassEdge" and d:IsA("BasePart") and areaOf(d) == k then table.insert(roots.kept, d) end
+		end
+		local dressingP, obstacleP, wallP, keptP = partsOf(roots.dressing), partsOf(roots.obstacles), partsOf(roots.walls), partsOf(roots.kept)
+		local all = {}
+		for _, list in ipairs({ dressingP, obstacleP, wallP, keptP }) do for _, p in ipairs(list) do table.insert(all, p) end end
+		local nDressing, nObstacles, nWalls, nKept = #dressingP, #obstacleP, #wallP, #keptP
+
+		-- every area: decoration only, muted colours, small lights, no creatures, within budget and phone limits
+		for _, p in ipairs(all) do
+			check("plaza decor flags", not (p.CanCollide or p.CanTouch or p.CanQuery), p:GetFullName())
+			if p.Material ~= Enum.Material.Neon then
+				check("plaza palette", select(2, p.Color:ToHSV()) <= 0.75, p:GetFullName() .. (" saturation %.2f"):format(select(2, p.Color:ToHSV())))
+			elseif not p:FindFirstAncestor("Cascade") then
+				check("plaza small lights", math.max(p.Size.X, p.Size.Y, p.Size.Z) <= 2.5, p:GetFullName())
+			end
+		end
+		local neon, glass, lights, emitters, lively = 0, 0, 0, 0, 0
+		for _, list in ipairs({ roots.dressing, roots.obstacles, roots.walls, roots.kept }) do
+			for _, r in ipairs(list) do
+				local xs = r:GetDescendants()
+				table.insert(xs, r)
+				for _, x in ipairs(xs) do
+					if (x:IsA("BasePart") or x:IsA("Model")) and x.Name ~= "" then check("no creatures", not creature(x.Name), x:GetFullName()) end
+					if x:IsA("BasePart") and x.Material == Enum.Material.Neon then neon += 1 end
+					if x:IsA("BasePart") and x.Material == Enum.Material.Glass then glass += 1 end
+					if x:IsA("PointLight") then
+						lights += 1
+						check("plaza phone limits", x.Range <= 16 and x.Brightness <= 1, x:GetFullName() .. " too strong")
+					end
+					if x:IsA("ParticleEmitter") then emitters += 1 end
+					if CS:HasTag(x, "Lively") then lively += 1 end
+					check("plaza phone limits", not (x:IsA("MeshPart") or x:IsA("Texture") or x:IsA("Decal")), x:GetFullName())
+					check("plaza phone limits", not x:IsA("Sound") or x:FindFirstAncestor("Cascade") ~= nil, x:GetFullName())
+				end
+			end
+		end
+		check("plaza phone limits", neon <= 24 and glass <= 40 and lights <= 2 and emitters <= 4 and lively <= 60,
+			("area %d: %d neon, %d glass, %d lights, %d emitters, %d lively"):format(k, neon, glass, lights, emitters, lively))
+		local capWalls = k == 5 and 310 or k == 0 and 130 or 240
+		check("plaza budget", nDressing <= 260 and nObstacles <= capObstacles and nWalls <= capWalls,
+			("area %d: dressing %d/260, obstacles %d/%d, walls %d/%d"):format(k, nDressing, nObstacles, capObstacles, nWalls, capWalls))
+
+		if k > 0 then
+			-- nothing stands where players walk or eggs roll but an obstacle's own look, footing and cover, the fallers and the fall
+			for _, list in ipairs({ dressingP, wallP }) do
+				for _, p in ipairs(list) do
+					local skip = p:FindFirstAncestor("Cascade") or p.Transparency >= 1 or (CS:HasTag(p, "Lively") and p:GetAttribute("Motion") == "Fall")
+					if not skip then check("plaza roll zone clear", not inRollZone(p), p:GetFullName()) end
+				end
+			end
+			for _, p in ipairs(obstacleP) do
+				if p.Name == "Footing" or p.Name == "SweepTrack" then check("plaza roll zone clear", not inRollZone(p), p:GetFullName()) end
+			end
+			-- cover: 0-2 pieces at a standing obstacle, clear of the gate, hatch and egg bands
+			local covers = {}
+			for _, p in ipairs(obstacleP) do
+				if p.Name == "Cover" then
+					check("plaza cover", not inBand(p), p:GetFullName() .. " in a gate, hatch or egg band")
+					local best, bd = nil, math.huge
+					for _, o in ipairs(CS:GetTagged("Obstacle")) do
+						local at = o:GetAttribute("BaseCF") and o:GetAttribute("BaseCF").Position or o.Position
+						local d = Vector3.new(p.Position.X - at.X, 0, p.Position.Z - at.Z).Magnitude
+						if d < bd then best, bd = o, d end
+					end
+					local standing = best and best:GetAttribute("Kind") ~= "Log" and not CS:HasTag(best, "Slider") and not best:GetAttribute("Moving")
+					check("plaza cover", standing and bd <= math.max(best.Size.X, best.Size.Z) / 2 + 3, p:GetFullName() .. (" %.1f from %s"):format(bd, best and best:GetFullName() or "?"))
+					if best then covers[best] = (covers[best] or 0) + 1 end
+				end
+			end
+			for o, n in pairs(covers) do check("plaza cover", n <= 4, ("%s: %d cover parts"):format(o:GetFullName(), n)) end
+			-- obstacle looks: one Look Model each, welded to a slider, covering the collider, planted when upright
+			for _, o in ipairs(colliders) do
+				local kind = o:GetAttribute("Kind")
+				local looks = {}
+				for _, c in ipairs(o:GetChildren()) do if c:IsA("Model") and c.Name == "Look" then table.insert(looks, c) end end
+				local lp = looks[1] and partsOf({ looks[1] }) or {}
+				local most = (kind == "Giant" or kind == "Landmark") and 14 or 10
+				check("plaza look", #looks == 1 and #lp >= 1 and #lp <= most, ("%s: %d looks, %d parts"):format(o:GetFullName(), #looks, #lp))
+				if #looks ~= 1 or #lp == 0 then continue end
+				if CS:HasTag(o, "Slider") then
+					check("plaza slider look welded", not CS:HasTag(looks[1], "Lively"), looks[1]:GetFullName())
+					for _, p in ipairs(lp) do
+						local welded = false
+						for _, w in ipairs(p:GetChildren()) do if w:IsA("WeldConstraint") and w.Part0 == o then welded = true end end
+						for _, w in ipairs(o:GetChildren()) do if w:IsA("WeldConstraint") and w.Part0 == o and w.Part1 == p then welded = true end end
+						check("plaza slider look welded", not p.Anchored and p.Massless and welded and not CS:HasTag(p, "Lively"), p:GetFullName())
+					end
+				end
+				if kind == "Rock" or kind == "RollingBoulder" or kind == "Log" or kind == "Giant" or kind == "Landmark" then
+					local frame = o:GetAttribute("BaseCF") or o.CFrame
+					local x0, x1, z0, z1 = math.huge, -math.huge, math.huge, -math.huge
+					for _, p in ipairs(lp) do
+						for i = 0, 7 do
+							local c = frame:PointToObjectSpace(p.CFrame * (p.Size / 2 * Vector3.new(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1)))
+							x0, x1, z0, z1 = math.min(x0, c.X), math.max(x1, c.X), math.min(z0, c.Z), math.max(z1, c.Z)
+						end
+					end
+					local want, got = o.Size.X * o.Size.Z, (x1 - x0) * (z1 - z0)
+					check("plaza look covers its collider", got >= want * 0.75 and got <= want * 1.25, ("%s: look %.1f, collider %.1f"):format(o:GetFullName(), got, want))
+				end
+				if kind == "Tree" or kind == "Giant" or kind == "Landmark" then -- (old "obstacle planted" test, on the Look)
+					local corners, low, gap = {}, math.huge, -math.huge
+					for _, p in ipairs(lp) do
+						for i = 0, 7 do
+							local c = p.CFrame * (p.Size / 2 * Vector3.new(i % 2 * 2 - 1, i // 2 % 2 * 2 - 1, i // 4 * 2 - 1))
+							table.insert(corners, c)
+							low = math.min(low, c.Y)
+						end
+					end
+					for _, c in ipairs(corners) do if c.Y < low + 1 then gap = math.max(gap, c.Y - Util.TrackY(c.Z)) end end
+					check("plaza look planted", gap <= 0 and gap >= -0.5, ("%s: bottom edge %.2f off the slope"):format(o:GetFullName(), gap))
+				end
+			end
+			-- the LEVEL sign: a beam across the wall tops, the board hanging from it, swinging
+			local world = Config.Worlds[k]
+			local sign = W and W:FindFirstChild("LevelSign")
+			local beam = sign and sign:FindFirstChild("SignBeam", true)
+			local board = sign and sign:FindFirstChild("LevelBoard", true)
+			local hang = sign and sign:FindFirstChild("SignHang", true)
+			check("plaza level sign", sign and sign:IsA("Model") and beam and board and hang and hang:IsA("Model"), ("area %d: LevelSign, SignBeam, LevelBoard, SignHang"):format(k))
+			if sign and beam and board and hang then
+				local says, speed = false, k < 2
+				for _, t in ipairs(board:GetDescendants()) do
+					if t:IsA("TextLabel") then
+						if t.Text == "LEVEL " .. k then says = true end
+						if t.Text:find(Util.Format(world.MinSpeed), 1, true) then speed = true end
+					end
+				end
+				check("plaza level sign", beam.Size.X >= canyonW - 10 and beam.Position.Y > board.Position.Y
+					and board.Position.Y >= Util.TrackY(board.Position.Z) + 40 and says and speed and swings(hang),
+					("area %d: beam %.0f, board %.0f over the slope, says %s, speed %s, swings %s"):format(k, beam.Size.X,
+						board.Position.Y - Util.TrackY(board.Position.Z), tostring(says), tostring(speed), tostring(swings(hang))))
+			end
+			-- the egg-odds board: timber on the left wall, the egg's name and one share per rarity
+			local odds = W and W:FindFirstChild("OddsSign", true)
+			check("plaza odds board", odds and odds:IsA("BasePart") and odds.Position.X < -95, ("area %d: OddsSign at x < -95"):format(k))
+			if odds then
+				local egg, shares, want = false, 0, 0
+				for _ in pairs(world.Odds) do want += 1 end
+				for _, t in ipairs(odds:GetDescendants()) do
+					if t:IsA("TextLabel") then
+						if t.Text:find(world.Egg:upper(), 1, true) then egg = true end
+						if t.Text:find("%d+%%") then shares += 1 end
+					end
+				end
+				check("plaza odds board", egg and shares == want, ("area %d: egg name %s, %d of %d shares"):format(k, tostring(egg), shares, want))
+			end
+			-- the speed gate's pillars, lanterns and banners (k >= 2), or the finish (k = 1)
+			if k >= 2 then
+				local pillars, lanterns, banners = named(W, "GatePillar", "BasePart"), named(W, "GateLantern", "BasePart"), named(W, "GateBanner", "Model")
+				local ok = #pillars == 2 and #lanterns == 2 and #banners == 2
+				for _, list in ipairs({ pillars, lanterns }) do
+					for _, p in ipairs(list) do ok = ok and math.abs(p.Position.X) >= 96 and math.abs(p.Position.Z - zoneStart(k)) <= 0.01 end
+				end
+				for _, p in ipairs(lanterns) do ok = ok and CS:HasTag(p, "Glow") end
+				for _, b in ipairs(banners) do ok = ok and swings(b) end
+				check("plaza gate pillars", ok, ("area %d: %d pillars, %d lanterns, %d banners"):format(k, #pillars, #lanterns, #banners))
+			else
+				local line = map.Track:FindFirstChild("FinishLine")
+				local kerbs, lamps = named(W, "FinishKerb", "BasePart"), named(W, "FinishLamp", "BasePart")
+				local ok = line and (line.Size - Vector3.new(190, 0.2, 3)).Magnitude < 0.01 and math.abs(line.Position.Z + 85) < 0.01
+					and line.Material ~= Enum.Material.Neon and #kerbs == 2 and #lamps == 2
+				for _, p in ipairs(lamps) do ok = ok and CS:HasTag(p, "Glow") end
+				check("plaza finish", ok, ("%d kerbs, %d lamps, line %s"):format(#kerbs, #lamps, line and tostring(line.Size) or "missing"))
+			end
+			-- one cascade, in the kit's style, its pool clear of every collider, slider row and egg, its rim flat
+			local falls = {}
+			for _, x in ipairs(roots.walls) do if x:IsA("Model") and x.Name == "Cascade" then table.insert(falls, x) end end
+			local fall = falls[1]
+			check("plaza cascade", #falls == 1 and fall:GetAttribute("Style") == PLAZA_FALLS[k] and fall:GetAttribute("Style") ~= "Light",
+				("area %d: %d cascades, style %s, want %s"):format(k, #falls, tostring(fall and fall:GetAttribute("Style")), tostring(PLAZA_FALLS[k])))
+			local pool = fall and fall:FindFirstChild("CascadePool", true)
+			if pool then
+				local r = pool.Size.Y / 2
+				for _, p in ipairs(workspace:GetPartBoundsInRadius(pool.Position, r + 4)) do
+					check("plaza cascade", not CS:HasTag(p, "Obstacle"), p:GetFullName() .. " by the pool")
+				end
+				for _, s in ipairs(CS:GetTagged("Slider")) do
+					check("plaza cascade", math.abs((s:GetAttribute("RowZ") or math.huge) - pool.Position.Z) >= r + 10.5, s:GetFullName() .. "'s row by the pool")
+				end
+				for _, e in ipairs(CS:GetTagged("EggPedestal")) do
+					check("plaza cascade", flat(e.Position - pool.Position) >= r + 9, e:GetFullName() .. " by the pool")
+				end
+				for _, p in ipairs(named(fall, "PoolRim", "BasePart")) do check("plaza cascade", not inRollZone(p), p:GetFullName() .. " stands up") end
+			end
+			-- two wall builds, one on each wall, each on its rock, in the area's two styles
+			local builds, sides = {}, {}
+			for _, x in ipairs(roots.walls) do if x:IsA("Model") and x.Name == "WallBuild" then table.insert(builds, x) end end
+			for _, b in ipairs(builds) do
+				local n = #partsOf({ b })
+				sides[b:GetBoundingBox().X < 0 and "left" or "right"] = true
+				check("plaza wall builds", b:FindFirstChild("BuildRock") and n >= 20 and n <= 40 and table.find(PLAZA_BUILDS[k], b:GetAttribute("Style")) ~= nil,
+					("%s: %d parts, style %s"):format(b:GetFullName(), n, tostring(b:GetAttribute("Style"))))
+			end
+			check("plaza wall builds", #builds == 2 and sides.left and sides.right, ("area %d: %d builds"):format(k, #builds))
+			-- nooks along the path's edges and wall tops on the grass
+			local nooks, tops = 0, 0
+			for _, x in ipairs(roots.dressing) do
+				if x:IsA("Model") and x.Name == "Nook" then
+					nooks += 1
+					check("plaza nooks and wall tops", #partsOf({ x }) <= 12, x:GetFullName() .. (" %d parts"):format(#partsOf({ x })))
+				elseif x:IsA("Model") and x.Name == "WallTop" then
+					tops += 1
+					check("plaza nooks and wall tops", #partsOf({ x }) <= 12, x:GetFullName() .. (" %d parts"):format(#partsOf({ x })))
+					local p = x:GetPivot()
+					local hit = workspace:Raycast(Vector3.new(p.X, p.Y + 60, p.Z), Vector3.new(0, -120, 0), wallRay)
+					check("plaza nooks and wall tops", hit and math.abs(p.Y - hit.Position.Y) <= 0.3, x:GetFullName() .. (" %.1f off the grass"):format(hit and p.Y - hit.Position.Y or 999))
+				end
+			end
+			check("plaza nooks and wall tops", nooks >= 4 and nooks <= 8 and tops >= 3 and tops <= 6, ("area %d: %d nooks, %d wall tops"):format(k, nooks, tops))
+			-- life: fallers where the theme has them, and a few glows
+			local l = life[k] or {}
+			if Config.Themes[k].Fall then
+				check("plaza falling", (l.Fall or 0) >= 20, ("area %d: %d falling"):format(k, l.Fall or 0))
+			else
+				check("plaza falling", l.Fall == nil, ("area %d: %d falling"):format(k, l.Fall or 0))
+			end
+			check("plaza glows", (glowing[k] or 0) >= 2 and (glowing[k] or 0) <= 12, ("area %d: %d glows"):format(k, glowing[k] or 0))
+		end
+		table.insert(plazaReport, ("plaza %d: dressing %d, obstacles %d (cap %d), walls %d, kept %d, new %d")
+			:format(k, nDressing, nObstacles, capObstacles, nWalls, nKept, nDressing + nObstacles + nWalls))
+		if WORLD[k] then WORLD[k](k, roots) end
+	end
+end
+return failure or ((#plazaReport > 0 and table.concat(plazaReport, "\n") .. "\n" or "") .. "PASS")
