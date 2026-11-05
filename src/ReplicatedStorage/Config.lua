@@ -116,6 +116,9 @@ do
 	local topZ = Config.Map.FootZ - #Config.Worlds * Config.Map.ZoneLength
 	Config.Map.WallLoop = { Vector2.new(-149, 54), Vector2.new(149, 54), Vector2.new(149, -70), Vector2.new(110, -70),
 		Vector2.new(110, topZ - 25), Vector2.new(-110, topZ - 25), Vector2.new(-110, -70), Vector2.new(-149, -70) }
+	-- the map remake, one area at a time (build/map.luau and build/mapcheck.luau read it; removed when all are true):
+	-- true = that area is built the Plaza way. 0 = the base's walls, 1-5 = the worlds.
+	Config.Map.PlazaAreas = { [0] = false, [1] = false, [2] = false, [3] = false, [4] = false, [5] = false }
 end
 
 ---------------------------------------------------------------- RUNNING
