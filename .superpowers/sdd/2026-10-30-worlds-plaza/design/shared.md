@@ -1397,3 +1397,9 @@ The shared helpers they touch are written in the world 1 task (section 4 builder
   `wK look fills` line to their `WORLD[k]` block; worlds 1 and 5 were checked by hand in their critiques.
 - A6 A cascade's fallback list ends with a rule: record the six egg positions of `Map/Eggs/World<k>` before the area
   is built; if every listed spot fails, pick a new spot by 4.9's numbers from those positions and say so in the ledger.
+- A7 Sliders (colliders tagged `Slider`: RollingBoulder, IceBlock) are never planted and get no Footing and no Cover;
+  their look is welded as 4.8 says and the SweepTrack is their ground piece. The first world task with sliders
+  (world 3) adds `elseif CS:HasTag(c, "Slider") then w = nil` to `Plaza.looks`' footing rule (A4), before the
+  Rock/Giant test. World 1 has no sliders, so its version of the rule is complete for world 1.
+- A8 A kit table whose functions read the kit itself must be declared first (`local kit = {}`, then fields), because a
+  Luau local is not in scope inside its own initializer.
