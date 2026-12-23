@@ -1,0 +1,3 @@
+plotfloors.luau: PASS floor 2 shown, floor 3 hidden, slots 11-13 upstairs, tall brainrots fit, rail gap follows floor 3, max sign
+plotgarden.luau: FAIL 2 of 13 brainrots don't face the path: slot 1 faces 0.5734604001045227, 0, 0.819233238697052; slot 11 faces 0.5734604001045227, 0, 0.819233238697052
+errors.luau: PASS no errors

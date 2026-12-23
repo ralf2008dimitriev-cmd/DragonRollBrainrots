@@ -1,0 +1,4 @@
+plotgarden.luau: PASS all 13 brainrots face the middle path (floors 1 and 2); sign reads ookull's Base, $130/s
+smoke.luau: PASS plot Plot1
+plotfloors.luau: PASS floor 2 shown, floor 3 hidden, slots 11-13 upstairs, tall brainrots fit, rail gap follows floor 3, max sign
+errors.luau: PASS no errors

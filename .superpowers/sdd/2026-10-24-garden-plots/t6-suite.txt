@@ -1,0 +1,34 @@
+selftest.luau: world1 Rare 5.07% -> 7.12% with +25% luck
+PASS
+mapcheck.luau: PASS
+modelstest.luau: PASS a lone imported MeshPart stays in its template; face parts on Face_ motors
+egglook.luau: PASS rolling eggs lie across the path, as wide as the ball and centred, nothing past the ball, cracks on the shell
+audiocheck.luau: PASS all 25 sounds load (music, ambience, effects, map loops)
+edit exit=0
+coins.luau: PASS 2 coin pops in 5 s near home
+eggs.luau: PASS grabbing a Large egg starts a 13-stud roll where it lies
+faceanim.luau: PASS blinks (4 frames shut, open 97%), glances, brow and grin move; seeds blink apart
+facerig.luau: PASS face rig: blink squashes, 6 Size writes then none, reset restores, no eye whites no jump
+facesafe.luau: PASS faces keep their colours in all 7 mutations (8 face parts)
+floors.luau: PASS floors migrate, cost, cap at 3 and follow plot ownership
+fly.luau: PASS ground 3, climbed to 146, hovered at 164, landed at 3
+gate.luau: PASS a zone-2 egg rolled through the zone 1/2 gate at z -350
+hatch.luau: PASS hatched Toastino Saltellino: saved, on the plot, earning 11.0/s, rider home
+hatchcleanup.luau: PASS a hatch's delayed respawn ends only the roll that hatched
+idleanim.luau: PASS 21 idle styles, all brainrots assigned, in bounds, smooth and distinct
+jump.luau: PASS a Large egg jumps on the path, not 3 studs above it
+machine.luau: PASS spun Sardinello Scarpetto into Gold for $50, shown on the plot; sold it for $90
+music.luau: FAIL base {"music":{"volume":0,"loaded":true,"length":85.49877551020409,"id":"rbxassetid://9044669017","playing":true},"ambience":false,"area":0}; snow {"music":{"volume":0,"loaded":true,"length":137.55142857142858,"id":"rbxassetid://1841593852","playing":true},"ambience":{"volume":0,"loaded":true,"length":92.01383333333334,"id":"rbxassetid://9114057128","playing":true},"area":3}
+plotfloors.luau: PASS floor 2 shown, floor 3 hidden, slots 11-13 upstairs, tall brainrots fit, rail gap follows floor 3, max sign
+plotgarden.luau: PASS all 13 brainrots face the middle path (floors 1 and 2); sign reads ookull's Base, $2.72K/s
+raritylook.luau: PASS effects from Epic up: glow, big sparkles, orbs, wisps from Mythic, Secret stars and rainbow; bigger and denser each tier
+serversize.luau: FAIL Max Players is 60 but there are 6 plots: set Max Players to 6
+smoke.luau: PASS plot Plot1
+train.luau: PASS +5.8 Speed in 6 s (streak reached x1.2), nothing before buying
+voxelmodels.luau: PASS all 21 voxel brainrots: sticker faces on Face_ motors, joints, heights within 25%
+errors.luau: PASS no errors
+play exit=1
+plotwalk.luau: PASS walked from the ground to floor 3
+rollcam.luau: FAIL during the countdown the client has a roll but no ball (camera Custom)
+errors.luau: PASS no errors
+play2 exit=1

@@ -17,9 +17,11 @@ local function sortedPlots()
 	return list
 end
 
-local function setSign(plot, text)
-	local label = plot.Sign:FindFirstChild("Label", true)
-	if label then label.Text = text end
+-- the sign on the arch: a title, and under it the base's income per second (no line when nobody owns the base)
+local function setSign(plot, title, income)
+	local label, line = plot.Sign:FindFirstChild("Label", true), plot.Sign:FindFirstChild("Income", true)
+	if label then label.Text = title end
+	if line then line.Text = income and (Util.Money(income) .. "/s") or "" end
 end
 
 -- show floors up to `floors`, hide the rest (and their spots), and point the upgrade sign at the next floor
@@ -38,13 +40,13 @@ local function applyFloors(plot, floors)
 		end
 	end
 	for _, pad in ipairs(plot.Slots:GetChildren()) do
-		pad.Transparency = (pad:GetAttribute("Floor") or 1) <= floors and 0.35 or 1
+		pad.Transparency = (pad:GetAttribute("Floor") or 1) <= floors and (pad:GetAttribute("ShownTransparency") or 0.35) or 1
 	end
 	local price = Util.FloorPrice(floors + 1)
-	local text = price and ("FLOOR %d · %s"):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
-	plot.UpgradeSign:FindFirstChild("Label", true).Text = text
+	-- the stall's board: the next floor over its price in gold; the prompt gets the same on one plain line
+	plot.UpgradeSign:FindFirstChild("Label", true).Text = price and ('FLOOR %d\n<font color="#FFD23F">%s</font>'):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
 	local prompt = plot.UpgradeSign:FindFirstChildOfClass("ProximityPrompt")
-	prompt.ObjectText = text
+	prompt.ObjectText = price and ("FLOOR %d · %s"):format(floors + 1, Util.Money(price)) or "MAX FLOORS"
 	prompt.Enabled = price ~= nil
 end
 
@@ -57,7 +59,7 @@ function Plots.Assign(player)
 			owned[player] = plot
 			player:SetAttribute("Plot", plot.Name)
 			player.RespawnLocation = plot.Spawn
-			setSign(plot, player.DisplayName .. "'s Base")
+			setSign(plot, player.DisplayName .. "'s Base", 0)
 			return plot
 		end
 	end
@@ -99,9 +101,10 @@ function Plots.Refresh(player)
 
 	applyFloors(plot, data.Floors)
 
-	local keep = {}
+	local keep, total = {}, 0
 	for i, entry in ipairs(data.Brainrots) do
 		keep[entry.Id] = true
+		total += Util.Income(entry)
 		local m = plot.Brainrots:FindFirstChild(entry.Id)
 		if m and m:GetAttribute("Mutation") ~= (entry.Mutation or "") then m:Destroy(); m = nil end
 		if not m then
@@ -118,16 +121,20 @@ function Plots.Refresh(player)
 		if m:GetAttribute("Slot") ~= i then
 			local pad = plot.Slots:FindFirstChild(tostring(i))
 			if pad then
-				m:PivotTo(CFrame.new(pad.Position.X, pad.Position.Y + 0.2, pad.Position.Z) * CFrame.Angles(0, math.pi, 0))
+				-- stand on the pad facing the middle path: a brainrot's front is its +Z, so the left row turns +90°
+				local yaw = pad.Position.X < plot.PrimaryPart.Position.X and math.pi / 2 or -math.pi / 2
+				m:PivotTo(CFrame.new(pad.Position.X, pad.Position.Y + pad.Size.X / 2 + 0.05, pad.Position.Z) * CFrame.Angles(0, yaw, 0))
 				m.SlotRing.Size = Vector3.new(0.12, pad.Size.Y + 0.8, pad.Size.Z + 0.8)
 				m.SlotRing.CFrame = pad.CFrame * CFrame.new(-0.05, 0, 0) -- inside the pad, so only a glowing rim shows
 			end
 			m:SetAttribute("Slot", i)
 		end
+		m:SetAttribute("Income", Util.Income(entry)) -- Coins.client.lua pops it
 	end
 	for _, m in ipairs(plot.Brainrots:GetChildren()) do
 		if not keep[m.Name] then m:Destroy() end
 	end
+	setSign(plot, player.DisplayName .. "'s Base", total)
 end
 
 return Plots

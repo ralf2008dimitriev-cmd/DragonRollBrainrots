@@ -1,0 +1,10 @@
+cd /Users/appletest/RobloxProjects/DragonRollBrainrots && python3 tools/check.py build/fingerprint.luau   # exit 1 is normal (no PASS line); compare lines below
+Path=154:b1f0794a
+Gates=4:e5ceb28c
+Obstacles=72:47c7b548
+Eggs=30:7a4a7f97
+Walls=655:82c5347d
+Hub=12:8b4dfa9d
+Plots=2190:8f676fe7
+Solids=1149:cee5fac1
+Tags=13:b8670a04

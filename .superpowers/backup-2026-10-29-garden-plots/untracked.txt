@@ -1,0 +1,6 @@
+build/checks/coins.luau
+build/checks/plotgarden.luau
+build/checks/rollcam.luau
+docs/superpowers/plans/2026-10-24-garden-plots.md
+docs/superpowers/specs/2026-10-24-garden-plots-design.md
+src/StarterPlayer/StarterPlayerScripts/Coins.client.lua

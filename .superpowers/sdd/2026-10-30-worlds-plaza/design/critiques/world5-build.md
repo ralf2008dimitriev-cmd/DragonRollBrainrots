@@ -1,0 +1,7 @@
+# BUILD critic on world5.md: verdict ok (0 important, 5 minor)
+Checked: at as CFrame or Vector3 handled; Plaza.looks does slider weld/naming/parenting (S4.8); state.rl works (map.luau:1902-1906); all names exist; 15 locals; part counts match (dressing 176-180/260, obstacles 163 at T=5 / 247+5T, walls 159-177 max 195 / 310, total ~510 / 870); Neon 5, Glass 3, emitters 3; mapcheck names ok; sky cascade gold faecbe right; old `wall design hugs the cliffs` (mapcheck:893) passes.
+1. minor pilaster has no guard against rock jutting in (7.2 claims |x|>=89 where rock stands at |x|>=90.5, not coded; chunks tilt/turn 8 deg, map.luau:1348-1351). FIX: after `if not pos then return end`, add `if pos.Z > Util.TopZ and math.abs(pos.X) < 89.5 then return end` (draws already made, stream unchanged).
+2. minor shared.md doesn't say who parents nook/wall-top Models or what type `kit.cover`'s at is. world5 is fine either way; note for the plan/Task 0: Plaza.nooks/Plaza.wallTops set m.Parent = sf; kit.cover's at is a CFrame on the slope with the obstacle's yaw, parents to obstacles, returns nothing.
+3. minor `sky wall tops` wants exactly 3 isles + 3 follies; shared allows 3-6 WallTops; a missed ray fails the world check. FIX: isles >= 2, follies >= 2, isles+follies == WallTop count, or state every spot required.
+4. minor Tree canopy has 7 parts (4 Crown + 3 Blossom) vs S4.8 "3-5 parts". FIX: say blossoms are details outside the count, or drop one.
+5. minor line 1 still IN PROGRESS: update after revision.

@@ -82,7 +82,6 @@ local hitFront = workspace:Raycast(Vector3.new(0, 5010, -1.5), Vector3.new(0, -2
 local wedgeHighAtPlusZ = hitBack.Position.Y > hitFront.Position.Y
 probe:Destroy()
 local wedgeRot = wedgeHighAtPlusZ and A(0, math.pi, 0) or CFrame.identity -- high side toward -Z (uphill / plot front)
-local wedgeUpPlusZ = wedgeHighAtPlusZ and CFrame.identity or A(0, math.pi, 0) -- high side toward +Z (plot back)
 
 ---------------------------------------------------------------- PATH
 -- One straight path from the hub up to the summit: players walk up it and their eggs roll down it.
@@ -154,23 +153,84 @@ end
 -- its Motion, Amp, Period and Phase (and a Pivot or Reach where it needs one) and a model of them streams in whole; a
 -- "Glow" part carries its Period, Phase and how far it dims (Depth). Its own random stream, so nothing else moves.
 local lrng = Random.new(29)
-local function lively(x, motion, amp, period, attrs)
+local function lively(x, motion, amp, period, attrs, r)
+	r = r or lrng
 	CS:AddTag(x, "Lively")
 	x:SetAttribute("Motion", motion); x:SetAttribute("Amp", amp)
-	x:SetAttribute("Period", period * lrng:NextNumber(0.85, 1.15)); x:SetAttribute("Phase", lrng:NextNumber(0, period))
+	x:SetAttribute("Period", period * r:NextNumber(0.85, 1.15)); x:SetAttribute("Phase", r:NextNumber(0, period))
 	for key, v in pairs(attrs or {}) do x:SetAttribute(key, v) end
 	if x:IsA("Model") then x.ModelStreamingMode = Enum.ModelStreamingMode.Atomic end
 	return x
 end
-local function glow(p, period, depth)
+local function glow(p, period, depth, r)
+	r = r or lrng
 	CS:AddTag(p, "Glow")
-	p:SetAttribute("Period", period * lrng:NextNumber(0.8, 1.2)); p:SetAttribute("Phase", lrng:NextNumber(0, period)); p:SetAttribute("Depth", depth)
+	p:SetAttribute("Period", period * r:NextNumber(0.8, 1.2)); p:SetAttribute("Phase", r:NextNumber(0, period)); p:SetAttribute("Depth", depth)
+end
+-- The Plaza way's shared pieces (docs/superpowers/specs/2026-10-29-map-plaza-design.md): its palette, discs, signs and
+-- sticks, used by the hub and by every area built the Plaza way (PLAZA AREAS). One table, because this chunk is close
+-- to Luau's 200-local limit: the hub block borrows these as its own locals, and new builders live in it as fields.
+local Plaza = {}
+do
+	local PZ = { pave = C(207, 192, 162), kerb = C(177, 157, 124), stone = C(221, 209, 187), stoneDk = C(188, 172, 144),
+		wood = C(201, 143, 85), woodLt = C(220, 174, 120), woodDk = C(125, 80, 48), white = C(250, 247, 238), red = C(217, 71, 60),
+		redDk = C(182, 58, 49), leaf = C(90, 165, 79), leaf2 = C(114, 185, 96), leaf3 = C(74, 146, 70), iron = C(74, 67, 60),
+		brass = C(201, 162, 90), belt = C(60, 61, 66), glow = C(255, 239, 196), soil = C(107, 79, 55) }
+	-- a flat round slab with its top at `top`: a cylinder part turned up, so Size = (height, diameter, diameter)
+	local function disc(make, props, r, h, x, top, z)
+		props.Shape = Enum.PartType.Cylinder; props.Size = Vector3.new(h, r * 2, r * 2)
+		props.CFrame = CFrame.new(x, top - h / 2, z) * A(0, 0, rad(90))
+		return make(props)
+	end
+	-- a Plaza sign: a timber-coloured board whose sides carry a cream panel with a fine rule and walnut letters.
+	-- sides = { { face = NormalId, lines = { { text, size (share of the panel height), y (centre 0..1), "body"?, colour? } },
+	-- dash = y of a short red dash or nil } }
+	local INK, SUB = C(59, 42, 29), C(110, 90, 68)
+	local function plazaFaces(b, sides)
+		for _, side in ipairs(sides) do
+			local g = Instance.new("SurfaceGui")
+			g.Face = side.face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 40; g.LightInfluence = 0; g.Parent = b
+			local panel = Instance.new("Frame")
+			panel.AnchorPoint = Vector2.new(0.5, 0.5); panel.Position = UDim2.fromScale(0.5, 0.5); panel.Size = UDim2.new(1, -24, 1, -24)
+			panel.BackgroundColor3 = C(247, 240, 225); panel.BorderSizePixel = 0; panel.Parent = g
+			Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 10)
+			local rule = Instance.new("UIStroke"); rule.Color = C(201, 174, 132); rule.Thickness = 3; rule.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; rule.Parent = panel
+			for _, l in ipairs(side.lines) do
+				local t = Instance.new("TextLabel")
+				t.Name = "Label"; t.BackgroundTransparency = 1; t.TextScaled = true; t.Text = l[1]
+				t.Font = l[4] == "body" and Enum.Font.FredokaOne or Enum.Font.LuckiestGuy; t.TextColor3 = l[5] or INK
+				t.AnchorPoint = Vector2.new(0.5, 0.5); t.Position = UDim2.fromScale(0.5, l[3]); t.Size = UDim2.fromScale(0.9, l[2]); t.Parent = panel
+			end
+			if side.dash then
+				local d = Instance.new("Frame")
+				d.BackgroundColor3 = PZ.red; d.BorderSizePixel = 0; d.AnchorPoint = Vector2.new(0.5, 0.5)
+				d.Position = UDim2.fromScale(0.5, side.dash); d.Size = UDim2.fromScale(0.12, 0.035); d.Parent = panel
+				Instance.new("UICorner", d).CornerRadius = UDim.new(1, 0)
+			end
+		end
+		return b
+	end
+	-- a straight stick from a to b (a block whose Z runs along it)
+	local function stick(make, props, a, b, thick)
+		props.Size = Vector3.new(thick, thick, (b - a).Magnitude); props.CFrame = CFrame.lookAt((a + b) / 2, b)
+		return make(props)
+	end
+	Plaza.PZ, Plaza.disc, Plaza.INK, Plaza.SUB = PZ, disc, INK, SUB
+	Plaza.plazaFaces, Plaza.stick = plazaFaces, stick
+	-- a Plaza sign in the areas: a board made with deco (nothing collides with it, touches it or rays it), its sides
+	-- drawn by plazaFaces; give it its Color (the area's pal.wood). The hub's plazaBoard builds with part and stays there.
+	function Plaza.board(props, sides) return plazaFaces(deco(props), sides) end
+	-- an area's own random stream for one purpose, so no area's look ever moves another's: 1 dressing (signs, gate, edges,
+	-- wall tops, sky, fallers), 2 life (Period and Phase of every lively/glow), 3 obstacle looks and their footing, 4 walls
+	function Plaza.rng(k, purpose) return Random.new(1000 + 100 * k + purpose) end
+	Plaza.build = {}
 end
 -- a looping sound heard within `reach` studs of part p (Config.Sounds[name]); Music.client.lua silences the "WorldSound"
--- ones when Sound Effects is off in Settings, and restores their Volume attribute
+-- ones when Sound Effects is off in Settings, and restores their Volume attribute. Built at Volume 0 so Studio's edit
+-- mode stays quiet (the owner asked); in game the client sets the real volume from the attribute.
 local function loopSound(p, name, volume, reach)
 	local s = Instance.new("Sound")
-	s.Name = name; s.SoundId = Config.Sounds[name]; s.Looped = true; s.Playing = true; s.Volume = volume
+	s.Name = name; s.SoundId = Config.Sounds[name]; s.Looped = true; s.Playing = true; s.Volume = 0
 	s.RollOffMode = Enum.RollOffMode.InverseTapered; s.RollOffMinDistance = reach / 8; s.RollOffMaxDistance = reach
 	s:SetAttribute("Volume", volume); CS:AddTag(s, "WorldSound"); s.Parent = p
 	return s
@@ -193,7 +253,7 @@ end
 -- where the sky beams rise, just inside the canyon walls
 local beamHalf = hw + 3.5
 
--- Small line on top, big title below, in the theme's font and colours. Also used for the hub signs.
+-- Small line on top, big title below, in the theme's font and colours.
 local function bannerFace(panel, face, top, title, theme, pxPerStud)
 	local g = Instance.new("SurfaceGui")
 	g.Face = face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -855,97 +915,400 @@ for k, world in ipairs(Config.Worlds) do
 end
 
 ---------------------------------------------------------------- HUB
+-- Plaza (docs/superpowers/specs/2026-10-29-map-plaza-design.md): a calm village green. Light stone walks join a round
+-- spawn plaza to the treadmills, the shop, the machine and the canyon mouth; everything else stays grass.
+do -- the hub and its treadmills in one block: their locals give back their registers when it ends (see Plaza)
+local PZ, disc, INK, SUB = Plaza.PZ, Plaza.disc, Plaza.INK, Plaza.SUB
+local plazaFaces, stick = Plaza.plazaFaces, Plaza.stick
+local function plazaBoard(props, sides)
+	props.Color = props.Color or PZ.wood
+	return plazaFaces(part(props), sides)
+end
 local spawn = workspace:FindFirstChild("SpawnLocation")
 if spawn then
+	-- the spawn pad: light stone, 12 x 12 with its top at 1; its stock decal gives way to the plaza's star inlay
 	spawn.CFrame = CFrame.new(0, 0.5, -50); spawn.Neutral = true
+	spawn.Color = PZ.stone; spawn.Material = Enum.Material.Plastic
+	local stock = spawn:FindFirstChildOfClass("Decal")
+	if stock then stock.Transparency = 1 end
+end
+-- the spawn plaza: light paving inside a darker kerb ring, fine inlaid rings (stacked discs, each a hair higher, so a
+-- ring shows between two) and rays, a softly glowing ring; the pad on a darker plinth with a simple star inlay whose
+-- long point faces the path (-z)
+local plaza = Instance.new("Model"); plaza.Name = "SpawnPlaza"; plaza.Parent = hub
+disc(part, { Name = "Kerb", Color = PZ.kerb, Parent = plaza }, 13, 0.34, 0, 0.34, -50)
+disc(part, { Name = "Paving", Color = PZ.pave, Parent = plaza }, 12.3, 0.4, 0, 0.4, -50)
+glow(disc(deco, { Name = "GlowRing", Color = PZ.glow, Material = Enum.Material.Neon, Parent = plaza }, 11.95, 0.02, 0, 0.405, -50), 5, 0.45)
+for i, r in ipairs({ 11.75, 11.5, 11.15, 9.65, 9.4 }) do
+	disc(deco, { Name = "Inlay", Color = i % 2 == 1 and PZ.pave or PZ.kerb, Parent = plaza }, r, 0.02, 0, 0.405 + i * 0.005, -50)
+end
+for i = 0, 23 do -- rays between the inner rings, longer on the eight main points
+	local a, len = i / 24 * 2 * math.pi, i % 3 == 0 and 0.9 or 0.5
+	local mid = 9.95 + len / 2
+	deco({ Name = "Inlay", Size = Vector3.new(len, 0.02, 0.14), CFrame = CFrame.new(math.cos(a) * mid, 0.425, -50 + math.sin(a) * mid) * A(0, -a, 0),
+		Color = PZ.kerb, Parent = plaza })
+end
+part({ Name = "SpawnPlinth", Size = Vector3.new(12.8, 0.3, 12.8), CFrame = CFrame.new(0, 0.55, -50), Color = PZ.stoneDk, Parent = plaza })
+disc(deco, { Name = "Inlay", Color = C(143, 178, 124), Parent = plaza }, 4.7, 0.02, 0, 1.01, -50)
+disc(deco, { Name = "Inlay", Color = C(255, 252, 242), Parent = plaza }, 4.45, 0.02, 0, 1.015, -50)
+for _, d in ipairs({ { 45, 4 }, { -45, 4 } }) do -- the small diagonal star
+	deco({ Name = "Inlay", Size = Vector3.new(0.4, 0.02, d[2]), CFrame = CFrame.new(0, 1.02, -50) * A(0, rad(d[1]), 0), Color = C(169, 196, 151), Parent = plaza })
+end
+deco({ Name = "Inlay", Size = Vector3.new(0.55, 0.02, 6.7), CFrame = CFrame.new(0, 1.025, -50.35), Color = C(196, 164, 118), Parent = plaza })
+deco({ Name = "Inlay", Size = Vector3.new(6, 0.02, 0.55), CFrame = CFrame.new(0, 1.025, -50), Color = C(196, 164, 118), Parent = plaza })
+disc(deco, { Name = "Inlay", Color = PZ.red, Parent = plaza }, 0.38, 0.02, 0, 1.03, -50)
+-- the walks: light paving (top 0.25) between darker kerbs a touch higher
+local walks = folder("Walks", hub)
+local function walk(x0, x1, z0, z1, kerbs)
+	part({ Name = "Walk", Size = Vector3.new(x1 - x0, 0.25, z1 - z0), CFrame = CFrame.new((x0 + x1) / 2, 0.125, (z0 + z1) / 2), Color = PZ.pave, Parent = walks })
+	if kerbs == "x" then
+		for _, x in ipairs({ x0, x1 }) do
+			part({ Name = "Kerb", Size = Vector3.new(0.45, 0.32, z1 - z0), CFrame = CFrame.new(x, 0.16, (z0 + z1) / 2), Color = PZ.kerb, Parent = walks })
+		end
+	end
+end
+local function kerbZ(x0, x1, z) -- a kerb along a z edge, over x0..x1
+	part({ Name = "Kerb", Size = Vector3.new(x1 - x0, 0.32, 0.45), CFrame = CFrame.new((x0 + x1) / 2, 0.16, z), Color = PZ.kerb, Parent = walks })
+end
+walk(-50, 73, -38.6, -34.4)        -- the promenade along the treadmills to the shop (kerbs open to the forecourt)
+kerbZ(-50.225, 73.225, -38.6); kerbZ(-50.225, 53, -34.4); kerbZ(71, 73.225, -34.4)
+walk(-71, 33.8, -66.2, -61.8)      -- the cross walk: the machine, the plaza and the path gate (kerbs open to the apron and bypass)
+kerbZ(-71.225, 34.025, -66.2); kerbZ(-49, -35, -61.8); kerbZ(-28, 34.025, -61.8)
+walk(-4, 4, -71, -66.2, "x")       -- a short step into the canyon mouth
+walk(-71, -49, -61.8, -59.8)       -- the machine apron
+walk(53, 71, -34.4, -27.6)         -- the shop forecourt
+walk(-35, -28, -61.8, -59.6)       -- a step round the west gate plinth, on the hub side
+for _, k in ipairs({ { -50, -36.5, 4.2 }, { -71, -64, 4.4 } }) do -- end kerbs
+	part({ Name = "Kerb", Size = Vector3.new(0.45, 0.32, k[3]), CFrame = CFrame.new(k[1], 0.16, k[2]), Color = PZ.kerb, Parent = walks })
 end
 -- the one shop (plot upgrades + treadmills from the menu), just past the end of the treadmill row (see TREADMILLS)
 local ROW_Z, ROW_GAP = -25, 16
 local SX, SZ = (#Config.Treadmills - 1) / 2 * ROW_GAP + 22, ROW_Z
-local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 4, 5), CFrame = CFrame.new(SX, 2, SZ), Color = C(200, 130, 75), Parent = hub, Tags = { "ShopStand" } })
-if prop("Shop") then
-	-- the Blender stall brings counter, shelves, awning and posts (front toward the path); the counter part stays as the
-	-- collider and prompt holder, lined up under the stall's own counter
-	local m = placeProp(prop("Shop"), CFrame.new(SX, 0, SZ) * A(0, math.pi, 0), 1, hub)
-	m:PivotTo(m:GetPivot() + (shop.Position - m.Counter.Position) * Vector3.new(1, 0, 1))
-	shop.Transparency = 1
-else
-	part({ Name = "ShopRoof", Size = Vector3.new(16, 1, 9), CFrame = CFrame.new(SX, 11, SZ + 2), Color = C(240, 85, 85), Parent = hub })
-	for _, x in ipairs({ SX - 7, SX + 7 }) do
-		part({ Name = "ShopPost", Size = Vector3.new(1, 10, 1), CFrame = CFrame.new(x, 5.5, SZ + 5), Color = C(200, 130, 75), Parent = hub })
+-- a small timber kiosk with a red roof: the white-boarded counter (the collider and prompt holder) faces the path (-z);
+-- a SHOP board stands on the ridge, another hangs on the side wall toward the treadmills; a weathervane swings
+local kiosk = Instance.new("Model"); kiosk.Name = "ShopKiosk"; kiosk.Parent = hub
+local KF, KB = SZ - 2.2, SZ + 10.2 -- front and back post lines
+local KM = (KF + KB) / 2
+local pitch, ridgeY, roofT = math.atan2(3.8, 6.2), 12.6, 0.45
+part({ Name = "Deck", Size = Vector3.new(18.8, 0.4, 13.6), CFrame = CFrame.new(SX, 0.2, KM), Color = PZ.wood, Parent = kiosk })
+local shop = part({ Name = "ShopCounter", Size = Vector3.new(14, 3.4, 5), CFrame = CFrame.new(SX, 2.1, SZ), Color = PZ.white, Parent = hub, Tags = { "ShopStand" } })
+part({ Name = "CounterTop", Size = Vector3.new(14.6, 0.3, 5.6), CFrame = CFrame.new(SX, 3.95, SZ), Color = PZ.wood, Parent = kiosk })
+for _, sx in ipairs({ -1, 1 }) do
+	for _, pz in ipairs({ KF, KB }) do
+		part({ Name = "Post", Size = Vector3.new(0.8, 8.4, 0.8), CFrame = CFrame.new(SX + sx * 8.7, 4.6, pz), Color = PZ.wood, Parent = kiosk })
 	end
-	deco({ Name = "RoofGlow", Size = Vector3.new(16.2, 0.4, 0.4), CFrame = CFrame.new(SX, 10.6, SZ - 2.6), Color = C(255, 200, 40), Material = Enum.Material.Neon, CastShadow = false, Parent = folder("Hub", stadium) })
 end
-local shopSign = part({ Name = "ShopSign", Size = Vector3.new(14, 3, 0.5), CFrame = CFrame.new(SX, 13, SZ - 2), Color = C(14, 14, 24), Parent = hub })
-local SHOP_LOOK = { Font = "FredokaOne", Title = C(255, 220, 90), TitleStroke = C(70, 35, 0) }
-bannerFace(shopSign, Enum.NormalId.Front, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP_LOOK, 20)
-bannerFace(shopSign, Enum.NormalId.Back, "🏠 PLOTS & TREADMILLS", "SHOP", SHOP_LOOK, 20)
+part({ Name = "Wall", Size = Vector3.new(17.4, 8.4, 0.4), CFrame = CFrame.new(SX, 4.6, KB), Color = PZ.white, Parent = kiosk })
+part({ Name = "Wall", Size = Vector3.new(0.4, 8.4, 12.4), CFrame = CFrame.new(SX - 8.7, 4.6, KM), Color = PZ.white, Parent = kiosk })
+part({ Name = "Wall", Size = Vector3.new(0.4, 3.4, 12.4), CFrame = CFrame.new(SX + 8.7, 2.1, KM), Color = PZ.white, Parent = kiosk })
+part({ Name = "WallCap", Size = Vector3.new(0.7, 0.25, 12.8), CFrame = CFrame.new(SX + 8.7, 3.92, KM), Color = PZ.wood, Parent = kiosk })
+part({ Name = "Header", Size = Vector3.new(18.2, 0.6, 0.7), CFrame = CFrame.new(SX, 8.5, KF), Color = PZ.wood, Parent = kiosk })
+for _, sx in ipairs({ -1, 1 }) do
+	part({ Name = "Header", Size = Vector3.new(0.7, 0.6, 12.4), CFrame = CFrame.new(SX + sx * 8.7, 8.5, KM), Color = PZ.wood, Parent = kiosk })
+end
+for _, s in ipairs({ -1, 1 }) do -- the roof planes; the front one (toward the path) has the shorter eave, out of the counter-front walk zone
+	local run = s < 0 and 6.9 or 7.6
+	local L = run / math.cos(pitch)
+	local cy = ridgeY - run / 2 * math.tan(pitch) - roofT / 2 * math.cos(pitch)
+	local cz = KM + s * (run / 2 - roofT / 2 * math.sin(pitch))
+	local tilt = A(s * pitch, 0, 0)
+	part({ Name = "Roof", Size = Vector3.new(20.2, roofT, L), CFrame = CFrame.new(SX, cy, cz) * tilt, Color = PZ.red, Parent = kiosk })
+	for _, sx in ipairs({ -1, 1 }) do
+		deco({ Name = "BargeBoard", Size = Vector3.new(0.25, 0.6, L), CFrame = CFrame.new(SX + sx * 10.2, cy - 0.12, cz) * tilt, Color = PZ.white, Parent = kiosk })
+	end
+end
+part({ Name = "Ridge", Size = Vector3.new(20.5, 0.42, 0.9), CFrame = CFrame.new(SX, ridgeY + 0.05, KM), Color = PZ.redDk, Parent = kiosk })
+for _, sx in ipairs({ -1, 1 }) do -- white gable ends: two wedges each, rising to the ridge
+	for _, s in ipairs({ -1, 1 }) do
+		part({ Class = "WedgePart", Name = "Gable", Size = Vector3.new(0.3, 3.8, 6.2), CFrame = CFrame.new(SX + sx * 8.7, 8.55 + 1.9, KM + s * 3.1) * A(0, s < 0 and 0 or math.pi, 0),
+			Color = PZ.white, Parent = kiosk })
+	end
+end
+local shopLines = { { "SHOP", 0.5, 0.38 }, { "PLOTS & TREADMILLS", 0.19, 0.79, "body", SUB } }
+for _, sx in ipairs({ -1, 1 }) do
+	part({ Name = "BoardPost", Size = Vector3.new(0.5, 1.4, 0.5), CFrame = CFrame.new(SX + sx * 4, ridgeY + 0.5, KM), Color = PZ.woodDk, Parent = kiosk })
+end
+plazaBoard({ Name = "ShopBoard", Size = Vector3.new(12.6, 4.2, 0.45), CFrame = CFrame.new(SX, ridgeY + 2.9, KM), Parent = kiosk },
+	{ { face = Enum.NormalId.Front, lines = shopLines, dash = 0.6 }, { face = Enum.NormalId.Back, lines = shopLines, dash = 0.6 } })
+plazaBoard({ Name = "ShopBoard", Size = Vector3.new(10.2, 3.3, 0.45), CFrame = CFrame.new(SX - 8.7 - 0.45, 5.9, KM) * A(0, rad(90), 0), Parent = kiosk },
+	{ { face = Enum.NormalId.Front, lines = shopLines, dash = 0.6 } })
+-- the weathervane on the ridge's near end: the iron arrow swings gently about the pole (Swing about the pivot's X, turned up)
+local vaneBase = Vector3.new(SX - 8.4, ridgeY + 0.25, KM)
+deco({ Name = "VanePole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.4, 0.18, 0.18), CFrame = CFrame.new(vaneBase + Vector3.new(0, 1.7, 0)) * A(0, 0, rad(90)), Color = PZ.iron, Parent = kiosk })
+deco({ Name = "VaneBall", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.6, CFrame = CFrame.new(vaneBase + Vector3.new(0, 1.2, 0)), Color = PZ.brass, Parent = kiosk })
+for _, r in ipairs({ 0, 90 }) do
+	deco({ Name = "VaneCross", Size = Vector3.new(1.9, 0.08, 0.08), CFrame = CFrame.new(vaneBase + Vector3.new(0, 2.2, 0)) * A(0, rad(r), 0), Color = PZ.iron, Parent = kiosk })
+end
+local vaneAt = CFrame.new(vaneBase + Vector3.new(0, 3.05, 0))
+local vane = Instance.new("Model"); vane.Name = "Weathervane"
+deco({ Name = "Arrow", Size = Vector3.new(2.8, 0.12, 0.12), CFrame = vaneAt, Color = PZ.iron, Parent = vane })
+deco({ Class = "WedgePart", Name = "ArrowHead", Size = Vector3.new(0.08, 0.5, 0.6), CFrame = vaneAt * CFrame.new(1.65, 0, 0) * A(0, rad(-90), 0), Color = PZ.iron, Parent = vane })
+deco({ Name = "ArrowTail", Size = Vector3.new(0.9, 0.7, 0.06), CFrame = vaneAt * CFrame.new(-1.2, 0.12, 0), Color = PZ.iron, Parent = vane })
+vane.WorldPivot = vaneAt; vane.Parent = kiosk
+lively(vane, "Swing", 0.6, 20, { Pivot = vaneAt * A(0, 0, rad(90)) })
+-- inside, a shelf of potted plants; outside, two big pots with round shrubs at the forecourt corners
+part({ Name = "Shelf", Size = Vector3.new(15, 0.25, 1.3), CFrame = CFrame.new(SX, 6.3, KB - 0.85), Color = PZ.wood, Parent = kiosk })
+for _, dx in ipairs({ -4.5, 0, 4.5 }) do
+	deco({ Name = "Pot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.8, 1, 1), CFrame = CFrame.new(SX + dx, 6.83, KB - 0.85) * A(0, 0, rad(90)), Color = C(194, 122, 78), Parent = kiosk })
+	deco({ Name = "Plant", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.24, CFrame = CFrame.new(SX + dx, 7.62, KB - 0.85), Color = PZ.leaf2, Parent = kiosk })
+end
+for _, px in ipairs({ SX - 11.8, SX + 11.8 }) do
+	part({ Name = "Pot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 2.7, 2.7), CFrame = CFrame.new(px, 0.8, SZ - 4.8) * A(0, 0, rad(90)), Color = C(194, 122, 78), Parent = kiosk })
+	local foot = CFrame.new(px, 1.6, SZ - 4.8)
+	local shrub = Instance.new("Model"); shrub.Name = "Shrub"
+	deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.1, CFrame = foot * CFrame.new(0, 1.1, 0), Color = PZ.leaf, Parent = shrub })
+	shrub.WorldPivot = foot; shrub.Parent = kiosk
+	lively(shrub, "Sway", 0.03, 7, { Pivot = foot })
+end
 local sp = Instance.new("ProximityPrompt"); sp.ActionText = "Open Shop"; sp.ObjectText = "Plot upgrades & treadmills"; sp.MaxActivationDistance = 12; sp.RequiresLineOfSight = false; sp.Parent = shop
 
 -- mutation machine
+-- the machine on a low round stone dais ringed by planters (the south open for its panel): a stepped stone plinth, a
+-- glass case and dome on white ribs, a stone crown with a brass finial; the core on a brass stem breathes, two glowing
+-- rings turn round it (Hud.client spins each ring's hub; the segments are welded to it); its sign faces the spawn
 local MX, MZ = -60, -50
 local mm = Instance.new("Model"); mm.Name = "MutationMachine"; mm.Parent = hub
-part({ Name = "MachineBase", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 16, 16), CFrame = CFrame.new(MX, 1.5, MZ) * A(0, 0, rad(90)), Color = C(90, 90, 130), Parent = mm })
-part({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 12, CFrame = CFrame.new(MX, 8, MZ), Color = C(180, 220, 255), Material = Enum.Material.Glass, Transparency = 0.6, CanCollide = false, Parent = mm })
-local core = part({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.5, CFrame = CFrame.new(MX, 8, MZ), Color = C(200, 100, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = mm, Tags = { "MachineCore" } })
-for i = 1, 2 do
-	part({ Name = "Ring" .. i, Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 9, 9), CFrame = CFrame.new(MX, 8, MZ) * A(0, 0, rad(i == 1 and 90 or 0)),
-		Color = i == 1 and C(255, 200, 60) or C(80, 220, 255), Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, Parent = mm, Tags = { "MachineRing" },
-		Attrs = { BaseCF = CFrame.new(MX, 8, MZ) * A(0, 0, rad(i == 1 and 90 or 0)) } })
+disc(part, { Name = "DaisKerb", Color = PZ.kerb, Parent = mm }, 12, 0.4, MX, 0.4, MZ)
+disc(part, { Name = "Dais", Color = PZ.pave, Parent = mm }, 11.4, 0.5, MX, 0.5, MZ)
+local FLOWERS = { C(255, 255, 255), C(255, 199, 214), C(255, 224, 138) }
+for i, deg in ipairs({ -15, 20, 55, 90, 125, 160, 195 }) do
+	local a = rad(deg)
+	local at = CFrame.new(MX + math.cos(a) * 10.2, 0, MZ + math.sin(a) * 10.2) * A(0, rad(90 - deg), 0)
+	part({ Name = "Planter", Size = Vector3.new(4.4, 1.1, 1.5), CFrame = at * CFrame.new(0, 1.05, 0), Color = PZ.stone, Parent = mm })
+	deco({ Name = "PlanterTop", Size = Vector3.new(4, 0.5, 1.15), CFrame = at * CFrame.new(0, 1.75, 0), Color = i % 2 == 0 and PZ.leaf or PZ.leaf3, Parent = mm })
+	local foot = at * CFrame.new(0, 1.95, 0)
+	local bunch = Instance.new("Model"); bunch.Name = "Flowers"
+	for k = 1, 3 do
+		deco({ Name = "Flower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.76, CFrame = foot * CFrame.new((k - 2) * 1.25, 0.3 + (k % 2) * 0.15, 0),
+			Color = FLOWERS[(i + k) % 3 + 1], Parent = bunch })
+	end
+	bunch.WorldPivot = foot; bunch.Parent = mm
+	lively(bunch, "Sway", 0.05, 6, { Pivot = foot })
 end
-local mmBody = part({ Name = "Body", Size = Vector3.new(16, 3, 4), CFrame = CFrame.new(MX, 4.5, MZ - 8), Color = C(100, 100, 140), Parent = mm, Tags = { "MutationMachine" } })
-local mmSign = part({ Name = "Sign", Size = Vector3.new(18, 3.5, 0.5), CFrame = CFrame.new(MX, 16, MZ), Color = C(14, 14, 24), Parent = mm })
-local MACHINE_LOOK = { Font = "FredokaOne", Title = C(225, 160, 255), TitleStroke = C(45, 0, 80) }
-bannerFace(mmSign, Enum.NormalId.Front, "🧬 SPIN TO MUTATE", "MUTATION MACHINE", MACHINE_LOOK, 20)
-bannerFace(mmSign, Enum.NormalId.Back, "🧬 SPIN TO MUTATE", "MUTATION MACHINE", MACHINE_LOOK, 20)
+disc(part, { Name = "Plinth", Color = PZ.stoneDk, Parent = mm }, 8, 1.4, MX, 1.9, MZ)
+disc(part, { Name = "Plinth", Color = PZ.stone, Parent = mm }, 7.1, 1, MX, 2.9, MZ)
+disc(deco, { Name = "BrassRing", Color = PZ.brass, Parent = mm }, 5.95, 0.12, MX, 3.0, MZ)
+for k = 0, 11 do -- the glass case: twelve panes round the core, white ribs at four of the joins
+	local a = (k + 0.5) / 12 * 2 * math.pi
+	part({ Name = "Glass", Size = Vector3.new(3.0, 5.4, 0.1), CFrame = CFrame.new(MX + math.cos(a) * 5.6, 5.6, MZ + math.sin(a) * 5.6) * A(0, -a + math.pi / 2, 0),
+		Color = C(214, 238, 255), Material = Enum.Material.Glass, Transparency = 0.75, Parent = mm })
+end
+for k = 0, 3 do
+	local a = k / 4 * 2 * math.pi
+	deco({ Name = "Rib", Size = Vector3.new(0.3, 5.4, 0.3), CFrame = CFrame.new(MX + math.cos(a) * 5.66, 5.6, MZ + math.sin(a) * 5.66), Color = PZ.white, Parent = mm })
+end
+deco({ Name = "Dome", Shape = Enum.PartType.Ball, Size = Vector3.one * 11.2, CFrame = CFrame.new(MX, 8.3, MZ), Color = C(214, 238, 255),
+	Material = Enum.Material.Glass, Transparency = 0.75, Parent = mm })
+disc(part, { Name = "Crown", Color = PZ.stone, Parent = mm }, 1.6, 0.6, MX, 14.4, MZ)
+deco({ Name = "Finial", Shape = Enum.PartType.Ball, Size = Vector3.one, CFrame = CFrame.new(MX, 14.85, MZ), Color = PZ.brass, Parent = mm })
+disc(deco, { Name = "Stem", Color = PZ.brass, Parent = mm }, 1.25, 0.6, MX, 3.5, MZ)
+deco({ Name = "Stem", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.6, 0.7, 0.7), CFrame = CFrame.new(MX, 4.8, MZ) * A(0, 0, rad(90)), Color = PZ.brass, Parent = mm })
+local CORE_AT = CFrame.new(MX, 7.6, MZ)
+local core = part({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.5, CFrame = CORE_AT, Color = C(199, 125, 255), Material = Enum.Material.Neon,
+	CanCollide = false, Parent = mm, Tags = { "MachineCore" } })
+glow(core, 4.5, 0.25)
+local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.Range = 9; glowL.Brightness = 0.8; glowL.Parent = core
+deco({ Name = "Aura", Shape = Enum.PartType.Ball, Size = Vector3.one * 5, CFrame = CORE_AT, Color = C(217, 166, 255), Material = Enum.Material.Neon, Transparency = 0.8, Parent = mm })
+for i, ring in ipairs({ { 3.8, C(255, 210, 122), A(rad(90 - 17), 0, 0) }, { 3.25, C(159, 232, 255), CFrame.identity } }) do
+	local base = CORE_AT * ring[3] -- the hoop lies in its hub's XY plane
+	local ringHub = deco({ Name = "Ring" .. i, Size = Vector3.one * 0.2, CFrame = base, Transparency = 1, Parent = mm, Tags = { "MachineRing" }, Attrs = { BaseCF = base } })
+	for k = 0, 15 do
+		local seg = deco({ Name = "RingSegment", Size = Vector3.new(0.22, 2 * math.pi * ring[1] / 16 + 0.06, 0.22), CFrame = base * A(0, 0, k / 16 * 2 * math.pi) * CFrame.new(ring[1], 0, 0),
+			Color = ring[2], Material = Enum.Material.Neon, Parent = ringHub })
+		seg.Anchored = false; seg.Massless = true
+		local w = Instance.new("WeldConstraint"); w.Part0 = ringHub; w.Part1 = seg; w.Parent = seg
+	end
+end
+-- the panel (the prompt holder, used from -z) on a stone pedestal: SPIN TO MUTATE on its face, one softly glowing red button
+local PZ_PANEL = MZ - 8
+part({ Name = "Pedestal", Size = Vector3.new(14.4, 2.5, 3.2), CFrame = CFrame.new(MX, 1.75, PZ_PANEL + 0.2), Color = PZ.stoneDk, Parent = mm })
+local mmBody = part({ Name = "Body", Size = Vector3.new(16, 3, 4), CFrame = CFrame.new(MX, 4.5, PZ_PANEL), Color = PZ.wood, Parent = mm, Tags = { "MutationMachine" } })
+plazaFaces(mmBody, { { face = Enum.NormalId.Front, lines = { { "SPIN TO MUTATE", 0.44, 0.44 } }, dash = 0.76 } })
+part({ Name = "PanelCap", Size = Vector3.new(16.4, 0.3, 4.4), CFrame = CFrame.new(MX, 6.15, PZ_PANEL), Color = PZ.woodDk, Parent = mm })
+disc(deco, { Name = "ButtonCollar", Color = PZ.iron, Parent = mm }, 1.25, 0.2, MX, 6.45, PZ_PANEL - 0.5)
+glow(disc(deco, { Name = "Button", Color = PZ.red, Material = Enum.Material.Neon, Parent = mm }, 0.95, 0.4, MX, 6.7, PZ_PANEL - 0.5), 3, 0.35)
+for _, s in ipairs({ -1, 1 }) do
+	disc(deco, { Name = "Knob", Color = PZ.brass, Parent = mm }, 0.35, 0.3, MX + s * 4, 6.6, PZ_PANEL - 0.9)
+end
 local mp = Instance.new("ProximityPrompt"); mp.ActionText = "Use Machine"; mp.ObjectText = "Mutation Machine"; mp.MaxActivationDistance = 14; mp.RequiresLineOfSight = false; mp.Parent = mmBody
-local glowL = Instance.new("PointLight"); glowL.Color = C(200, 100, 255); glowL.Range = 20; glowL.Brightness = 3; glowL.Parent = core
-if prop("MutationMachine") then
-	-- the Blender machine brings base, glass dome, pipes and panel; core and rings stay (they spin), the base and
-	-- panel parts stay as collider and prompt
-	placeProp(prop("MutationMachine"), CFrame.new(MX, 0, MZ), 1, mm)
-	mm.MachineBase.Transparency = 1; mmBody.Transparency = 1
-	mm.Dome:Destroy()
-	mmSign.CFrame = CFrame.new(MX, 19.5, MZ)
+-- the sign: a board between two tall timber posts with a lintel, behind the machine, facing the spawn
+local signAt = CFrame.lookAt(Vector3.new(MX - 15, 0, MZ + 9.2), Vector3.new(0, 0, -50))
+local signM = Instance.new("Model"); signM.Name = "MachineSign"; signM.Parent = mm
+for _, s in ipairs({ -1, 1 }) do
+	part({ Name = "Footing", Size = Vector3.new(1.9, 0.9, 1.9), CFrame = signAt * CFrame.new(s * 10.8, 0.45, 0), Color = PZ.stoneDk, Parent = signM })
+	part({ Name = "SignPost", Size = Vector3.new(0.9, 21.6, 0.9), CFrame = signAt * CFrame.new(s * 10.8, 11.7, 0), Color = PZ.wood, Parent = signM })
 end
+part({ Name = "Lintel", Size = Vector3.new(23.6, 0.7, 1.1), CFrame = signAt * CFrame.new(0, 22.85, 0), Color = PZ.wood, Parent = signM })
+local machineLines = { { "MUTATION MACHINE", 0.36, 0.38 }, { "SPIN TO MUTATE", 0.2, 0.78, "body", SUB } }
+plazaBoard({ Name = "MachineBoard", Size = Vector3.new(20.6, 6.2, 0.45), CFrame = signAt * CFrame.new(0, 18.6, 0), Parent = signM },
+	{ { face = Enum.NormalId.Front, lines = machineLines, dash = 0.6 }, { face = Enum.NormalId.Back, lines = machineLines, dash = 0.6 } })
 
--- path signpost
-local mtn = part({ Name = "PathSign", Size = Vector3.new(16, 4, 0.5), CFrame = CFrame.new(-44, 8, -66), Color = C(14, 14, 24), Parent = hub })
-bannerFace(mtn, Enum.NormalId.Back, "⬆ LEVELS 1–5", "WALK UP, ROLL DOWN", Config.Themes[1], 20)
-bannerFace(mtn, Enum.NormalId.Front, "⬆", "THE PATH", Config.Themes[1], 20)
-part({ Name = "PathSignPost", Size = Vector3.new(1, 6, 1), CFrame = CFrame.new(-44, 3, -66), Color = C(120, 80, 45), Parent = hub })
+-- the path gate at the canyon mouth: two stone pillars just outside the spawn-to-path walk, a lantern on each, a low
+-- timber lintel over the walk with the board standing on it (THE PATH toward the hub, WELCOME BACK toward the canyon),
+-- two green cloth banners swinging on the pillars' hub faces
+local gate = Instance.new("Model"); gate.Name = "PathGate"; gate.Parent = hub
+local GZ, GX, GLY = -64, 31.4, 15.7
+for _, s in ipairs({ -1, 1 }) do
+	local x = s * GX
+	part({ Name = "Plinth", Size = Vector3.new(4.4, 1.1, 4.4), CFrame = CFrame.new(x, 0.55, GZ), Color = PZ.stoneDk, Parent = gate })
+	part({ Name = "GatePillar", Size = Vector3.new(2.6, 12.95, 2.6), CFrame = CFrame.new(x, 7.575, GZ), Color = PZ.stone, Parent = gate })
+	part({ Name = "Capital", Size = Vector3.new(3.8, 0.9, 3.8), CFrame = CFrame.new(x, 14.5, GZ), Color = PZ.stoneDk, Parent = gate })
+	deco({ Name = "LanternBase", Size = Vector3.new(1.5, 0.3, 1.5), CFrame = CFrame.new(x, 16.9, GZ), Color = PZ.iron, Parent = gate })
+	glow(deco({ Name = "GateLantern", Size = Vector3.new(1, 1.3, 1), CFrame = CFrame.new(x, 17.7, GZ), Color = PZ.glow, Material = Enum.Material.Neon, Parent = gate }), 5, 0.3)
+	deco({ Name = "LanternCap", Size = Vector3.new(1.4, 0.4, 1.4), CFrame = CFrame.new(x, 18.55, GZ), Color = PZ.iron, Parent = gate })
+	deco({ Name = "LanternTop", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, CFrame = CFrame.new(x, 18.95, GZ), Color = PZ.brass, Parent = gate })
+	-- the banner hangs from an iron bar and swings about its top edge
+	deco({ Name = "BannerBar", Size = Vector3.new(2.8, 0.18, 0.18), CFrame = CFrame.new(x, 13.9, GZ + 1.65), Color = PZ.iron, Parent = gate })
+	local top = CFrame.new(x, 13.85, GZ + 1.75)
+	local banner = Instance.new("Model"); banner.Name = "Banner"
+	local cloth = deco({ Name = "Cloth", Size = Vector3.new(2.3, 7.3, 0.1), CFrame = top * CFrame.new(0, -3.65, 0), Color = C(134, 178, 116), Parent = banner })
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Back; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 40; g.LightInfluence = 0; g.Parent = cloth
+	local leaf = Instance.new("Frame") -- a simple cream leaf
+	leaf.AnchorPoint = Vector2.new(0.5, 0.5); leaf.Position = UDim2.fromScale(0.5, 0.42); leaf.Size = UDim2.fromScale(0.5, 0.22)
+	leaf.BackgroundColor3 = C(247, 240, 225); leaf.BorderSizePixel = 0; leaf.Rotation = 90; leaf.Parent = g
+	Instance.new("UICorner", leaf).CornerRadius = UDim.new(1, 0)
+	local vein = Instance.new("Frame")
+	vein.AnchorPoint = Vector2.new(0.5, 0.5); vein.Position = UDim2.fromScale(0.5, 0.46); vein.Size = UDim2.fromScale(0.04, 0.26)
+	vein.BackgroundColor3 = C(134, 178, 116); vein.BorderSizePixel = 0; vein.Parent = g
+	banner.WorldPivot = top; banner.Parent = gate
+	lively(banner, "Swing", 0.12, 4.5, { Pivot = top })
+end
+part({ Name = "Lintel", Size = Vector3.new(67.4, 1.4, 1.8), CFrame = CFrame.new(0, GLY, GZ), Color = PZ.wood, Parent = gate })
+part({ Name = "LintelCap", Size = Vector3.new(68.2, 0.35, 2.3), CFrame = CFrame.new(0, GLY + 0.87, GZ), Color = PZ.woodDk, Parent = gate })
+plazaBoard({ Name = "PathBoard", Size = Vector3.new(28.6, 7, 0.45), CFrame = CFrame.new(0, GLY + 1.05 + 3.5, GZ), Parent = gate }, {
+	{ face = Enum.NormalId.Back, dash = 0.46, lines = { { "THE PATH", 0.33, 0.28 }, { "⬆ LEVELS 1–5", 0.17, 0.6, nil, C(79, 127, 64) },
+		{ "WALK UP, ROLL DOWN", 0.13, 0.8, "body", SUB } } },
+	{ face = Enum.NormalId.Front, dash = 0.55, lines = { { "WELCOME BACK", 0.3, 0.36 }, { "SHOP  ·  TREADMILLS  ·  MACHINE", 0.17, 0.72, "body", SUB } } },
+})
+-- a few trees in stone planters toward the side walls (they sway from the foot), lamp posts along the promenade, benches
+local function hubTree(x, z, s)
+	part({ Name = "Planter", Size = Vector3.new(4.4, 1.35, 4.4), CFrame = CFrame.new(x, 0.675, z), Color = PZ.stone, Parent = hub })
+	part({ Name = "Coping", Size = Vector3.new(4.8, 0.3, 4.8), CFrame = CFrame.new(x, 1.5, z), Color = PZ.stoneDk, Parent = hub })
+	deco({ Name = "Soil", Size = Vector3.new(3.9, 0.14, 3.9), CFrame = CFrame.new(x, 1.69, z), Color = PZ.soil, Parent = hub })
+	local foot = CFrame.new(x, 1.6, z)
+	local tree = Instance.new("Model"); tree.Name = "HubTree"
+	part({ Name = "Trunk", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5.6 * s, 0.84 * s, 0.84 * s), CFrame = foot * CFrame.new(0, 2.8 * s, 0) * A(0, 0, rad(90)),
+		Color = PZ.woodDk, Parent = tree })
+	for _, b in ipairs({ { 3, 0, 6.7, 0, PZ.leaf }, { 2.3, 1.6, 5.7, 0.6, PZ.leaf2 }, { 2.1, -1.4, 6, -0.9, PZ.leaf3 } }) do
+		deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * 2 * b[1] * s, CFrame = foot * CFrame.new(b[2] * s, b[3] * s, b[4] * s), Color = b[5], Parent = tree })
+	end
+	tree.WorldPivot = foot; tree.Parent = hub
+	lively(tree, "Sway", 0.022, 8, { Pivot = foot })
+end
+for _, t in ipairs({ { -92, -46, 1.1 }, { -106, -26, 1 }, { -124, -44, 1.2 }, { -64, -20, 1.05 }, { 92, -48, 1 }, { 106, -27, 1.15 }, { 124, -45, 1.05 }, { 84, -20, 1.1 } }) do
+	hubTree(t[1], t[2], t[3])
+end
+for _, x in ipairs({ -34, -12, 12, 34 }) do
+	local lamp = Instance.new("Model"); lamp.Name = "HubLamp"; lamp.Parent = hub
+	disc(part, { Name = "Foot", Color = PZ.stoneDk, Parent = lamp }, 0.75, 0.5, x, 0.5, -40.6)
+	part({ Name = "Post", Shape = Enum.PartType.Cylinder, Size = Vector3.new(7.2, 0.4, 0.4), CFrame = CFrame.new(x, 4.1, -40.6) * A(0, 0, rad(90)), Color = PZ.iron, Parent = lamp })
+	disc(deco, { Name = "Collar", Color = PZ.iron, Parent = lamp }, 0.45, 0.25, x, 7.93, -40.6)
+	glow(deco({ Name = "Globe", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.44, CFrame = CFrame.new(x, 8.55, -40.6), Color = PZ.glow, Material = Enum.Material.Neon, Parent = lamp }), 5, 0.3)
+	disc(deco, { Name = "Hat", Color = PZ.iron, Parent = lamp }, 0.6, 0.35, x, 9.62, -40.6)
+end
+for _, b in ipairs({ { -23, -41.4, math.pi }, { 23, -41.4, math.pi }, { -99, -36, -math.pi / 2 }, { 99, -38, math.pi / 2 } }) do
+	local at = CFrame.new(b[1], 0, b[2]) * A(0, b[3], 0)
+	local bench = Instance.new("Model"); bench.Name = "Bench"; bench.Parent = hub
+	for _, s in ipairs({ -1, 1 }) do
+		part({ Name = "Leg", Size = Vector3.new(0.55, 1, 1.4), CFrame = at * CFrame.new(s * 1.75, 0.5, 0), Color = PZ.stoneDk, Parent = bench })
+	end
+	part({ Name = "Seat", Size = Vector3.new(4.6, 0.3, 1.6), CFrame = at * CFrame.new(0, 1.15, 0), Color = PZ.wood, Parent = bench })
+	part({ Name = "Back", Size = Vector3.new(4.6, 1, 0.25), CFrame = at * CFrame.new(0, 1.8, 0.7), Color = PZ.wood, Parent = bench })
+end
 
 ---------------------------------------------------------------- TREADMILLS
 -- Speed training is its own minigame: one treadmill per tier in a single row in front of the plots, all bought at the
 -- one SHOP stand at the row's end. Economy gives Speed while you run on a treadmill you own (more the longer you keep
 -- going); the belt pushes you back toward the plots, so you have to keep running toward the console.
 local arena = folder("Treadmills")
-local function treadmill(def, cf)
+-- the console's face: a cream board, the tier's colour as a stripe along the bottom and a dot before the label
+local function consoleFace(console, face, colour, text)
+	local g = Instance.new("SurfaceGui")
+	g.Face = face; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 40; g.LightInfluence = 0; g.Parent = console
+	local panel = Instance.new("Frame")
+	panel.Size = UDim2.fromScale(1, 1); panel.BackgroundColor3 = C(247, 240, 225); panel.BorderSizePixel = 0; panel.Parent = g
+	local stripe = Instance.new("Frame")
+	stripe.Position = UDim2.fromScale(0, 0.86); stripe.Size = UDim2.fromScale(1, 0.14); stripe.BackgroundColor3 = colour; stripe.BorderSizePixel = 0; stripe.Parent = panel
+	local dot = Instance.new("Frame")
+	dot.AnchorPoint = Vector2.new(0.5, 0.5); dot.Position = UDim2.fromScale(0.06, 0.45); dot.Size = UDim2.fromScale(0.34, 0.34)
+	dot.SizeConstraint = Enum.SizeConstraint.RelativeYY; dot.BackgroundColor3 = colour; dot.BorderSizePixel = 0; dot.Parent = panel
+	Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+	local t = Instance.new("TextLabel")
+	t.Name = "Label"; t.BackgroundTransparency = 1; t.TextScaled = true; t.Font = Enum.Font.FredokaOne; t.TextColor3 = INK; t.Text = text
+	t.AnchorPoint = Vector2.new(0.5, 0.5); t.Position = UDim2.fromScale(0.53, 0.44); t.Size = UDim2.fromScale(0.84, 0.46); t.Parent = panel
+end
+-- a treadmill in a clean timber frame: the belt (top 1.35) carries runners toward +z (the plots), so they run toward
+-- the console over the -z end; the label faces both ways (+z the runner, -z the spawn)
+local function treadmill(def, x, z)
 	local m = Instance.new("Model"); m.Name = def.Name
-	part({ Name = "Frame", Size = Vector3.new(8, 0.8, 14), CFrame = cf, Color = def.Color, Parent = m })
-	-- the belt carries you toward +Z (the plots); run toward the console at -Z
-	part({ Name = "Belt", Size = Vector3.new(6, 0.3, 12), CFrame = cf * CFrame.new(0, 0.5, 0), Color = C(35, 35, 40), Parent = m,
-		Tags = { "Treadmill" }, Attrs = { Tier = def.Name, SpeedPerSecond = def.SpeedPerSecond } })
-	for _, x in ipairs({ -3.6, 3.6 }) do
-		part({ Name = "Rail", Size = Vector3.new(0.4, 4, 0.4), CFrame = cf * CFrame.new(x, 2.4, -5.5), Color = def.Color, Parent = m })
+	part({ Name = "Frame", Size = Vector3.new(8, 0.8, 14), CFrame = CFrame.new(x, 0.4, z), Color = PZ.wood, Parent = m })
+	for _, s in ipairs({ -1, 1 }) do
+		part({ Name = "SideRail", Size = Vector3.new(0.9, 0.5, 14.2), CFrame = CFrame.new(x + s * 3.55, 1.05, z), Color = PZ.woodLt, Parent = m })
 	end
-	local console = part({ Name = "Console", Size = Vector3.new(7.6, 1.6, 0.6), CFrame = cf * CFrame.new(0, 4.4, -5.5) * A(rad(-20), 0, 0), Color = C(30, 30, 35), Parent = m })
-	local t = surfaceText(console, Enum.NormalId.Back, def.Name:gsub(" Treadmill", "") .. "  +" .. def.SpeedPerSecond .. " Speed/s", C(120, 255, 140))
-	t.Parent.PixelsPerStud = 30
-	if prop("Treadmill") then
-		-- the Blender treadmill brings the frame, rails and console; the parts stay as the collider and the label
-		local ground = cf * CFrame.new(0, -0.4, 0)
-		placeProp(prop("Treadmill"), ground, 1, m, { Frame = def.Color })
-		m.Frame.Transparency = 1
-		for _, r in ipairs(m:GetChildren()) do if r.Name == "Rail" then r:Destroy() end end
-		console.Size = Vector3.new(5.8, 1.7, 0.7); console.Transparency = 1
-		console.CFrame = ground * CFrame.new(0, 5.5, -5.9) * A(rad(-25), 0, 0)
+	part({ Name = "Belt", Size = Vector3.new(6.1, 0.35, 12), CFrame = CFrame.new(x, 1.175, z), Color = PZ.belt, Parent = m,
+		Tags = { "Treadmill" }, Attrs = { Tier = def.Name, SpeedPerSecond = def.SpeedPerSecond } })
+	part({ Name = "Hood", Size = Vector3.new(7.8, 1.4, 1.8), CFrame = CFrame.new(x, 1.5, z - 6.9), Color = PZ.woodLt, Parent = m })
+	local cz = z - 5.6
+	for _, s in ipairs({ -1, 1 }) do
+		part({ Name = "ConsolePost", Size = Vector3.new(0.5, 4.6, 0.5), CFrame = CFrame.new(x + s * 3.55, 3.1, cz), Color = PZ.wood, Parent = m })
+	end
+	local console = part({ Name = "Console", Size = Vector3.new(7.6, 1.8, 0.5), CFrame = CFrame.new(x, 5.3, cz) * A(rad(-8), 0, 0), Color = PZ.wood, Parent = m })
+	local label = def.Name:gsub(" Treadmill", "") .. "  +" .. def.SpeedPerSecond .. " Speed/s"
+	for _, face in ipairs({ Enum.NormalId.Back, Enum.NormalId.Front }) do consoleFace(console, face, def.Color, label) end
+	part({ Name = "ConsoleCap", Size = Vector3.new(8.2, 0.28, 1), CFrame = CFrame.new(x, 6.36, cz - 0.08), Color = PZ.woodDk, Parent = m })
+	for _, s in ipairs({ -1, 1 }) do -- hand rails along the sides, out of the belt
+		stick(part, { Name = "HandRail", Color = PZ.woodDk, Parent = m }, Vector3.new(x + s * 3.62, 4.3, cz + 0.2), Vector3.new(x + s * 3.62, 3.7, z - 1.6), 0.28)
+		part({ Name = "RailPost", Size = Vector3.new(0.28, 2.4, 0.28), CFrame = CFrame.new(x + s * 3.62, 2.5, z - 1.6), Color = PZ.woodDk, Parent = m })
 	end
 	m.Parent = arena
 end
 for t, def in ipairs(Config.Treadmills) do
-	treadmill(def, CFrame.new((t - (#Config.Treadmills + 1) / 2) * ROW_GAP, 0.8, ROW_Z))
+	treadmill(def, (t - (#Config.Treadmills + 1) / 2) * ROW_GAP, ROW_Z)
 end
+-- one long timber pergola over the row: posts on stone footings only in the gaps between treadmills, knee braces, two
+-- main beams, rafters and slats, the TREADMILLS board on the front beam, vines with nodding blossoms on the back posts
+local pergola = Instance.new("Model"); pergola.Name = "Pergola"; pergola.Parent = arena
+local PF, PB, PTOP = -33.5, -14.5, 10.5
+for _, x in ipairs({ -48, -16, 16, 48 }) do
+	for _, z in ipairs({ PF, PB }) do
+		part({ Name = "Footing", Size = Vector3.new(1.8, 0.9, 1.8), CFrame = CFrame.new(x, 0.45, z), Color = PZ.stoneDk, Parent = pergola })
+		part({ Name = "Post", Size = Vector3.new(1, PTOP - 0.9, 1), CFrame = CFrame.new(x, 0.9 + (PTOP - 0.9) / 2, z), Color = PZ.wood, Parent = pergola })
+		for _, s in ipairs({ -1, 1 }) do
+			if math.abs(x + s * 3) < 50 then
+				stick(part, { Name = "Brace", Color = PZ.wood, Parent = pergola }, Vector3.new(x, PTOP - 2.6, z), Vector3.new(x + s * 2.8, PTOP + 0.1, z), 0.42)
+			end
+		end
+	end
+end
+for _, z in ipairs({ PF, PB }) do
+	part({ Name = "Beam", Size = Vector3.new(98.4, 1.3, 0.9), CFrame = CFrame.new(0, PTOP + 0.65, z), Color = PZ.wood, Parent = pergola })
+end
+for x = -48, 48, 8 do
+	part({ Name = "Rafter", Size = Vector3.new(0.6, 1, 24), CFrame = CFrame.new(x, PTOP + 1.8, (PF + PB) / 2), Color = PZ.woodLt, Parent = pergola })
+end
+for k = 0, 5 do
+	part({ Name = "Slat", Size = Vector3.new(97.6, 0.35, 0.5), CFrame = CFrame.new(0, PTOP + 2.47, PF - 1.2 + k * (PB - PF + 2.4) / 5), Color = PZ.wood, Parent = pergola })
+end
+plazaBoard({ Name = "TreadmillsBoard", Size = Vector3.new(13.6, 2.5, 0.45), CFrame = CFrame.new(0, PTOP + 0.65, PF - 0.68), Parent = pergola },
+	{ { face = Enum.NormalId.Front, lines = { { "TREADMILLS", 0.62, 0.54 } } } })
+for _, x in ipairs({ -48, -16, 16, 48 }) do
+	local out, fz = x > 0 and 1 or -1, PB + 0.6
+	deco({ Name = "Vine", Size = Vector3.new(0.3, PTOP - 1.2, 0.2), CFrame = CFrame.new(x, 0.9 + (PTOP - 1.2) / 2, fz), Color = PZ.leaf3, Parent = pergola })
+	deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.5, CFrame = CFrame.new(x + 0.3, 3.6, fz + 0.2), Color = PZ.leaf2, Parent = pergola })
+	deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.4, CFrame = CFrame.new(x - 0.3, 6.8, fz + 0.2), Color = PZ.leaf, Parent = pergola })
+	deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.2, CFrame = CFrame.new(x, PTOP + 2.6, PB - 1.4), Color = PZ.leaf, Parent = pergola })
+	deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.4, CFrame = CFrame.new(x + out * 2.2, PTOP + 2.6, PB - 2.6), Color = PZ.leaf2, Parent = pergola })
+	local hang = CFrame.new(x + out * 4, PTOP, PB)
+	local blossoms = Instance.new("Model"); blossoms.Name = "Blossoms"
+	for k, d in ipairs({ { -0.45, -0.75, 0 }, { 0.35, -0.95, 0.2 }, { 0, -0.65, -0.3 } }) do
+		deco({ Name = "Blossom", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.7, CFrame = hang * CFrame.new(d[1], d[2], d[3]),
+			Color = k % 2 == 0 and C(246, 239, 228) or C(255, 255, 255), Parent = blossoms })
+	end
+	blossoms.WorldPivot = hang; blossoms.Parent = pergola
+	lively(blossoms, "Sway", 0.08, 6, { Pivot = hang })
+end
+end -- (the hub and treadmills block)
 
 ---------------------------------------------------------------- WALL & GROUND
 -- One cliff wall around the map (Config.Map.WallLoop): the base's walls stand right beside the plots and from the
@@ -1143,7 +1506,8 @@ local STREAK = { -- how each fall's streaks look and move, and how its pool ripp
 	Lava = { Color = C(255, 220, 90), Neon = true, Speed = 9, Period = 3.5, Ripple = 0.2 },
 	Light = { Color = C(255, 255, 235), Transparency = 0.3, Neon = true, Speed = 14, Period = 2, Ripple = 0.3 },
 }
-local function cascade(on, d, g, top, w)
+local function cascade(on, d, g, top, w, rs)
+	rs = rs or wrng
 	local style, motion = CASCADE[w.Cascade], STREAK[w.Cascade]
 	local q, inward = on.at(d), on.inward
 	-- the fall drops straight down from the cliff's lip: its sheet stands in front of the rock's outermost point and of
@@ -1154,7 +1518,7 @@ local function cascade(on, d, g, top, w)
 		if pos then depth = math.max(depth, Vector3.new(pos.X - q.X, 0, pos.Z - q.Y):Dot(inward) + 0.5) end
 	end
 	local m = Instance.new("Model"); m.Name = "Cascade"; m:SetAttribute("Style", w.Cascade); m.Parent = design
-	local width = wrng:NextNumber(8, 11)
+	local width = rs:NextNumber(8, 11)
 	local r = width / 2 + 3
 	local foot = Vector3.new(q.X, 0, q.Y) + inward * depth
 	local surface = Util.TrackY(foot.Z) + 0.4 -- the pool's surface; the sheet reaches 1.2 below it (the slope dips across its width)
@@ -1180,10 +1544,10 @@ local function cascade(on, d, g, top, w)
 	-- streaks sliding down its face and wrapping to the top (Falls.client.lua moves them): flowing water, lava or light,
 	-- or slow glints on ice
 	for i = 1, 6 do
-		local len = wrng:NextNumber(6, 9)
+		local len = rs:NextNumber(6, 9)
 		local topCF = face * CFrame.new(-width / 2 + (i - 0.5) * width / 6, h / 2 - len / 2, -0.45)
-		local travel, phase = h - len, wrng:NextNumber(0, h - len)
-		deco({ Name = "FallStreak", Size = Vector3.new(wrng:NextNumber(0.5, 0.9), len, 0.2), CFrame = Util.StreakCFrame(topCF, travel, motion.Speed, phase, 0),
+		local travel, phase = h - len, rs:NextNumber(0, h - len)
+		deco({ Name = "FallStreak", Size = Vector3.new(rs:NextNumber(0.5, 0.9), len, 0.2), CFrame = Util.StreakCFrame(topCF, travel, motion.Speed, phase, 0),
 			Color = motion.Color, Material = motion.Neon and Enum.Material.Neon or nil, Transparency = motion.Transparency or 0, CastShadow = false,
 			Parent = m, Tags = { "FallStreak" }, Attrs = { Top = topCF, Length = travel, Speed = motion.Speed, Phase = phase } })
 	end
@@ -1195,8 +1559,8 @@ local function cascade(on, d, g, top, w)
 		Color = (w.Cascade == "Water" or w.Cascade == "Frozen") and w.CascadeColor:Lerp(C(30, 90, 200), 0.4) or w.CascadeColor })
 	for i = 0, 13 do
 		local a = i / 14 * math.pi * 2
-		deco({ Name = "PoolRim", Size = Vector3.new(wrng:NextNumber(2.2, 3.2), wrng:NextNumber(1.2, 2), wrng:NextNumber(2.2, 3.2)),
-			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, wrng:NextNumber(0, math.pi * 2), 0),
+		deco({ Name = "PoolRim", Size = Vector3.new(rs:NextNumber(2.2, 3.2), rs:NextNumber(1.2, 2), rs:NextNumber(2.2, 3.2)),
+			CFrame = base * CFrame.new(math.cos(a) * (r + 0.8), 0.5, math.sin(a) * (r + 0.8)) * A(0, rs:NextNumber(0, math.pi * 2), 0),
 			Color = w.Bands[2], CastShadow = false, Parent = m })
 	end
 	-- the edge decorations its pool and rim landed on make way
@@ -1213,18 +1577,18 @@ local function cascade(on, d, g, top, w)
 	end
 	local splash = Vector3.new(foot.X, surface, foot.Z)
 	for _ = 1, 5 do
-		local at = splash + inward * wrng:NextNumber(0, 2.5) + face.RightVector * wrng:NextNumber(-width / 3, width / 3)
+		local at = splash + inward * rs:NextNumber(0, 2.5) + face.RightVector * rs:NextNumber(-width / 3, width / 3)
 		if style.Splash == "Foam" then
-			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1.4, 2.4), CFrame = CFrame.new(at), Color = C(245, 252, 255), CastShadow = false, Parent = m })
+			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * rs:NextNumber(1.4, 2.4), CFrame = CFrame.new(at), Color = C(245, 252, 255), CastShadow = false, Parent = m })
 		elseif style.Splash == "Ice" then
-			local s = wrng:NextNumber(1.5, 3)
-			deco({ Name = "PoolSplash", Size = Vector3.one * s, CFrame = CFrame.new(at + Vector3.new(0, s / 4, 0)) * A(wrng:NextNumber(0, 1), wrng:NextNumber(0, 6), wrng:NextNumber(0, 1)),
+			local s = rs:NextNumber(1.5, 3)
+			deco({ Name = "PoolSplash", Size = Vector3.one * s, CFrame = CFrame.new(at + Vector3.new(0, s / 4, 0)) * A(rs:NextNumber(0, 1), rs:NextNumber(0, 6), rs:NextNumber(0, 1)),
 				Color = C(215, 245, 255), Material = Enum.Material.Glass, Transparency = 0.1, CastShadow = false, Parent = m })
 		elseif style.Splash == "Crust" then
-			deco({ Name = "PoolSplash", Size = Vector3.new(wrng:NextNumber(1.5, 3), 0.3, wrng:NextNumber(1.5, 3)), CFrame = CFrame.new(at) * A(0, wrng:NextNumber(0, 6), 0),
+			deco({ Name = "PoolSplash", Size = Vector3.new(rs:NextNumber(1.5, 3), 0.3, rs:NextNumber(1.5, 3)), CFrame = CFrame.new(at) * A(0, rs:NextNumber(0, 6), 0),
 				Color = C(55, 38, 34), CastShadow = false, Parent = m })
 		else
-			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * wrng:NextNumber(1, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)),
+			deco({ Name = "PoolSplash", Shape = Enum.PartType.Ball, Size = Vector3.one * rs:NextNumber(1, 1.6), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)),
 				Color = w.CascadeColor, Material = Enum.Material.Neon, CastShadow = false, Parent = m })
 		end
 	end
@@ -1239,6 +1603,7 @@ local function cascade(on, d, g, top, w)
 		e.Acceleration = Vector3.new(0, style.Particles == "Mist" and 0.5 or 2, 0); e.EmissionDirection = Enum.NormalId.Right
 		e.Parent = pool
 	end
+	return m
 end
 
 -- Each area's two builds set into its canyon walls (Config.Themes[k].Wall.Builds: the first stands on the ground, the
@@ -1635,6 +2000,11 @@ local PW, PD, PZ0 = 30, 35, 0
 local DECK = { 14.5, 28.5 } -- platform centres of floors 2 and 3 (tops at +0.5)
 local SLOT_Y = { 1.1, 15.1, 29.1 }
 local brown, white = C(120, 85, 60), C(250, 250, 250)
+-- Garden Cottage colours (the 3D mockup's)
+local STONE, PATH, WOOD, WOOD_DARK = C(185, 182, 173), C(201, 196, 184), C(201, 143, 85), C(125, 80, 48)
+local PICKET = C(253, 253, 247)
+local BULBS = { C(255, 241, 168), C(255, 158, 196), C(158, 231, 255), C(198, 255, 158) }
+local FLOWERS = { C(255, 107, 154), C(255, 210, 63), C(255, 255, 255), C(181, 123, 255), C(255, 138, 61) }
 local function floorPart(props)
 	local p = part(props)
 	p:SetAttribute("ShownTransparency", p.Transparency)
@@ -1649,24 +2019,158 @@ for i = 1, #plotColors do
 		{ Vector3.new(1, 1.6, PD), Vector3.new(-PW / 2, 0.8, 0) }, { Vector3.new(1, 1.6, PD), Vector3.new(PW / 2, 0.8, 0) } }) do
 		part({ Name = "Trim", Size = t[1], CFrame = floor.CFrame * CFrame.new(t[2]), Color = brown, Parent = plot })
 	end
-	local sign = part({ Name = "Sign", Size = Vector3.new(14, 3.5, 0.5), CFrame = CFrame.new(cx - 6, 6.5, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
-	surfaceText(sign, Enum.NormalId.Front, "Empty Base", C(255, 255, 255))
-	part({ Name = "SignPost", Size = Vector3.new(0.8, 5, 0.8), CFrame = CFrame.new(cx - 6, 2.5, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
-	local up = part({ Name = "UpgradeSign", Size = Vector3.new(9, 3, 0.5), CFrame = CFrame.new(cx + 9.5, 5.5, PZ0 - 1), Color = C(40, 120, 60), Parent = plot, Tags = { "PlotUpgrade" } })
-	surfaceText(up, Enum.NormalId.Front, "UPGRADE PLOT", C(255, 255, 255))
+	-- entrance arch over the path: two posts with climbing leaves, a beam and a red two-tier cap, a pinwheel on top.
+	-- The owner's sign hangs from the beam on two ropes and swings (Life); Plots writes the title into Label and the
+	-- income into Income. High enough that walkers pass under the board.
+	local AH, AZ = 12, PZ0 - 0.7
+	local arch = Instance.new("Model"); arch.Name = "Arch"
+	for _, s in ipairs({ -1, 1 }) do
+		part({ Name = "ArchPost", Size = Vector3.new(1.2, AH, 1.2), CFrame = CFrame.new(cx + s * 5.8, AH / 2, AZ), Color = WOOD_DARK, Parent = arch })
+		part({ Name = "ArchFoot", Size = Vector3.new(1.8, 0.6, 1.8), CFrame = CFrame.new(cx + s * 5.8, 0.3, AZ), Color = STONE, Parent = arch })
+		for k = 0, 6 do
+			deco({ Name = "Vine", Shape = Enum.PartType.Ball, Size = Vector3.one, Color = k % 3 == 2 and C(255, 143, 177) or C(73, 173, 76),
+				CFrame = CFrame.new(cx + s * 5.8 + (k % 2 == 0 and -0.5 or 0.5), 1.6 + k * 1.5, AZ - 0.65), Parent = arch })
+		end
+	end
+	part({ Name = "ArchBeam", Size = Vector3.new(13.6, 1.1, 1.6), CFrame = CFrame.new(cx, AH + 0.55, AZ), Color = WOOD_DARK, Parent = arch })
+	part({ Name = "ArchRoof", Size = Vector3.new(14.4, 0.5, 2.4), CFrame = CFrame.new(cx, AH + 1.35, AZ), Color = C(232, 72, 63), Parent = arch })
+	part({ Name = "ArchRoof", Size = Vector3.new(12.6, 0.5, 1.6), CFrame = CFrame.new(cx, AH + 1.85, AZ), Color = C(255, 107, 94), Parent = arch })
+	deco({ Name = "PinwheelStick", Size = Vector3.new(0.25, 1.6, 0.25), CFrame = CFrame.new(cx, AH + 2.9, AZ), Color = WOOD_DARK, Parent = arch })
+	arch.Parent = plot
+	local hubCF = CFrame.new(cx, AH + 3.6, AZ - 0.25)
+	local wheel = Instance.new("Model"); wheel.Name = "Pinwheel"
+	for k, col in ipairs({ C(255, 107, 154), C(255, 210, 63), C(82, 214, 201), C(169, 139, 255) }) do
+		deco({ Name = "Blade", Size = Vector3.new(0.55, 1.5, 0.08), CFrame = hubCF * A(0, 0, (k - 1) * math.pi / 2) * CFrame.new(0.25, 0.75, 0), Color = col, Parent = wheel })
+	end
+	deco({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, CFrame = hubCF * CFrame.new(0, 0, -0.1), Color = C(255, 255, 255), Parent = wheel })
+	wheel.WorldPivot = hubCF; wheel.Parent = plot
+	lively(wheel, "Turn", 0, 2.2, { Pivot = hubCF })
+	local hangCF = CFrame.new(cx, AH - 0.05, AZ)
+	local sign = Instance.new("Model"); sign.Name = "Sign"
+	for _, s in ipairs({ -1, 1 }) do
+		deco({ Name = "Rope", Size = Vector3.new(0.14, 1.3, 0.14), CFrame = hangCF * CFrame.new(s * 3.2, -0.65, 0), Color = C(107, 74, 42), Parent = sign })
+	end
+	local board = deco({ Name = "Board", Size = Vector3.new(8.8, 3.4, 0.45), CFrame = hangCF * CFrame.new(0, -2.95, 0), Color = WOOD, Parent = sign })
+	local g = Instance.new("SurfaceGui")
+	g.Face = Enum.NormalId.Front; g.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud; g.PixelsPerStud = 50; g.LightInfluence = 0; g.Parent = board
+	local panel = Instance.new("Frame"); panel.Size = UDim2.fromScale(1, 1); panel.BackgroundColor3 = C(247, 230, 198); panel.Parent = g
+	Instance.new("UICorner", panel).CornerRadius = UDim.new(0.14, 0)
+	local edge = Instance.new("UIStroke"); edge.Color = C(255, 143, 177); edge.Thickness = 10; edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; edge.Parent = panel
+	for _, l in ipairs({ { "Label", "Empty Base", 0.4, 0.52, C(255, 92, 147), C(90, 42, 18) }, { "Income", "", 0.79, 0.3, C(255, 201, 60), C(90, 58, 0) } }) do
+		local t = Instance.new("TextLabel")
+		t.Name = l[1]; t.Text = l[2]; t.BackgroundTransparency = 1; t.TextScaled = true; t.Font = Enum.Font.LuckiestGuy; t.TextColor3 = l[5]
+		t.AnchorPoint = Vector2.new(0.5, 0.5); t.Position = UDim2.fromScale(0.5, l[3]); t.Size = UDim2.fromScale(0.9, l[4]); t.Parent = panel
+		local st = Instance.new("UIStroke"); st.Color = l[6]; st.Thickness = 3; st.Parent = t
+	end
+	sign.WorldPivot = hangCF; sign.Parent = plot
+	lively(sign, "Swing", 0.07, 3.2, { Pivot = hangCF })
+	-- upgrades: a market stall in front of the plot, right of the way in: counter, posts, a red and white striped awning,
+	-- the green board (UpgradeSign: Plots writes the next floor over its price) and a gold arrow spinning above it.
+	-- UpgradeSign stays a direct child of the plot: Economy finds the plot as the sign's first Model ancestor.
+	local stall = Instance.new("Folder"); stall.Name = "Stall"; stall.Parent = plot
+	local SX, SZ = cx + 11, PZ0 - 4.6
+	part({ Name = "Counter", Size = Vector3.new(4.8, 2.2, 2.2), CFrame = CFrame.new(SX, 1.1, SZ), Color = WOOD, Parent = stall })
+	part({ Name = "CounterTop", Size = Vector3.new(5.2, 0.3, 2.6), CFrame = CFrame.new(SX, 2.35, SZ), Color = WOOD_DARK, Parent = stall })
+	for _, dx in ipairs({ -2.3, 2.3 }) do
+		for _, dz in ipairs({ -1, 1 }) do
+			deco({ Name = "StallPost", Size = Vector3.new(0.3, 4.2, 0.3), CFrame = CFrame.new(SX + dx, 4.6, SZ + dz), Color = WOOD_DARK, Parent = stall })
+		end
+	end
+	for k = 0, 5 do
+		deco({ Name = "Awning", Size = Vector3.new(0.9, 0.25, 3.2), CFrame = CFrame.new(SX - 2.25 + k * 0.9, 6.85, SZ) * A(rad(-10), 0, 0),
+			Color = k % 2 == 0 and C(255, 92, 122) or C(255, 255, 255), Parent = stall })
+	end
+	local up = part({ Name = "UpgradeSign", Size = Vector3.new(4.8, 1.7, 0.3), CFrame = CFrame.new(SX, 8.1, SZ + 0.4), Color = C(47, 158, 90),
+		CanCollide = false, Parent = plot, Tags = { "PlotUpgrade" } })
+	local upLabel = surfaceText(up, Enum.NormalId.Front, "UPGRADE PLOT", C(255, 255, 255))
+	upLabel.RichText = true; upLabel.Font = Enum.Font.LuckiestGuy
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Upgrade Plot"; prompt.ObjectText = "UPGRADE PLOT"; prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 10; prompt.RequiresLineOfSight = false; prompt.Parent = up
-	part({ Name = "UpgradePost", Size = Vector3.new(0.6, 4, 0.6), CFrame = CFrame.new(cx + 9.5, 2, PZ0 - 1), Color = C(50, 35, 25), Parent = plot })
+	local arrowCF = CFrame.new(SX, 9.9, SZ + 0.4)
+	local arrow = Instance.new("Model"); arrow.Name = "Arrow"
+	deco({ Name = "Head", Size = Vector3.new(1.1, 1.1, 0.3), CFrame = arrowCF * CFrame.new(0, 0.45, 0) * A(0, 0, math.pi / 4), Color = C(255, 210, 63),
+		Material = Enum.Material.Neon, CastShadow = false, Parent = arrow })
+	deco({ Name = "Shaft", Size = Vector3.new(0.4, 0.9, 0.3), CFrame = arrowCF * CFrame.new(0, -0.35, 0), Color = C(255, 210, 63),
+		Material = Enum.Material.Neon, CastShadow = false, Parent = arrow })
+	arrow.WorldPivot = arrowCF; arrow.Parent = stall
+	lively(arrow, "Spin", 0.3, 2.4, { Pivot = arrowCF })
 
+	-- spots: stone pedestals in two rows 5.5 either side of the middle path; upper ones hidden until bought
+	-- (Plots shows a bought floor's pads at their ShownTransparency)
 	local slots = Instance.new("Folder"); slots.Name = "Slots"; slots.Parent = plot
 	for n = 1, Config.Slots.Max do
 		local f = math.ceil(n / Config.Floors.SlotsPerFloor)
 		local j = (n - 1) % Config.Floors.SlotsPerFloor
 		local col, row = math.floor(j / 5), j % 5
-		part({ Name = tostring(n), Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 5.6, 5.6),
-			CFrame = CFrame.new(cx - 4.5 + col * 9, SLOT_Y[f], PZ0 + 5.5 + row * 6.4) * A(0, 0, rad(90)),
-			Color = C(255, 255, 255), Transparency = f == 1 and 0.35 or 1, CanCollide = false, Parent = slots, Attrs = { Floor = f } }) -- upper spots hidden until bought
+		part({ Name = tostring(n), Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 5.6, 5.6),
+			CFrame = CFrame.new(cx - 5.5 + col * 11, SLOT_Y[f], PZ0 + 5.5 + row * 6.4) * A(0, 0, rad(90)),
+			Color = STONE, Transparency = f == 1 and 0 or 1, CanCollide = false, Parent = slots, Attrs = { Floor = f, ShownTransparency = 0 } })
+	end
+	-- the middle path: a step up under the entrance arch, then stone to the back edge, curbed, with little lamps
+	-- glowing between the brainrots
+	part({ Name = "Path", Size = Vector3.new(3.6, 0.4, 35.6), CFrame = CFrame.new(cx, 1.22, PZ0 + 17.3), Color = PATH, Parent = plot })
+	part({ Name = "PathStep", Size = Vector3.new(3.6, 0.5, 1.4), CFrame = CFrame.new(cx, 0.25, PZ0 - 1.2), Color = PATH, Parent = plot })
+	for _, s in ipairs({ -1, 1 }) do
+		deco({ Name = "PathCurb", Size = Vector3.new(0.35, 0.55, 35.6), CFrame = CFrame.new(cx + s * 1.97, 1.27, PZ0 + 17.3), Color = C(233, 228, 216), Parent = plot })
+	end
+	local garden = Instance.new("Folder"); garden.Name = "Garden"; garden.Parent = plot
+	for _, z in ipairs({ 8.7, 15.1, 21.5, 27.9 }) do
+		for _, s in ipairs({ -1, 1 }) do
+			local x = cx + s * 2.4
+			deco({ Name = "LampPost", Size = Vector3.new(0.3, 1.2, 0.3), CFrame = CFrame.new(x, 1.6, PZ0 + z), Color = WOOD_DARK, Parent = garden })
+			deco({ Name = "LampCap", Size = Vector3.new(0.62, 0.15, 0.62), CFrame = CFrame.new(x, 2.55, PZ0 + z), Color = C(43, 43, 43), Parent = garden })
+			glow(deco({ Name = "LampGlow", Size = Vector3.new(0.44, 0.44, 0.44), CFrame = CFrame.new(x, 2.25, PZ0 + z), Color = C(255, 210, 122),
+				Material = Enum.Material.Neon, CastShadow = false, Parent = garden }), 2.2, 0.45)
+		end
+	end
+	-- a solid picket fence (low enough to jump) on the left, right and back, and the front either side of the way in
+	local function fence(a, b)
+		local d = b - a
+		local n = math.max(1, math.round(d.Magnitude / 1.25))
+		for k = 0, n do part({ Name = "Picket", Size = Vector3.new(0.45, 2.3, 0.3), CFrame = CFrame.new(a:Lerp(b, k / n) + Vector3.new(0, 1.15, 0)), Color = PICKET, Parent = garden }) end
+		local along = math.abs(d.X) > math.abs(d.Z)
+		for _, y in ipairs({ 0.8, 1.8 }) do
+			part({ Name = "FenceRail", Size = along and Vector3.new(d.Magnitude, 0.28, 0.18) or Vector3.new(0.18, 0.28, d.Magnitude),
+				CFrame = CFrame.new((a + b) / 2 + Vector3.new(0, y, 0)), Color = PICKET, Parent = garden })
+		end
+	end
+	local fx0, fx1, fzf, fzb = cx - 15.7, cx + 15.7, PZ0 - 0.7, PZ0 + 35.7
+	fence(Vector3.new(fx0, 0, fzf), Vector3.new(fx0, 0, fzb)); fence(Vector3.new(fx1, 0, fzf), Vector3.new(fx1, 0, fzb))
+	fence(Vector3.new(fx0, 0, fzb), Vector3.new(fx1, 0, fzb))
+	fence(Vector3.new(fx0, 0, fzf), Vector3.new(cx - 6.4, 0, fzf)); fence(Vector3.new(cx + 6.4, 0, fzf), Vector3.new(fx1, 0, fzf))
+	-- lanterns on the two front corners of the fence (the back ones would crowd the cliff), flickering
+	for _, x in ipairs({ fx0, fx1 }) do
+		part({ Name = "LanternPost", Size = Vector3.new(0.7, 6.2, 0.7), CFrame = CFrame.new(x, 3.1, fzf), Color = WOOD_DARK, Parent = garden })
+		deco({ Name = "LanternCap", Size = Vector3.new(1.4, 0.3, 1.4), CFrame = CFrame.new(x, 7.75, fzf), Color = C(43, 43, 43), Parent = garden })
+		deco({ Name = "LanternCage", Size = Vector3.new(1.2, 1.4, 1.2), CFrame = CFrame.new(x, 6.9, fzf), Color = C(43, 43, 43), Transparency = 0.55, Parent = garden })
+		glow(deco({ Name = "LanternGlow", Size = Vector3.new(0.8, 1.0, 0.8), CFrame = CFrame.new(x, 6.9, fzf), Color = C(255, 210, 122),
+			Material = Enum.Material.Neon, CastShadow = false, Parent = garden }), 1.6, 0.35)
+	end
+	-- a flower box left of the way in, its flowers nodding in the breeze
+	deco({ Name = "FlowerBox", Size = Vector3.new(8.8, 1.2, 1.8), CFrame = CFrame.new(cx - 10.9, 0.6, PZ0 - 2.4), Color = WOOD, Parent = garden })
+	deco({ Name = "Soil", Size = Vector3.new(8.4, 0.2, 1.4), CFrame = CFrame.new(cx - 10.9, 1.25, PZ0 - 2.4), Color = C(91, 58, 34), Parent = garden })
+	for k = 1, 8 do
+		local base = CFrame.new(cx - 15 + (k - 0.5) * 8.2 / 8, 1.3, PZ0 - 2.4 + (k % 2 == 0 and 0.3 or -0.3))
+		local flower = Instance.new("Model"); flower.Name = "Flower"
+		deco({ Name = "Stem", Size = Vector3.new(0.14, 1.2, 0.14), CFrame = base * CFrame.new(0, 0.6, 0), Color = C(63, 154, 58), Parent = flower })
+		deco({ Name = "Bloom", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.85, CFrame = base * CFrame.new(0, 1.3, 0), Color = FLOWERS[(k - 1) % #FLOWERS + 1], Parent = flower })
+		flower.WorldPivot = base; flower.Parent = garden
+		lively(flower, "Sway", 0.16, 2.6, { Pivot = base })
+	end
+	-- bushes in the gaps between plots (the outer plots' outer sides are too close to the cliff)
+	for _, s in ipairs({ -1, 1 }) do
+		if (s < 0 and i > 1) or (s > 0 and i < #plotColors) then
+			for _, z in ipairs({ 5, 12, 19, 26, 33 }) do
+				local base = CFrame.new(cx + s * 16.9, 0, PZ0 + z)
+				local bush = Instance.new("Model"); bush.Name = "Bush"
+				for _, b in ipairs({ { 1.0, 1.0, 0 }, { 0.8, 1.6, 0.6 }, { 0.7, 1.4, -0.6 } }) do
+					deco({ Name = "Leaves", Shape = Enum.PartType.Ball, Size = Vector3.one * b[1] * 2, CFrame = base * CFrame.new(0, b[2], b[3]), Color = C(73, 173, 76), Parent = bush })
+				end
+				bush.WorldPivot = base; bush.Parent = garden
+				lively(bush, "Sway", 0.05, 3.5, { Pivot = base })
+			end
+		end
 	end
 	local home = part({ Class = "SpawnLocation", Name = "Spawn", Size = Vector3.new(5, 1, 5), CFrame = CFrame.new(cx + 12, 1.1, PZ0 + 4),
 		Neutral = true, Enabled = true, Transparency = 0.5, Color = C(255, 255, 255), CanCollide = false, Duration = 0, Parent = plot })
@@ -1674,37 +2178,76 @@ for i = 1, #plotColors do
 	for _, d in ipairs(home:GetChildren()) do if d:IsA("Decal") then d:Destroy() end end
 
 	local floors = Instance.new("Folder"); floors.Name = "Floors"; floors.Parent = plot
-	local deck = plotColors[i]:Lerp(C(0, 0, 0), 0.1)
+	-- upper floors: wooden decks with a rug down the middle (the plot's colour, deeper), wooden railings strung with
+	-- lights (steady: a Glow on a floor Plots hides would fight its hide/show), and sloped walkways on stilts with
+	-- hand-rails where the solid wedges were (same climb, same ends)
+	local hue, sat = plotColors[i]:ToHSV()
+	local RUG = Color3.fromHSV(hue, math.min(1, sat + 0.35), 0.95)
+	local function rail(fl, a, b, top, attrs) -- along an axis-aligned line: posts every ~2.6, rails at +1.0 and +1.85
+		local d = b - a
+		local n = math.max(1, math.round(d.Magnitude / 2.6))
+		for k = 0, n do
+			floorPart({ Name = "RailPost", Size = Vector3.new(0.38, 1.9, 0.38), CFrame = CFrame.new(a:Lerp(b, k / n) + Vector3.new(0, top + 0.95, 0)), Color = WOOD_DARK, Parent = fl, Attrs = attrs })
+		end
+		local along = math.abs(d.X) > math.abs(d.Z)
+		for _, r in ipairs({ { 1.85, 0.42, 0.32 }, { 1.0, 0.3, 0.24 } }) do
+			floorPart({ Name = "Rail", Size = along and Vector3.new(d.Magnitude, r[3], r[2]) or Vector3.new(r[2], r[3], d.Magnitude),
+				CFrame = CFrame.new((a + b) / 2 + Vector3.new(0, top + r[1], 0)), Color = WOOD, Parent = fl, Attrs = attrs })
+		end
+		if along then -- string lights sagging between the posts
+			local m = math.max(1, math.round(d.Magnitude / 1.3))
+			for k = 0, m do
+				local sag = 0.55 * math.sin(math.pi * ((k / m * n) % 1))
+				floorPart({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.4, CFrame = CFrame.new(a:Lerp(b, k / m) + Vector3.new(0, top + 1.6 - sag, 0)),
+					Color = BULBS[k % #BULBS + 1], Material = Enum.Material.Neon, CastShadow = false, Parent = fl })
+			end
+		end
+	end
+	-- rises 14 over 21 toward +z (dir 1) or -z (dir -1); y0 = bottom, z = middle; the stilts stand on `foot` (default y0)
+	local function walkway(fl, x, y0, z, dir, foot)
+		local ang = math.atan2(14, 21)
+		floorPart({ Name = "Ramp", Size = Vector3.new(6, 0.8, math.sqrt(14 ^ 2 + 21 ^ 2)), CFrame = CFrame.new(x, y0 + 7 - 0.48, z) * A(-dir * ang, 0, 0), Color = WOOD, Parent = fl })
+		foot = foot or y0
+		for _, k in ipairs({ 0.35, 0.7 }) do
+			for _, s in ipairs({ -1, 1 }) do
+				local h = y0 - foot + 14 * k - 0.5
+				floorPart({ Name = "Stilt", Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(x + s * 2.6, foot + h / 2, z + dir * (k - 0.5) * 21), Color = WOOD_DARK, Parent = fl })
+			end
+		end
+		for _, s in ipairs({ -1, 1 }) do
+			local a, b = Vector3.new(x + s * 2.85, y0 + 1.7, z - 10.5 * dir), Vector3.new(x + s * 2.85, y0 + 15.7, z + 10.5 * dir)
+			floorPart({ Name = "RampRail", Size = Vector3.new(0.3, 0.3, (b - a).Magnitude), CFrame = CFrame.lookAt((a + b) / 2, b), Color = WOOD, Parent = fl })
+			for _, k in ipairs({ 0.08, 0.5, 0.92 }) do
+				local at = a:Lerp(b, k)
+				floorPart({ Name = "RampPost", Size = Vector3.new(0.3, 1.7, 0.3), CFrame = CFrame.new(at - Vector3.new(0, 0.85, 0)), Color = WOOD_DARK, Parent = fl })
+			end
+		end
+	end
 	for f = 2, Config.Floors.Max do
 		local fl = Instance.new("Folder"); fl.Name = "Floor" .. f; fl.Parent = floors
 		local y = DECK[f - 1]
 		local below = f == 2 and 1 or DECK[f - 2] + 0.5 -- top of the level underneath
 		local top = y + 0.5
-		floorPart({ Name = "Platform", Size = Vector3.new(18, 1, 34), CFrame = CFrame.new(cx, y, PZ0 + 18), Color = deck, Parent = fl })
+		floorPart({ Name = "Platform", Size = Vector3.new(18, 1, 34), CFrame = CFrame.new(cx, y, PZ0 + 18), Color = WOOD, Parent = fl })
+		floorPart({ Name = "Rug", Size = Vector3.new(3.6, 0.12, 33.4), CFrame = CFrame.new(cx, top + 0.06, PZ0 + 18), Color = RUG, Parent = fl })
 		for _, c in ipairs({ { -8.5, 1.5 }, { 8.5, 1.5 }, { -8.5, 34.5 }, { 8.5, 34.5 } }) do
 			local h = y - 0.5 - below
-			floorPart({ Name = "Post", Size = Vector3.new(1, h, 1), CFrame = CFrame.new(cx + c[1], below + h / 2, PZ0 + c[2]), Color = brown, Parent = fl })
+			floorPart({ Name = "Post", Size = Vector3.new(1, h, 1), CFrame = CFrame.new(cx + c[1], below + h / 2, PZ0 + c[2]), Color = WOOD_DARK, Parent = fl })
 		end
-		local ry = top + 1
-		floorPart({ Name = "Railing", Size = Vector3.new(18, 2, 0.4), CFrame = CFrame.new(cx, ry, PZ0 + 1.2), Color = white, Parent = fl })
-		floorPart({ Name = "Railing", Size = Vector3.new(18, 2, 0.4), CFrame = CFrame.new(cx, ry, PZ0 + 34.8), Color = white, Parent = fl })
+		local function at(x, z) return Vector3.new(cx + x, 0, PZ0 + z) end
+		rail(fl, at(-9, 1.2), at(9, 1.2), top); rail(fl, at(-9, 34.8), at(9, 34.8), top)
 		-- side railings leave a gap beside each landing: floor 2 at the back of both sides, floor 3 at the front-left
 		if f == 2 then
-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 28), CFrame = CFrame.new(cx + 8.8, ry, PZ0 + 15), Color = white, Parent = fl })
-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 28), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 15), Color = white, Parent = fl })
+			rail(fl, at(8.8, 1), at(8.8, 29), top); rail(fl, at(-8.8, 1), at(-8.8, 29), top)
 			-- the back-left gap leads to floor 3's landing: closed until floor 3 is bought (Plots hides it from then on)
-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 6), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 32), Color = white, Parent = fl,
-				Attrs = { HideFrom = 3 } })
-			floorPart({ Class = "WedgePart", Name = "Ramp", Size = Vector3.new(6, top - below, 21), CFrame = CFrame.new(cx + 12, below + (top - below) / 2, PZ0 + 18.5) * wedgeUpPlusZ,
-				Color = deck, Parent = fl })
-			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx + 12, y, PZ0 + 32), Color = deck, Parent = fl })
+			rail(fl, at(-8.8, 29), at(-8.8, 35), top, { HideFrom = 3 })
+			walkway(fl, cx + 12, below, PZ0 + 18.5, 1)
+			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx + 12, y, PZ0 + 32), Color = WOOD, Parent = fl })
 		else
-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 34), CFrame = CFrame.new(cx + 8.8, ry, PZ0 + 18), Color = white, Parent = fl })
-			floorPart({ Name = "Railing", Size = Vector3.new(0.4, 2, 27), CFrame = CFrame.new(cx - 8.8, ry, PZ0 + 21.5), Color = white, Parent = fl })
-			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, below - 0.5, PZ0 + 32), Color = deck, Parent = fl })
-			floorPart({ Class = "WedgePart", Name = "Ramp", Size = Vector3.new(6, top - below, 21), CFrame = CFrame.new(cx - 12, below + (top - below) / 2, PZ0 + 18.5) * wedgeRot,
-				Color = deck, Parent = fl })
-			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, y, PZ0 + 5), Color = deck, Parent = fl })
+			rail(fl, at(8.8, 1), at(8.8, 35), top); rail(fl, at(-8.8, 8), at(-8.8, 35), top)
+			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, below - 0.5, PZ0 + 32), Color = WOOD, Parent = fl })
+			walkway(fl, cx - 12, below, PZ0 + 18.5, -1, 1) -- beside the floor-2 deck, not on it: its stilts reach the lawn
+			floorPart({ Name = "Landing", Size = Vector3.new(6, 1, 6), CFrame = CFrame.new(cx - 12, y, PZ0 + 5), Color = WOOD, Parent = fl })
 		end
 	end
 	Instance.new("Folder", plot).Name = "Brainrots"
@@ -1802,23 +2345,25 @@ for _, root in ipairs({ stadium, obstacles, design }) do
 	end
 end
 -- clouds drifting high over every area and the hub: a cluster of big puffs sliding slowly back and forth
-local function skyCloud(parent, at)
+local function skyCloud(parent, at, r)
+	r = r or lrng
 	local m = Instance.new("Model"); m.Name = "SkyCloud"
-	local n = lrng:NextInteger(4, 6)
+	local n = r:NextInteger(4, 6)
 	for i = 1, n do
-		deco({ Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.one * lrng:NextNumber(9, 16), Color = C(255, 255, 255), CastShadow = false, Parent = m,
-			CFrame = CFrame.new(at + Vector3.new((i - n / 2) * lrng:NextNumber(5, 8), lrng:NextNumber(-2, 3), lrng:NextNumber(-4, 4))) })
+		deco({ Name = "Puff", Shape = Enum.PartType.Ball, Size = Vector3.one * r:NextNumber(9, 16), Color = C(255, 255, 255), CastShadow = false, Parent = m,
+			CFrame = CFrame.new(at + Vector3.new((i - n / 2) * r:NextNumber(5, 8), r:NextNumber(-2, 3), r:NextNumber(-4, 4))) })
 	end
 	m.WorldPivot = CFrame.new(at); m.Parent = parent
-	lively(m, "Drift", lrng:NextNumber(15, 30), 120, { Reach = 1500 })
+	lively(m, "Drift", r:NextNumber(15, 30), 120, { Reach = 1500 }, r)
 end
 -- petals, leaves or ash drifting down from their own spots in the air to the ground, over and over
-local function fallers(parent, colours, n, x0, x1, z0, z1)
+local function fallers(parent, colours, n, x0, x1, z0, z1, r)
+	r = r or lrng
 	for _ = 1, n do
-		local x, z, h = lrng:NextNumber(x0, x1), lrng:NextNumber(z0, z1), lrng:NextNumber(16, 28)
+		local x, z, h = r:NextNumber(x0, x1), r:NextNumber(z0, z1), r:NextNumber(16, 28)
 		local g = z <= M.FootZ and Util.TrackY(z) or 0
-		lively(deco({ Name = "Faller", Size = Vector3.new(0.9, 0.12, 0.7), CFrame = CFrame.new(x, g + h, z), Color = colours[lrng:NextInteger(1, #colours)],
-			CastShadow = false, Parent = parent }), "Fall", h + 1, lrng:NextNumber(8, 13))
+		lively(deco({ Name = "Faller", Size = Vector3.new(0.9, 0.12, 0.7), CFrame = CFrame.new(x, g + h, z), Color = colours[r:NextInteger(1, #colours)],
+			CastShadow = false, Parent = parent }), "Fall", h + 1, r:NextNumber(8, 13), nil, r)
 	end
 end
 for k = 1, NW do
@@ -1831,7 +2376,94 @@ for k = 1, NW do
 end
 local hubLife = folder("Hub", stadium) -- the base wears Grassy Base's petals
 for _, x in ipairs({ -95, 90 }) do skyCloud(hubLife, Vector3.new(x, lrng:NextNumber(95, 120), lrng:NextNumber(-50, 30))) end
-fallers(hubLife, Config.Themes[1].Fall, 30, -135, 135, -65, 45)
+fallers(hubLife, Config.Themes[1].Fall, 16, -135, 135, -65, 45) -- a few, calm
+
+---------------------------------------------------------------- PLAZA AREAS (visual only)
+-- The whole-map remake, one area at a time (Config.Map.PlazaAreas: 0 = the base's walls, 1-5 the worlds; design in
+-- .superpowers/sdd/2026-10-30-worlds-plaza/design/). Every builder above still runs for every area, so every random
+-- stream, obstacle collider, egg spot and canyon wall is exactly what it was. Here the old looks of each switched area
+-- are taken away and its Plaza look is built from the area's own random streams (Plaza.rng). After LIFE, so its
+-- by-name passes never touch a Plaza part; before STUDS, so Plaza parts get studs and lose their shadows too.
+do
+	local AREAS = M.PlazaAreas or {}
+	local function areaOf(x) -- 0 = the base, else the world under it
+		local pos = x:IsA("Model") and x:GetBoundingBox().Position or x.Position
+		return Util.WorldAt(pos)
+	end
+	-- 1. strip: the old looks of every switched area go; no gameplay part is ever touched (see 2.4)
+	for k = 0, NW do
+		if not AREAS[k] then continue end
+		local sf = k > 0 and stadium:FindFirstChild("World" .. k)
+		for _, x in ipairs(sf and sf:GetChildren() or {}) do x:Destroy() end
+		for _, x in ipairs(k > 0 and obstacles:GetChildren() or {}) do
+			if areaOf(x) ~= k then continue end
+			if CS:HasTag(x, "Obstacle") then -- the collider stays; the look riding on it (boulder look, ice cap) goes
+				for _, c in ipairs(x:GetChildren()) do if c:IsA("Model") or c:IsA("BasePart") then c:Destroy() end end
+			else
+				x:Destroy() -- props, pebbles, Footing, Cover, SweepTrack, fallback canopies
+			end
+		end
+		for _, x in ipairs(design:GetChildren()) do -- features, ledges, cascades, builds; the strata stay
+			if x.Name ~= "Strata" and areaOf(x) == k then x:Destroy() end
+		end
+	end
+	-- 2. the area palettes (section 5.2), then the shared Plaza builders (section 4) and each area's own builder
+	-- (Plaza.build[k], its task), each in its own do ... end block: palettes, shared, 1, 0, 2, 3, 4, 5
+	do -- the area palettes (design/shared.md section 5.2)
+		-- the areas' own muted colours (design/shared.md section 5); 0 = the base's walls, which wear the hub's
+		local PZ = Plaza.PZ
+		Plaza.palette = {
+			[0] = { stone = PZ.stone, stoneDk = PZ.stoneDk, kerb = PZ.kerb, wood = PZ.wood, woodDk = PZ.woodDk, rope = C(190, 165, 120),
+				metal = PZ.iron, brass = PZ.brass, glow = PZ.glow, cloth = C(134, 178, 116), leaf = PZ.leaf, leaf2 = PZ.leaf2, leaf3 = PZ.leaf3,
+				bloom = { C(255, 255, 255), C(255, 199, 214), C(255, 224, 138) } },
+			{ -- 1 Grassy Base: grass and flowers (the hub's own colours)
+				stone = PZ.stone, stoneDk = PZ.stoneDk, kerb = PZ.kerb, wood = PZ.wood, woodDk = PZ.woodDk, rope = C(190, 165, 120),
+				metal = PZ.iron, brass = PZ.brass, glow = PZ.glow, cloth = C(134, 178, 116), patch = C(136, 139, 67), track = C(124, 180, 74),
+				rock = C(150, 145, 140), rockDk = C(124, 120, 116), bark = PZ.woodDk, cut = C(222, 186, 132),
+				leaf = PZ.leaf, leaf2 = PZ.leaf2, leaf3 = PZ.leaf3, bloom = { C(255, 255, 255), C(255, 199, 214), C(255, 224, 138) },
+				water = C(128, 186, 222), rim = C(150, 145, 140),
+				fall = { C(255, 170, 205), C(255, 250, 245), C(255, 225, 110) } }, -- (the theme's own petals, as the hub's)
+			{ -- 2 Pine Forest: pines and timber
+				stone = C(176, 170, 152), stoneDk = C(140, 135, 118), kerb = C(150, 140, 118), wood = C(150, 100, 62), woodDk = C(96, 64, 40),
+				rope = C(175, 150, 105), metal = C(70, 64, 58), brass = C(190, 150, 84), glow = C(255, 226, 170), cloth = C(96, 128, 86),
+				patch = C(92, 96, 52), track = C(64, 120, 60), rock = C(128, 124, 112), rockDk = C(100, 98, 90), bark = C(96, 64, 40),
+				cut = C(196, 160, 110), leaf = C(58, 110, 72), leaf2 = C(74, 128, 84), leaf3 = C(46, 92, 60),
+				bloom = { C(236, 220, 170), C(214, 160, 110) }, moss = C(96, 140, 80), water = C(100, 170, 210), rim = C(128, 124, 112),
+				fall = { C(196, 122, 66), C(214, 172, 98), C(160, 88, 60) } }, -- (muted autumn leaves: 0.66, 0.54, 0.63)
+			{ -- 3 Frozen Cliffs: snow and ice
+				stone = C(196, 204, 214), stoneDk = C(150, 162, 178), kerb = C(170, 180, 194), wood = C(170, 140, 110), woodDk = C(110, 88, 70),
+				rope = C(205, 195, 175), metal = C(84, 90, 100), brass = C(190, 170, 120), glow = C(255, 244, 214), cloth = C(150, 180, 205),
+				patch = C(206, 219, 234), track = C(200, 226, 240), rock = C(150, 158, 170), rockDk = C(120, 128, 140), bark = C(110, 88, 70),
+				cut = C(205, 185, 150), leaf = C(74, 110, 96), leaf2 = C(90, 126, 110), leaf3 = C(60, 96, 84), bloom = {},
+				snow = C(244, 247, 250), ice = C(200, 226, 240), iceDk = C(160, 196, 220), water = C(196, 226, 240), rim = C(150, 158, 170) },
+			{ -- 4 Volcano Ridge: dark rock and lava
+				stone = C(110, 100, 96), stoneDk = C(78, 70, 68), kerb = C(92, 84, 80), wood = C(92, 70, 58), woodDk = C(60, 46, 40),
+				rope = C(120, 110, 100), metal = C(58, 54, 56), brass = C(170, 130, 80), glow = C(255, 170, 90), cloth = C(150, 72, 52),
+				patch = C(52, 44, 42), track = C(60, 49, 46), rock = C(70, 60, 58), rockDk = C(48, 42, 42), bark = C(60, 46, 40),
+				cut = C(150, 110, 80), leaf = C(90, 100, 70), leaf2 = C(104, 112, 80), leaf3 = C(76, 86, 60), bloom = {},
+				basalt = C(88, 78, 74), ash = C(110, 104, 100), ember = C(255, 120, 50), water = C(190, 90, 60), rim = C(48, 42, 42),
+				fall = { C(120, 115, 115), C(80, 75, 78), C(160, 155, 150) } }, -- (the theme's own ash)
+			{ -- 5 Sky Peak: white stone and gold
+				stone = C(242, 238, 228), stoneDk = C(214, 206, 190), kerb = C(226, 218, 200), wood = C(196, 160, 110), woodDk = C(150, 116, 76),
+				rope = C(226, 206, 160), metal = C(150, 128, 90), brass = C(214, 178, 98), glow = C(255, 244, 205), cloth = C(224, 206, 150),
+				patch = C(240, 238, 230), track = C(214, 238, 206), rock = C(226, 220, 206), rockDk = C(196, 188, 170), bark = C(150, 116, 76),
+				cut = C(230, 206, 160), leaf = C(150, 196, 140), leaf2 = C(170, 210, 160), leaf3 = C(128, 176, 120),
+				bloom = { C(255, 255, 255), C(255, 236, 170) }, gold = C(214, 178, 98), goldDk = C(176, 142, 74), cloud = C(250, 250, 252),
+				water = C(250, 236, 190), rim = C(226, 220, 206) },
+		}
+	end
+	-- (the world 1 task puts the shared builders block here, then the area blocks, in the order above)
+	-- 3. build every switched area
+	for k = 0, NW do
+		if AREAS[k] then
+			assert(Plaza.build[k], ("Config.Map.PlazaAreas[%d] is on but Plaza.build[%d] is missing"):format(k, k))
+			Plaza.build[k](k)
+		end
+	end
+	local built = {} -- (not `on`: that is the wall-segment object's name in WALL DESIGN and Plaza.wallSeg)
+	for k = 0, NW do if AREAS[k] then table.insert(built, k) end end
+	map:SetAttribute("PlazaAreas", table.concat(built, ","))
+end
 
 ---------------------------------------------------------------- STUDS
 -- Classic studs on everything in Map and Plots: plain parts get stud surfaces on all six faces (Plastic), meshes a
